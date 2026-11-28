@@ -49,6 +49,7 @@ import {
   listOpsLinesEndpoint,
   listOpsStudentsEndpoint,
 } from "./api";
+import "./mock-lines-admin";
 import {
   LiveBusStatus,
   OpsErrorCode,

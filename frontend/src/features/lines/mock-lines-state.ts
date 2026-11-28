@@ -32,7 +32,28 @@ interface MockLineChange {
   driverEditedAt?: number;
 }
 
+/** A rider a merge moved to another line, for their (and their guardians') notification. */
+interface MockLineMove {
+  moveId: string;
+  at: number;
+  fromCode: string;
+  toLineId: string;
+  toCode: string;
+  toName: { ar: string; en: string };
+  stopName: { ar: string; en: string };
+  pickupTime: string;
+}
+
 const changes = new StoredMap<MockLineChange>("sut.mock.lines", MockStorage.Local);
+const moves = new StoredMap<MockLineMove[]>("sut.mock.line-moves", MockStorage.Local);
+
+export function recordLineMove(userId: string, move: MockLineMove): void {
+  moves.set(userId, [...(moves.get(userId) ?? []), move]);
+}
+
+export function lineMovesOf(userId: string): MockLineMove[] {
+  return moves.get(userId) ?? [];
+}
 
 function applied(base: MockLineSource): MockLineSource {
   return changes.get(base.lineId)?.line ?? base;
@@ -92,4 +113,5 @@ export function lineDriverEditedAt(lineId: string): number | null {
 /** Test helper: back to the university's lines. */
 export function resetMockLines(): void {
   changes.clear();
+  moves.clear();
 }

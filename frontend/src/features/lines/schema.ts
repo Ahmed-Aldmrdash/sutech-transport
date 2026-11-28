@@ -20,6 +20,17 @@ export const busTypeSchema = z.enum([
 ]);
 
 /**
+ * Seats by bus type (meeting of 2026-11-22: Coaster 21, large 50, small 14). Estimates until
+ * Abu El Hol sends the exact count per bus. Midibus 33 still waits for the office to confirm.
+ */
+export const SEATS_BY_BUS_TYPE: Readonly<Record<BusType, number>> = {
+  [BusType.Minibus]: 14,
+  [BusType.Coaster]: 21,
+  [BusType.Midibus]: 33,
+  [BusType.LargeBus]: 50,
+};
+
+/**
  * A time of day on the timetable, in Cairo time, "HH:MM" (24h). Timetable times are not
  * instants, so they don't follow the ISO-UTC rule used for timestamps.
  */

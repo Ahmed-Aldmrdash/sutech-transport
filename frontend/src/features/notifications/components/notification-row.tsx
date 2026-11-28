@@ -18,6 +18,7 @@ import {
   CalendarClock,
   Play,
   Repeat,
+  Route,
 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useRouter } from "@/i18n/navigation";
@@ -49,6 +50,7 @@ const KIND_ICON: Record<NotificationKind, LucideIcon> = {
   [NotificationKind.TripStarted]: Play,
   [NotificationKind.Discipline]: Ban,
   [NotificationKind.BookingWindow]: CalendarClock,
+  [NotificationKind.LineChanged]: Route,
 };
 
 const KIND_STYLE: Record<NotificationKind, string> = {
@@ -69,6 +71,7 @@ const KIND_STYLE: Record<NotificationKind, string> = {
   [NotificationKind.TripStarted]: "bg-teal-soft text-teal-text",
   [NotificationKind.Discipline]: "bg-danger-soft text-danger-text",
   [NotificationKind.BookingWindow]: "bg-teal-soft text-teal-text",
+  [NotificationKind.LineChanged]: "bg-brand-soft text-brand",
 };
 
 export function NotificationRow({ item, onRead }: { item: AppNotification; onRead: () => void }) {

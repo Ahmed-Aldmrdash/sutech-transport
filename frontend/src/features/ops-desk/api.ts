@@ -3,6 +3,15 @@ import { HttpMethod, defineEndpoint } from "@/lib/api/endpoint";
 import { Role } from "@/lib/auth/roles";
 import {
   attendanceQuerySchema,
+  createLineBodySchema,
+  deleteLineResultSchema,
+  mergeLinesBodySchema,
+  mergePreviewSchema,
+  mergeResultSchema,
+  type CreateLineBody,
+  type MergeLinesBody,
+  type MergePreview,
+  type MergeResult,
   liveBusesSchema,
   lineAttendanceSchema,
   opsDayQuerySchema,
@@ -140,6 +149,74 @@ export const getOpsFleetEndpoint = defineEndpoint({
   response: opsFleetSchema,
 });
 
+/** Adding, deleting and merging lines: the Transportation office only (the super admin watches). */
+const LINE_EDITORS = [Role.Transport];
+
+export const createLineEndpoint = defineEndpoint({
+  id: "ops.lines.create",
+  method: HttpMethod.Post,
+  path: "/admin/lines",
+  summary:
+    "Add a line: number (unique among running lines), name in Arabic and English, bus type, " +
+    "plate, driver (names + mobile 01[0125]XXXXXXXX) and 2 to 30 stops in order with rising " +
+    "pick-up times (the campus stop is implied). Seats come from the bus type; the line opens " +
+    "empty. Logged as line_created. Errors: LINE_CODE_TAKEN (409), STOPS_NOT_IN_ORDER (422).",
+  tag: TAG,
+  access: LINE_EDITORS,
+  idempotent: true,
+  body: createLineBodySchema,
+  response: opsLineDetailSchema,
+});
+
+export const deleteLineEndpoint = defineEndpoint({
+  id: "ops.lines.delete",
+  method: HttpMethod.Delete,
+  path: "/admin/lines/{line_id}",
+  summary:
+    "Delete a line with no subscribers and no held bookings (merge them into another line " +
+    "first). Its past trips stay in the reports. Logged as line_deleted. Errors: " +
+    "LINE_NOT_FOUND (404), LINE_HAS_SUBSCRIBERS (409).",
+  tag: TAG,
+  access: LINE_EDITORS,
+  idempotent: true,
+  params: opsLineParamsSchema,
+  response: deleteLineResultSchema,
+});
+
+const MERGE_RULES =
+  "`full` moves every stop of `from_line_id` and its subscribers to `into_line_id` (stops " +
+  "sorted by pick-up time, each student keeps their stop) and deletes the first line. " +
+  "`partial` moves only `stop_orders` with their students; choosing every stop is a full " +
+  "merge. Refused when the moving students don't fit the bus of the line merged into.";
+
+export const previewMergeEndpoint = defineEndpoint({
+  id: "ops.lines.mergePreview",
+  method: HttpMethod.Post,
+  path: "/admin/lines/merge/preview",
+  summary:
+    `What a merge would do, changing nothing. ${MERGE_RULES} Errors: LINE_NOT_FOUND (404), ` +
+    "SAME_LINE, NO_STOPS_CHOSEN (422).",
+  tag: TAG,
+  access: LINE_EDITORS,
+  body: mergeLinesBodySchema,
+  response: mergePreviewSchema,
+});
+
+export const mergeLinesEndpoint = defineEndpoint({
+  id: "ops.lines.merge",
+  method: HttpMethod.Post,
+  path: "/admin/lines/merge",
+  summary:
+    `Merge two lines. ${MERGE_RULES} Every student moved and their guardians get a ` +
+    "line_changed notification (new line, stop and pick-up time). Logged as lines_merged. " +
+    "Errors: LINE_NOT_FOUND (404), SAME_LINE, NO_STOPS_CHOSEN, NOT_ENOUGH_SEATS (422).",
+  tag: TAG,
+  access: LINE_EDITORS,
+  idempotent: true,
+  body: mergeLinesBodySchema,
+  response: mergeResultSchema,
+});
+
 export function getOpsOverview(
   query: OpsDayQuery = {},
   options?: RequestOptions,
@@ -184,7 +261,30 @@ export function getOpsFleet(options?: RequestOptions): Promise<OpsFleet> {
   return callEndpoint(getOpsFleetEndpoint, {}, options);
 }
 
+export function createLine(body: CreateLineBody, options?: RequestOptions): Promise<OpsLineDetail> {
+  return callEndpoint(createLineEndpoint, { body }, options);
+}
+
+export function deleteLine(lineId: string, options?: RequestOptions): Promise<{ deleted: true }> {
+  return callEndpoint(deleteLineEndpoint, { params: { line_id: lineId } }, options);
+}
+
+export function previewMerge(
+  body: MergeLinesBody,
+  options?: RequestOptions,
+): Promise<MergePreview> {
+  return callEndpoint(previewMergeEndpoint, { body }, options);
+}
+
+export function mergeLines(body: MergeLinesBody, options?: RequestOptions): Promise<MergeResult> {
+  return callEndpoint(mergeLinesEndpoint, { body }, options);
+}
+
 export const opsDeskEndpoints = [
+  createLineEndpoint,
+  deleteLineEndpoint,
+  previewMergeEndpoint,
+  mergeLinesEndpoint,
   getOpsOverviewEndpoint,
   getLiveBusesEndpoint,
   listOpsLinesEndpoint,

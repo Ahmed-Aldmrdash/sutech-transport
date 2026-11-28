@@ -1,8 +1,9 @@
 "use client";
 
-import { Armchair, Route, UserRound, UsersRound } from "lucide-react";
+import { Armchair, Combine, Plus, Route, UserRound, UsersRound } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
+import { ButtonLink } from "@/components/ui/button";
 import { TextField } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
 import { StatTile } from "@/components/ui/stat-tile";
@@ -15,6 +16,7 @@ import { formatClockTime, formatNumber } from "@/lib/format";
 import { useAsync } from "@/lib/hooks/use-async";
 import { listOpsLines } from "../api";
 import type { OpsLine, OpsLines } from "../schema";
+import { useCanEditLines } from "./use-can-edit-lines";
 
 /** Every line with its bus, driver, stops and seats. A line opens its stops and riders. */
 export function LinesPage() {
@@ -24,10 +26,26 @@ export function LinesPage() {
   const [search, setSearch] = useState("");
   const number = (value: number) => formatNumber(value, locale);
   const needle = search.trim().toLowerCase();
+  const canEdit = useCanEditLines();
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title={t("title")} description={t("lead")} />
+      <PageHeader
+        title={t("title")}
+        description={t("lead")}
+        actions={
+          canEdit ? (
+            <>
+              <ButtonLink href="/admin/lines/merge" variant="secondary" iconStart={<Combine />}>
+                {t("mergeButton")}
+              </ButtonLink>
+              <ButtonLink href="/admin/lines/new" iconStart={<Plus />}>
+                {t("newButton")}
+              </ButtonLink>
+            </>
+          ) : null
+        }
+      />
       <DeskListState state={state}>
         {(lines: OpsLines) => (
           <>

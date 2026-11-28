@@ -257,3 +257,102 @@ export const opsFleetSchema = fleetSchema.extend({
   trips: z.array(z.object({ line_id: z.string(), trip_id: z.string() })),
 });
 export type OpsFleet = z.infer<typeof opsFleetSchema>;
+
+// ---------------------------------------------------------------------------------------------
+// Adding, deleting and merging lines (meeting of 2026-11-22)
+
+export const LineAdminErrorCode = {
+  /** Another running line already has this number. */
+  LineCodeTaken: "LINE_CODE_TAKEN",
+  /** Pick-up times must go up stop after stop. */
+  StopsNotInOrder: "STOPS_NOT_IN_ORDER",
+  /** The line still has subscribers: merge them into another line first. */
+  LineHasSubscribers: "LINE_HAS_SUBSCRIBERS",
+  SameLine: "SAME_LINE",
+  NoStopsChosen: "NO_STOPS_CHOSEN",
+  /** The line merged into hasn't the seats for everyone moving. */
+  NotEnoughSeats: "NOT_ENOUGH_SEATS",
+} as const;
+export type LineAdminErrorCode = (typeof LineAdminErrorCode)[keyof typeof LineAdminErrorCode];
+
+export const LINE_CODE_MAX_LENGTH = 10;
+export const LINE_NAME_MAX_LENGTH = 60;
+export const STOP_NAME_MAX_LENGTH = 80;
+export const LINE_STOPS_MIN = 2;
+export const LINE_STOPS_MAX = 30;
+
+const trimmed = (max: number) => z.string().trim().min(1).max(max);
+/** Egyptian mobile: 11 digits starting 010, 011, 012 or 015. */
+export const egyptMobileSchema = z.string().regex(/^01[0125]\d{8}$/);
+
+const newStopSchema = z.object({
+  pickup_time: clockTimeSchema,
+  name_ar: trimmed(STOP_NAME_MAX_LENGTH),
+  name_en: trimmed(STOP_NAME_MAX_LENGTH),
+});
+
+export const createLineBodySchema = z.object({
+  /** The university's line number, unique among running lines ("26", "14-3"). */
+  code: z
+    .string()
+    .trim()
+    .regex(/^[0-9A-Za-z-]+$/)
+    .max(LINE_CODE_MAX_LENGTH),
+  name_ar: trimmed(LINE_NAME_MAX_LENGTH),
+  name_en: trimmed(LINE_NAME_MAX_LENGTH),
+  bus_type: busTypeSchema,
+  plate: trimmed(20),
+  driver: z.object({
+    name_ar: trimmed(LINE_NAME_MAX_LENGTH),
+    name_en: trimmed(LINE_NAME_MAX_LENGTH),
+    phone: egyptMobileSchema,
+  }),
+  /** In the order the bus passes them; times go up. The campus stop is not listed. */
+  stops: z.array(newStopSchema).min(LINE_STOPS_MIN).max(LINE_STOPS_MAX),
+});
+export type CreateLineBody = z.infer<typeof createLineBodySchema>;
+
+export const MergeMode = { Full: "full", Partial: "partial" } as const;
+export type MergeMode = (typeof MergeMode)[keyof typeof MergeMode];
+
+export const mergeLinesBodySchema = z.object({
+  from_line_id: z.string().min(1),
+  into_line_id: z.string().min(1),
+  mode: z.enum([MergeMode.Full, MergeMode.Partial]),
+  /** Partial only: the stops of the first line that move, by their order (1, 2, …). */
+  stop_orders: z.array(z.number().int().positive()).optional(),
+});
+export type MergeLinesBody = z.infer<typeof mergeLinesBodySchema>;
+
+export const mergePreviewSchema = z.object({
+  from_line: lineSummarySchema,
+  into_line: lineSummarySchema,
+  mode: z.enum([MergeMode.Full, MergeMode.Partial]),
+  /** The stops that move, in the order they will run on the line merged into. */
+  stops_moving: z.array(
+    z.object({
+      order: z.number().int().positive(),
+      name: z.string(),
+      pickup_time: clockTimeSchema,
+    }),
+  ),
+  moving_students: count,
+  into_seats: count,
+  into_subscribers_before: count,
+  into_subscribers_after: count,
+  /** False when the moving students don't fit: merging is refused (NOT_ENOUGH_SEATS). */
+  fits: z.boolean(),
+  /** A full merge (or a partial one taking every stop) deletes the first line. */
+  deletes_from_line: z.boolean(),
+});
+export type MergePreview = z.infer<typeof mergePreviewSchema>;
+
+export const mergeResultSchema = z.object({
+  into_line: lineSummarySchema,
+  moved_students: count,
+  moved_stops: count,
+  from_line_deleted: z.boolean(),
+});
+export type MergeResult = z.infer<typeof mergeResultSchema>;
+
+export const deleteLineResultSchema = z.object({ deleted: z.literal(true) });

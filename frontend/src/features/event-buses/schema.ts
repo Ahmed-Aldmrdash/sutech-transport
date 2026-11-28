@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { isoDateTime } from "@/lib/api/iso-datetime";
 import {
-  BusType,
+  type BusType,
+  SEATS_BY_BUS_TYPE,
   busTypeSchema,
   clockTimeSchema,
   lineSummarySchema,
@@ -87,12 +88,7 @@ const PAGE_SIZE_MAX = 50;
  * Seats per bus type, as the server counts them for NOT_ENOUGH_SEATS. Estimates until Abu El
  * Hol sends the exact count of each bus.
  */
-export const EVENT_SEATS_BY_BUS: Readonly<Record<BusType, number>> = {
-  [BusType.Minibus]: 14,
-  [BusType.Coaster]: 28,
-  [BusType.Midibus]: 33,
-  [BusType.LargeBus]: 50,
-};
+export const EVENT_SEATS_BY_BUS: Readonly<Record<BusType, number>> = SEATS_BY_BUS_TYPE;
 
 const dateSchema = z.iso.date();
 
