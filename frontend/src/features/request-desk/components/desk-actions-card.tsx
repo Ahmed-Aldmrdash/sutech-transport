@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, FolderOpen, MessageSquareReply, X } from "lucide-react";
+import { Check, FolderOpen, Forward, MessageSquareReply, X } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useRef, useState } from "react";
 import { Alert } from "@/components/ui/alert";
@@ -10,7 +10,13 @@ import { ConfirmDialog } from "@/components/ui/dialog";
 import { TextAreaField, TextField } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
 import { Tone } from "@/components/ui/tone";
-import { RequestActor, RequestKind } from "@/features/requests/schema";
+import { Checkbox, Radio } from "@/components/ui/choice";
+import {
+  FORWARD_TARGETS,
+  RequestActor,
+  RequestKind,
+  type ForwardTarget,
+} from "@/features/requests/schema";
 import type { Locale } from "@/i18n/routing";
 import { focusFirstError } from "@/lib/forms/focus-first-error";
 import { PIASTERS_PER_POUND, formatMoney, formatNumber } from "@/lib/format";
@@ -31,6 +37,7 @@ const ACTION_ICON = {
   [DeskAction.Approve]: <Check />,
   [DeskAction.Reject]: <X />,
   [DeskAction.Resolve]: <MessageSquareReply />,
+  [DeskAction.Forward]: <Forward />,
 };
 
 /** The office's answer: take it, then approve / reject (or answer a complaint) with a note. */
@@ -40,10 +47,10 @@ export function DeskActionsCard({ desk, onDone }: { desk: DeskRequest; onDone: (
   const [action, setAction] = useState<DeskAction | null>(null);
   const { request } = desk;
   const seats = desk.target_seats_available;
-  // A line change normally reaches the office after the guardian approved in the app. With no
-  // guardian account it comes straight here, and the office confirms by phone.
+  // A line change or refund normally reaches the office after the guardian approved in the
+  // app. With no guardian account it comes straight here, and the office confirms by phone.
   const guardianToCall =
-    request.kind === RequestKind.LineChange &&
+    (request.kind === RequestKind.LineChange || request.kind === RequestKind.Refund) &&
     !request.timeline.some((event) => event.by === RequestActor.Guardian)
       ? request.details
       : null;
@@ -75,7 +82,11 @@ export function DeskActionsCard({ desk, onDone }: { desk: DeskRequest; onDone: (
             <Button
               key={item}
               variant={
-                item === DeskAction.Reject || item === DeskAction.Open ? "secondary" : "primary"
+                item === DeskAction.Reject ||
+                item === DeskAction.Open ||
+                item === DeskAction.Forward
+                  ? "secondary"
+                  : "primary"
               }
               iconStart={ACTION_ICON[item]}
               onClick={() => setAction(item)}
@@ -116,20 +127,30 @@ function ActionDialog({
   const locale = useLocale() as Locale;
   const toast = useToast();
   const { request } = desk;
-  const [note, setNote] = useState(desk.suggested_replies[action] ?? "");
+  const isForward = action === DeskAction.Forward;
+  const [note, setNote] = useState(isForward ? "" : (desk.suggested_replies[action] ?? ""));
+  const forwarded = new Set(desk.forwards.map((forward) => forward.to));
+  const [target, setTarget] = useState<ForwardTarget | null>(
+    FORWARD_TARGETS.find((item) => !forwarded.has(item)) ?? null,
+  );
+  const isComplaint = request.kind === RequestKind.Complaint;
+  const [actionTaken, setActionTaken] = useState(false);
   const refund = request.kind === RequestKind.Refund ? request.details : null;
   const isApprovingRefund = refund !== null && action === DeskAction.Approve;
   const decides = isApprovingRefund && refund.estimated_refund_piasters === null;
   const [amount, setAmount] = useState("");
-  const [errors, setErrors] = useState<{ note?: string; amount?: string }>({});
+  const [errors, setErrors] = useState<{ note?: string; amount?: string; target?: string }>({});
   const boxRef = useRef<HTMLDivElement>(null);
   const { submit, isSending, serverError } = useSubmit(ERRORS);
-  const needsNote = action === DeskAction.Reject || action === DeskAction.Resolve;
+  const needsNote = action === DeskAction.Reject || action === DeskAction.Resolve || isForward;
 
   async function confirm() {
     const text = note.trim();
     const next: typeof errors = {};
-    if (needsNote && text.length < DESK_NOTE_MIN_LENGTH) next.note = t("noteRequired");
+    if (needsNote && text.length < DESK_NOTE_MIN_LENGTH) {
+      next.note = isForward ? t("forward.noteRequired") : t("noteRequired");
+    }
+    if (isForward && !target) next.target = t("forward.targetRequired");
     let refundPiasters: number | null = null;
     if (isApprovingRefund) {
       if (decides) {
@@ -154,6 +175,8 @@ function ActionDialog({
         action,
         note: text || null,
         refund_piasters: refundPiasters,
+        ...(isForward ? { forward_to: target } : {}),
+        ...(action === DeskAction.Resolve && isComplaint ? { action_taken: actionTaken } : {}),
       }),
     );
     if (!done) return;
@@ -194,11 +217,43 @@ function ActionDialog({
             />
           )
         ) : null}
+        {isForward ? (
+          <fieldset className="flex flex-col gap-1">
+            <legend className="mb-1 text-body-sm font-bold text-ink-strong">
+              {t("forward.targetLabel")}
+            </legend>
+            {FORWARD_TARGETS.map((item) => (
+              <Radio
+                key={item}
+                name="forward-target"
+                value={item}
+                disabled={forwarded.has(item)}
+                label={t(`forward.targets.${item}.label`)}
+                description={
+                  forwarded.has(item)
+                    ? t("forward.alreadyForwarded")
+                    : t(`forward.targets.${item}.hint`)
+                }
+                checked={target === item}
+                onChange={() => setTarget(item)}
+              />
+            ))}
+            {errors.target ? (
+              <p role="alert" className="text-body-sm text-danger-text">
+                {errors.target}
+              </p>
+            ) : null}
+          </fieldset>
+        ) : null}
         <TextAreaField
-          label={t("noteLabel")}
-          hint={`${needsNote ? t("noteHintRequired") : t("noteHint")} ${t(`replyIn.${desk.reply_language}`)}`}
-          lang={desk.reply_language}
-          dir={desk.reply_language === "ar" ? "rtl" : "ltr"}
+          label={isForward ? t("forward.noteLabel") : t("noteLabel")}
+          hint={
+            isForward
+              ? t("forward.noteHint")
+              : `${needsNote ? t("noteHintRequired") : t("noteHint")} ${t(`replyIn.${desk.reply_language}`)}`
+          }
+          lang={isForward ? undefined : desk.reply_language}
+          dir={isForward ? undefined : desk.reply_language === "ar" ? "rtl" : "ltr"}
           required={needsNote}
           optionalText={needsNote ? undefined : t("optional")}
           maxLength={DESK_NOTE_MAX_LENGTH}
@@ -207,6 +262,14 @@ function ActionDialog({
           error={errors.note}
           onChange={(event) => setNote(event.target.value)}
         />
+        {action === DeskAction.Resolve && isComplaint ? (
+          <Checkbox
+            label={t("actionTaken.label")}
+            description={t("actionTaken.hint")}
+            checked={actionTaken}
+            onChange={(event) => setActionTaken(event.target.checked)}
+          />
+        ) : null}
         {serverError ? <Alert tone={Tone.Danger} title={tErrors(serverError)} /> : null}
       </div>
     </ConfirmDialog>

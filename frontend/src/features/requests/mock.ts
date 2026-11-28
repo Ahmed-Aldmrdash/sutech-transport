@@ -51,6 +51,7 @@ import { deductionOn, isRefundWindowOpen, refundAmount } from "./refund-policy";
 import {
   ComplaintCategory,
   EXCEPTIONAL_REFUND_REASONS,
+  ForwardTarget,
   LineChangeDuration,
   OPEN_REQUEST_STATUSES,
   RequestActor,
@@ -93,6 +94,22 @@ function deciderOf(payload: MockRequestPayload): RequestEvent["by"] {
   return payload.kind === RequestKind.ModelPermit ? RequestActor.Safety : officeActorOf(payload);
 }
 
+/** What the student reads when the office forwards their complaint (not the office's note). */
+const FORWARD_TIMELINE_NOTE: Record<ForwardTarget, MockText> = {
+  [ForwardTarget.Registration]: {
+    ar: "شكواك اتحولت لإدارة التسجيل (Registration).",
+    en: "Your complaint was forwarded to Registration.",
+  },
+  [ForwardTarget.Hse]: {
+    ar: "شكواك اتحولت لإدارة السلامة والصحة المهنية (HSE).",
+    en: "Your complaint was forwarded to HSE (Health, Safety and Environment).",
+  },
+  [ForwardTarget.Guardian]: {
+    ar: "مكتب النقل بلّغ ولي الأمر.",
+    en: "The Transportation office told your guardian.",
+  },
+};
+
 function timelineOf(request: MockRequest, now: number, language: string): RequestEvent[] {
   const note = (text: MockText | null) => (text ? localized(language, text.ar, text.en) : null);
   const events: RequestEvent[] = [
@@ -129,6 +146,14 @@ function timelineOf(request: MockRequest, now: number, language: string): Reques
     by: officeActorOf(request.payload),
     note: note(step.openNote),
   });
+  for (const forward of step.forwards ?? []) {
+    events.push({
+      status: RequestStatus.InReview,
+      at: iso(forward.at),
+      by: RequestActor.TransportOffice,
+      note: note(FORWARD_TIMELINE_NOTE[forward.to]),
+    });
+  }
   if (step.decision && step.decidedAt !== null) {
     events.push({
       status: step.decision,

@@ -4,6 +4,23 @@ import { busTypeSchema, clockTimeSchema, lineSummarySchema } from "@/features/li
 import { receiptFileSchema } from "@/features/payments/schema";
 import { calendarDateSchema } from "@/features/subscriptions/schema";
 
+/**
+ * Where the Transportation office may forward a complaint (meeting 2026-11-22): Registration,
+ * HSE (Health, Safety and Environment) or the student's guardian. A complaint is never a
+ * violation and never reaches the guardian unless the office forwards it to them.
+ */
+export const ForwardTarget = {
+  Registration: "registration",
+  Hse: "hse",
+  Guardian: "guardian",
+} as const;
+export type ForwardTarget = (typeof ForwardTarget)[keyof typeof ForwardTarget];
+export const FORWARD_TARGETS = [
+  ForwardTarget.Registration,
+  ForwardTarget.Hse,
+  ForwardTarget.Guardian,
+] as const;
+
 /** The things a student asks the Transportation office for. */
 export const RequestKind = {
   /** The university's "طلب تغيير خط السير" form, approved by the guardian. */

@@ -2,6 +2,7 @@ import { MockStorage, StoredMap } from "@/lib/api/mock/stored-map";
 import { DESK_SEED_REQUESTS } from "./mock-desk-requests";
 import type {
   ComplaintCategory,
+  ForwardTarget,
   LineChangeDuration,
   ModelPurpose,
   RefundReason,
@@ -121,6 +122,20 @@ export interface MockOfficeStep {
   note: MockText | null;
   /** An approved refund: the amount to pay back. */
   refundPiasters: number | null;
+  /** A complaint the Transportation office forwarded (optional: older stored requests). */
+  forwards?: MockForward[];
+  /** A resolved complaint the office acted on: the guardian is told what was done. */
+  actionTaken?: boolean;
+}
+
+/** A complaint sent on to Registration, HSE or the guardian, and their reply. */
+export interface MockForward {
+  forwardId: string;
+  to: ForwardTarget;
+  note: string;
+  at: number;
+  byName: MockText;
+  reply: { note: string; at: number; byName: MockText } | null;
 }
 
 /** The language a student wrote a request in: the office answers in it. */

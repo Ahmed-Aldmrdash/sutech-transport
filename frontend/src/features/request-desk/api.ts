@@ -55,13 +55,17 @@ export const actOnDeskRequestEndpoint = defineEndpoint({
   method: HttpMethod.Patch,
   path: "/admin/requests/{request_id}",
   summary:
-    "open (take it; optional note), approve / reject (line change, refund, model permit) or " +
-    "resolve (complaint). Reject and resolve need a `note`; approving an exceptional refund " +
+    "open (take it; optional note), approve / reject (line change, refund, model permit), " +
+    "resolve (complaint; `action_taken: true` tells the guardian what was done, without the " +
+    "student's words) or forward (complaint, Transportation office only, once opened: " +
+    "`forward_to` registration / hse / guardian with a `note` of 5+ letters, once per target; " +
+    "the guardian gets only a notification with the category and the note). A complaint is " +
+    "never a violation and never reaches the guardian otherwise. Reject and resolve need a `note`; approving an exceptional refund " +
     "needs `refund_piasters`. Approving moves the student's line from the change's start date, " +
     "or cancels the subscription for a refund. The student gets a notification; logged in the " +
     "audit log. Acting on a request waiting for or refused by the guardian returns 404, " +
     "like any request the office can't see. Errors: REQUEST_CLOSED, SEAT_UNAVAILABLE (409), NOTE_REQUIRED, " +
-    "ACTION_NOT_ALLOWED, REFUND_AMOUNT_INVALID (422), NOT_FOUND (404).",
+    "ACTION_NOT_ALLOWED, REFUND_AMOUNT_INVALID, FORWARD_TARGET_REQUIRED (422), ALREADY_FORWARDED (409), NOT_FOUND (404).",
   tag: TAG,
   access: DESKS,
   idempotent: true,

@@ -32,6 +32,7 @@ import {
   markAllNotificationsReadEndpoint,
   markNotificationReadEndpoint,
 } from "./api";
+import { guardianComplaintNotifications } from "./mock-complaints";
 import { guardianViolationNotifications, studentViolationNotifications } from "./mock-violations";
 import {
   bookingWindowNotifications,
@@ -472,6 +473,7 @@ function notificationsFor(userId: string, role: Role, language: string): AppNoti
           ...daysOffNotifications(userId, language, now),
           ...approvalNotifications(userId, language, now),
           ...guardianViolationNotifications(userId, language),
+          ...guardianComplaintNotifications(userId, language),
           ...guardianDisciplineNotifications(userId, language),
         ]
       : []),

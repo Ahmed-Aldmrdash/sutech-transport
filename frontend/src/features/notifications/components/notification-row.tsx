@@ -7,6 +7,7 @@ import {
   CircleX,
   ClipboardList,
   ListChecks,
+  MessageSquareWarning,
   LogOut,
   Megaphone,
   School,
@@ -49,6 +50,8 @@ const KIND_ICON: Record<NotificationKind, LucideIcon> = {
   [NotificationKind.TripStarted]: Play,
   [NotificationKind.Discipline]: Ban,
   [NotificationKind.BookingWindow]: CalendarClock,
+  [NotificationKind.ComplaintForwarded]: MessageSquareWarning,
+  [NotificationKind.ComplaintAction]: MessageSquareWarning,
 };
 
 const KIND_STYLE: Record<NotificationKind, string> = {
@@ -69,6 +72,8 @@ const KIND_STYLE: Record<NotificationKind, string> = {
   [NotificationKind.TripStarted]: "bg-teal-soft text-teal-text",
   [NotificationKind.Discipline]: "bg-danger-soft text-danger-text",
   [NotificationKind.BookingWindow]: "bg-teal-soft text-teal-text",
+  [NotificationKind.ComplaintForwarded]: "bg-brand-soft text-brand",
+  [NotificationKind.ComplaintAction]: "bg-brand-soft text-brand",
 };
 
 export function NotificationRow({ item, onRead }: { item: AppNotification; onRead: () => void }) {

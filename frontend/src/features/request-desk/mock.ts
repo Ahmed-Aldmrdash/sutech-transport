@@ -9,6 +9,7 @@ import {
   requestsOf,
   saveRequests,
   studentsWithRequests,
+  type MockForward,
   type MockOfficeStep,
   type MockRequest,
   type MockText,
@@ -27,9 +28,12 @@ import { MockHttpError, registerMock } from "@/lib/api/mock/mock-server";
 import { Role } from "@/lib/auth/roles";
 import { actOnDeskRequestEndpoint, getDeskRequestEndpoint, listDeskRequestsEndpoint } from "./api";
 import {
+  DESK_NOTE_MIN_LENGTH,
   DeskAction,
   DeskErrorCode,
   DeskStage,
+  type ComplaintForward,
+  type DeskActionBody,
   type DeskRequest,
   type DeskRequestSummary,
 } from "./schema";
@@ -88,7 +92,7 @@ const REFUND_TITLE: Record<string, MockText> = {
   transfer: { ar: "استرداد للتحويل لجامعة تانية", en: "Refund for a transfer" },
 };
 
-const COMPLAINT_TITLE: Record<string, MockText> = {
+export const COMPLAINT_TITLE: Record<string, MockText> = {
   driver_behaviour: { ar: "تصرف السواق", en: "Driver behaviour" },
   delay: { ar: "تأخير", en: "Delay" },
   bus_condition: { ar: "حالة الباص", en: "Bus condition" },
@@ -169,13 +173,34 @@ function toSummary(owned: Owned, language: string, now: number): DeskRequestSumm
   };
 }
 
-function allowedActions(request: MockRequest, now: number): DeskAction[] {
+function allowedActions(request: MockRequest, now: number, role: Role): DeskAction[] {
   const stage = stageOf(statusAt(request, now));
   if (stage === DeskStage.Closed) return [];
   const open = stage === DeskStage.New ? [DeskAction.Open] : [];
-  return request.payload.kind === RequestKind.Complaint
-    ? [...open, DeskAction.Resolve]
-    : [...open, DeskAction.Approve, DeskAction.Reject];
+  if (request.payload.kind !== RequestKind.Complaint) {
+    return [...open, DeskAction.Approve, DeskAction.Reject];
+  }
+  // Only the Transportation office forwards, and only a complaint it has opened.
+  const forward =
+    role === Role.Transport && stage === DeskStage.InReview ? [DeskAction.Forward] : [];
+  return [...open, ...forward, DeskAction.Resolve];
+}
+
+function toForward(forward: MockForward, language: string): ComplaintForward {
+  return {
+    forward_id: forward.forwardId,
+    to: forward.to,
+    note: forward.note,
+    by_name: text(forward.byName, language) ?? "",
+    at: iso(forward.at),
+    reply: forward.reply
+      ? {
+          note: forward.reply.note,
+          by_name: text(forward.reply.byName, language) ?? "",
+          at: iso(forward.reply.at),
+        }
+      : null,
+  };
 }
 
 function targetSeats(request: MockRequest, language: string): number | null {
@@ -185,7 +210,7 @@ function targetSeats(request: MockRequest, language: string): number | null {
   return line ? toLine(line, language, seatsHeldOn(line.lineId)).seats_available : null;
 }
 
-function toDeskRequest(owned: Owned, language: string, now: number): DeskRequest {
+function toDeskRequest(owned: Owned, language: string, now: number, role: Role): DeskRequest {
   const { request, studentId } = owned;
   const student = findMockStudentRecord(studentId);
   const booking = bookingOf(studentId, now);
@@ -209,7 +234,7 @@ function toDeskRequest(owned: Owned, language: string, now: number): DeskRequest
       line: line ? toLineSummary(line, language) : null,
       subscription_status: booking?.status ?? null,
     },
-    allowed_actions: allowedActions(request, now),
+    allowed_actions: allowedActions(request, now, role),
     suggested_replies: {
       open: text(replies.open, replyLanguage),
       approve: text(replies.approve, replyLanguage),
@@ -219,6 +244,8 @@ function toDeskRequest(owned: Owned, language: string, now: number): DeskRequest
     reply_language: replyLanguage,
     target_seats_available: targetSeats(request, language),
     handled_by_name: handledBy(request, language),
+    forwards: (request.office?.forwards ?? []).map((forward) => toForward(forward, language)),
+    action_taken: request.office?.actionTaken ?? false,
   };
 }
 
@@ -269,7 +296,7 @@ registerMock(listDeskRequestsEndpoint, ({ query }, { token, language }) => {
 registerMock(getDeskRequestEndpoint, ({ params }, { token, language }) => {
   const { user } = requireMockOffice(token, DESKS);
   const now = Date.now();
-  return toDeskRequest(findOwned(user.role, params.request_id, now), language, now);
+  return toDeskRequest(findOwned(user.role, params.request_id, now), language, now, user.role);
 });
 
 function unprocessable(code: string, message: string): MockHttpError {
@@ -295,11 +322,12 @@ function refundToApprove(request: MockRequest, given: number | null): number | n
 function decide(
   officer: MockAccount,
   owned: Owned,
-  action: DeskAction,
+  body: DeskActionBody,
   note: string,
-  refund: number | null,
   now: number,
 ): MockOfficeStep {
+  const { action } = body;
+  const refund = body.refund_piasters;
   const { request } = owned;
   const name = mockNameOf(officer);
   const opened: MockOfficeStep = request.office ?? {
@@ -323,7 +351,29 @@ function decide(
         decidedBy: name,
         decision: RequestStatus.Resolved,
         note: words(note),
+        actionTaken: body.action_taken === true,
       };
+    case DeskAction.Forward: {
+      const to = body.forward_to;
+      if (!to) throw unprocessable(DeskErrorCode.ForwardTargetRequired, "Choose where to.");
+      const forwards = opened.forwards ?? [];
+      if (forwards.some((forward) => forward.to === to)) {
+        throw new MockHttpError(
+          HTTP.Conflict,
+          DeskErrorCode.AlreadyForwarded,
+          "Already forwarded there.",
+        );
+      }
+      const forward: MockForward = {
+        forwardId: `fwd_${request.requestId}_${to}`,
+        to,
+        note,
+        at: now,
+        byName: name,
+        reply: null,
+      };
+      return { ...opened, forwards: [...forwards, forward] };
+    }
     case DeskAction.Reject:
       return {
         ...opened,
@@ -352,6 +402,7 @@ const AUDIT_FOR_DESK_ACTION: Record<DeskAction, AuditAction> = {
   [DeskAction.Approve]: AuditAction.RequestApproved,
   [DeskAction.Reject]: AuditAction.RequestRejected,
   [DeskAction.Resolve]: AuditAction.RequestResolved,
+  [DeskAction.Forward]: AuditAction.ComplaintForwarded,
 };
 
 registerMock(actOnDeskRequestEndpoint, ({ params, body }, { token, language }) => {
@@ -362,19 +413,24 @@ registerMock(actOnDeskRequestEndpoint, ({ params, body }, { token, language }) =
   if (stageOf(statusAt(request, now)) === DeskStage.Closed) {
     throw new MockHttpError(HTTP.Conflict, DeskErrorCode.RequestClosed, "Already closed.");
   }
-  if (!allowedActions(request, now).includes(body.action)) {
+  if (!allowedActions(request, now, officer.user.role).includes(body.action)) {
     throw unprocessable(DeskErrorCode.ActionNotAllowed, "Not for this request.");
   }
   const note = body.note?.trim() ?? "";
-  const needsNote = body.action === DeskAction.Reject || body.action === DeskAction.Resolve;
-  if (needsNote && !note) throw unprocessable(DeskErrorCode.NoteRequired, "Write the answer.");
+  const needsNote =
+    body.action === DeskAction.Reject ||
+    body.action === DeskAction.Resolve ||
+    body.action === DeskAction.Forward;
+  if (needsNote && note.length < (body.action === DeskAction.Forward ? DESK_NOTE_MIN_LENGTH : 1)) {
+    throw unprocessable(DeskErrorCode.NoteRequired, "Write the answer.");
+  }
   if (body.action === DeskAction.Approve) {
     const seats = targetSeats(request, language);
     if (seats === 0) {
       throw new MockHttpError(HTTP.Conflict, DeskErrorCode.SeatUnavailable, "The line is full.");
     }
   }
-  const step = decide(officer, owned, body.action, note, body.refund_piasters, now);
+  const step = decide(officer, owned, body, note, now);
   saveRequests(
     owned.studentId,
     requestsOf(owned.studentId).map((item) =>
@@ -389,7 +445,12 @@ registerMock(actOnDeskRequestEndpoint, ({ params, body }, { token, language }) =
     note || null,
     now,
   );
-  return toDeskRequest(findOwned(officer.user.role, request.requestId, now), language, now);
+  return toDeskRequest(
+    findOwned(officer.user.role, request.requestId, now),
+    language,
+    now,
+    officer.user.role,
+  );
 });
 
 /** How many requests and complaints wait for the office to open them (the home page's queues). */

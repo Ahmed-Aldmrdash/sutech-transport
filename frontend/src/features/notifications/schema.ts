@@ -37,6 +37,13 @@ export const NotificationKind = {
   Discipline: "discipline",
   /** To students without a seat: booking opened or was extended. */
   BookingWindow: "booking_window",
+  /**
+   * To guardians: the Transportation office forwarded a complaint of their child's to them
+   * (the category and the office's note, never the student's own words).
+   */
+  ComplaintForwarded: "complaint_forwarded",
+  /** To guardians: the office took an action because of their child's complaint. */
+  ComplaintAction: "complaint_action",
 } as const;
 export type NotificationKind = (typeof NotificationKind)[keyof typeof NotificationKind];
 const NOTIFICATION_KINDS = Object.values(NotificationKind) as [

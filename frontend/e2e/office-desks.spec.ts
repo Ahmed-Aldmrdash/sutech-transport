@@ -74,6 +74,43 @@ test.describe("requests and violations", () => {
     expect(errors).toEqual([]);
   });
 
+  test("transport forwards a complaint to the guardian without the student's words", async ({
+    page,
+  }) => {
+    const errors = watchForErrors(page);
+    await signIn(page, "240100102");
+    await page.waitForURL(/\/en\/student$/);
+    await page.goto("/en/student/complaints/new");
+    await page.getByLabel("About").selectOption("driver_behaviour");
+    await page.getByLabel("What happened?").fill("The driver shouted at a student on the bus.");
+    await page.getByRole("button", { name: "Send complaint" }).click();
+    await page.waitForURL(/\/en\/student\/complaints\/req_/);
+    const requestId = page.url().split("/").at(-1) ?? "";
+
+    await switchTo(page, "TRN-1001");
+    await page.waitForURL(/\/en\/admin/);
+    await page.goto(`/en/admin/complaints/${requestId}`);
+    await page.getByRole("button", { name: "Open", exact: true }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Open" }).click();
+    await expect(page.getByText("Opened. The student sees it's being handled.")).toBeVisible();
+    await page.getByRole("button", { name: "Forward", exact: true }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("The guardian").check();
+    await dialog.getByLabel("Note for them").fill("We are looking into a driver complaint.");
+    await dialog.getByRole("button", { name: "Forward" }).click();
+    await expect(page.getByText("Forwarded. The student sees it was forwarded.")).toBeVisible();
+    await expect(page.getByText("The guardian got a notification.")).toBeVisible();
+    await expectNoSidewaysScroll(page);
+
+    await switchTo(page, "01000002001");
+    await page.waitForURL(/\/en\/parent$/);
+    await page.goto("/en/parent/notifications");
+    await expect(page.getByText(/telling you about Seif's complaint/)).toBeVisible();
+    await expect(page.getByText("We are looking into a driver complaint.")).toBeVisible();
+    await expect(page.getByText("The driver shouted at a student on the bus.")).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+
   test("student affairs closes a violation with a decision", async ({ page }) => {
     await landOn(page, "STA-1001", /\/en\/admin\/students$/);
     await page.goto("/en/admin/violations");

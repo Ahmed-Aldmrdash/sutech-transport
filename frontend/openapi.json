@@ -12437,7 +12437,9 @@
                               "crew_assignment",
                               "trip_started",
                               "discipline",
-                              "booking_window"
+                              "booking_window",
+                              "complaint_forwarded",
+                              "complaint_action"
                             ]
                           },
                           "title": {
@@ -21937,7 +21939,8 @@
                           "open",
                           "approve",
                           "reject",
-                          "resolve"
+                          "resolve",
+                          "forward"
                         ]
                       }
                     },
@@ -22001,6 +22004,77 @@
                         "string",
                         "null"
                       ]
+                    },
+                    "forwards": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "forward_id": {
+                            "type": "string"
+                          },
+                          "to": {
+                            "type": "string",
+                            "enum": [
+                              "registration",
+                              "hse",
+                              "guardian"
+                            ]
+                          },
+                          "note": {
+                            "type": "string"
+                          },
+                          "by_name": {
+                            "type": "string"
+                          },
+                          "at": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                          },
+                          "reply": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "note": {
+                                    "type": "string"
+                                  },
+                                  "by_name": {
+                                    "type": "string"
+                                  },
+                                  "at": {
+                                    "type": "string",
+                                    "format": "date-time",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                                  }
+                                },
+                                "required": [
+                                  "note",
+                                  "by_name",
+                                  "at"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "forward_id",
+                          "to",
+                          "note",
+                          "by_name",
+                          "at",
+                          "reply"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "action_taken": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -22011,7 +22085,9 @@
                     "suggested_replies",
                     "reply_language",
                     "target_seats_available",
-                    "handled_by_name"
+                    "handled_by_name",
+                    "forwards",
+                    "action_taken"
                   ],
                   "additionalProperties": false
                 }
@@ -22030,7 +22106,7 @@
       },
       "patch": {
         "operationId": "requestDesk.act",
-        "summary": "open (take it; optional note), approve / reject (line change, refund, model permit) or resolve (complaint). Reject and resolve need a `note`; approving an exceptional refund needs `refund_piasters`. Approving moves the student's line from the change's start date, or cancels the subscription for a refund. The student gets a notification; logged in the audit log. Acting on a request waiting for or refused by the guardian returns 404, like any request the office can't see. Errors: REQUEST_CLOSED, SEAT_UNAVAILABLE (409), NOTE_REQUIRED, ACTION_NOT_ALLOWED, REFUND_AMOUNT_INVALID (422), NOT_FOUND (404).",
+        "summary": "open (take it; optional note), approve / reject (line change, refund, model permit), resolve (complaint; `action_taken: true` tells the guardian what was done, without the student's words) or forward (complaint, Transportation office only, once opened: `forward_to` registration / hse / guardian with a `note` of 5+ letters, once per target; the guardian gets only a notification with the category and the note). A complaint is never a violation and never reaches the guardian otherwise. Reject and resolve need a `note`; approving an exceptional refund needs `refund_piasters`. Approving moves the student's line from the change's start date, or cancels the subscription for a refund. The student gets a notification; logged in the audit log. Acting on a request waiting for or refused by the guardian returns 404, like any request the office can't see. Errors: REQUEST_CLOSED, SEAT_UNAVAILABLE (409), NOTE_REQUIRED, ACTION_NOT_ALLOWED, REFUND_AMOUNT_INVALID, FORWARD_TARGET_REQUIRED (422), ALREADY_FORWARDED (409), NOT_FOUND (404).",
         "tags": [
           "request-desk"
         ],
@@ -23027,7 +23103,8 @@
                           "open",
                           "approve",
                           "reject",
-                          "resolve"
+                          "resolve",
+                          "forward"
                         ]
                       }
                     },
@@ -23091,6 +23168,77 @@
                         "string",
                         "null"
                       ]
+                    },
+                    "forwards": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "forward_id": {
+                            "type": "string"
+                          },
+                          "to": {
+                            "type": "string",
+                            "enum": [
+                              "registration",
+                              "hse",
+                              "guardian"
+                            ]
+                          },
+                          "note": {
+                            "type": "string"
+                          },
+                          "by_name": {
+                            "type": "string"
+                          },
+                          "at": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                          },
+                          "reply": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "note": {
+                                    "type": "string"
+                                  },
+                                  "by_name": {
+                                    "type": "string"
+                                  },
+                                  "at": {
+                                    "type": "string",
+                                    "format": "date-time",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                                  }
+                                },
+                                "required": [
+                                  "note",
+                                  "by_name",
+                                  "at"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "forward_id",
+                          "to",
+                          "note",
+                          "by_name",
+                          "at",
+                          "reply"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "action_taken": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -23101,7 +23249,9 @@
                     "suggested_replies",
                     "reply_language",
                     "target_seats_available",
-                    "handled_by_name"
+                    "handled_by_name",
+                    "forwards",
+                    "action_taken"
                   ],
                   "additionalProperties": false
                 }
@@ -23131,7 +23281,8 @@
                       "open",
                       "approve",
                       "reject",
-                      "resolve"
+                      "resolve",
+                      "forward"
                     ]
                   },
                   "note": {
@@ -23156,6 +23307,24 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "forward_to": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "registration",
+                          "hse",
+                          "guardian"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "action_taken": {
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -30998,6 +31167,7 @@
                               "request_approved",
                               "request_rejected",
                               "request_resolved",
+                              "complaint_forwarded",
                               "violation_opened",
                               "violation_closed",
                               "announcement_posted",

@@ -1959,9 +1959,7 @@
           "guardianRefused": "The guardian didn't approve"
         },
         "guardian": {
-          "approved": "The guardian ({name}) approved on {date}",
-          "noAccountTitle": "The guardian has no account in the app",
-          "noAccountBody": "Call {name} and get their approval before you approve. The guardian's word is final."
+          "approved": "The guardian ({name}) approved on {date}"
         }
       },
       "act": {
@@ -1969,7 +1967,7 @@
         "lead": {
           "line_change": "The guardian already approved. Approving moves the student's seat on the date they asked for.",
           "refund": "Approving tells the student the amount; finance then pays it back.",
-          "complaint": "Open it while you look into it, then answer with what was done.",
+          "complaint": "Open it while you look into it. You can forward it to Registration, HSE or the guardian, then answer with what was done. A complaint is not a violation.",
           "model_permit": "Approving sends the student the permit to show at the gate on that day."
         },
         "seatsFree": "{count} free seats on the new line now.",
@@ -1978,13 +1976,15 @@
           "open": "Open",
           "approve": "Approve",
           "reject": "Reject",
-          "resolve": "Answer and close"
+          "resolve": "Answer and close",
+          "forward": "Forward"
         },
         "done": {
           "open": "Opened. The student sees it's being handled.",
           "approve": "Approved. The student was told.",
           "reject": "Rejected. The student was told why.",
-          "resolve": "Answered. The student was told."
+          "resolve": "Answered. The student was told.",
+          "forward": "Forwarded. The student sees it was forwarded."
         },
         "dialog": {
           "open": {
@@ -2002,6 +2002,10 @@
           "resolve": {
             "title": "Answer and close?",
             "body": "Tell the student what was done about their complaint."
+          },
+          "forward": {
+            "title": "Forward the complaint",
+            "body": "Choose where and tell them what's needed. The student sees it was forwarded, not your note."
           }
         },
         "noteLabel": "Note to the student",
@@ -2020,6 +2024,32 @@
         "callGuardian": {
           "title": "The guardian hasn't approved in the app",
           "body": "They have no account. Call {name} on <phone>{number}</phone> to confirm before you approve."
+        },
+        "forward": {
+          "targetLabel": "Forward to",
+          "targets": {
+            "registration": {
+              "label": "Registration",
+              "hint": "They see the whole complaint and reply to you."
+            },
+            "hse": {
+              "label": "HSE (Health, Safety and Environment)",
+              "hint": "They see the whole complaint and reply to you."
+            },
+            "guardian": {
+              "label": "The guardian",
+              "hint": "They get a notification with the category and your note only, not the student's words."
+            }
+          },
+          "alreadyForwarded": "Already forwarded there.",
+          "targetRequired": "Choose where to forward it.",
+          "noteLabel": "Note for them",
+          "noteHint": "Required. Say what you need from them.",
+          "noteRequired": "Write a note for them (at least 5 letters)."
+        },
+        "actionTaken": {
+          "label": "We took an action because of this complaint",
+          "hint": "The guardian is told about the action (your note to the student), not the student's words."
         }
       },
       "errors": {
@@ -2030,7 +2060,16 @@
         "REFUND_AMOUNT_INVALID": "The amount must be between 0 and what the student paid.",
         "network": "No connection. Try again.",
         "invalid": "Some details aren't right. Check them and try again.",
-        "generic": "Something went wrong. Try again."
+        "generic": "Something went wrong. Try again.",
+        "FORWARD_TARGET_REQUIRED": "Choose where to forward it.",
+        "ALREADY_FORWARDED": "The complaint was already forwarded there."
+      },
+      "forwards": {
+        "title": "Forwarded",
+        "meta": "Forwarded by {name} on {date}",
+        "reply": "{name} replied on {date}",
+        "noReply": "No reply yet.",
+        "guardianNotified": "The guardian got a notification."
       }
     },
     "violations": {
@@ -2777,6 +2816,7 @@
           "request_approved": "Approved a request",
           "request_rejected": "Rejected a request",
           "request_resolved": "Answered a complaint",
+          "complaint_forwarded": "Forwarded a complaint",
           "violation_opened": "Opened a violation",
           "violation_closed": "Closed a violation",
           "announcement_posted": "Posted an announcement",
