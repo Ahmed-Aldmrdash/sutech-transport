@@ -7,7 +7,8 @@ import {
   localized,
   toLineSummary,
 } from "@/features/lines/mock-builders";
-import { MOCK_LINES, type MockLineSource } from "@/features/lines/mock-lines";
+import { type MockLineSource } from "@/features/lines/mock-lines";
+import { allMockLines } from "@/features/lines/mock-lines-state";
 import { LineErrorCode } from "@/features/lines/schema";
 import { findMockStudentRecord } from "@/features/subscriptions/mock-desk-students";
 import {
@@ -145,7 +146,7 @@ function periodOf(type: ReportType, from: string | undefined, to: string | undef
 }
 
 function linesOf(lineId: string | undefined): MockLineSource[] {
-  if (!lineId) return [...MOCK_LINES];
+  if (!lineId) return allMockLines();
   const line = findMockLine(lineId);
   if (!line) throw new MockHttpError(HTTP.NotFound, LineErrorCode.LineNotFound, "No such line.");
   return [line];

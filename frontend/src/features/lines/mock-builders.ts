@@ -6,7 +6,8 @@ import {
   type LineSummary,
   type Stop,
 } from "./schema";
-import { MOCK_LINES, type MockLineSource } from "./mock-lines";
+import { type MockLineSource } from "./mock-lines";
+export { findMockLine } from "./mock-lines-state";
 import { mockReturnTime } from "./mock-timetable";
 
 /** One term on any line costs 15,000 EGP (registration letter, Fall 2026). */
@@ -29,10 +30,6 @@ export const MOCK_SEATS_BY_BUS: Record<BusType, number> = {
 /** Picks the Arabic or English text, as the server does from Accept-Language. */
 export function localized(language: string, arabic: string, english: string): string {
   return language === "en" ? english : arabic;
-}
-
-export function findMockLine(lineId: string): MockLineSource | undefined {
-  return MOCK_LINES.find((line) => line.lineId === lineId);
 }
 
 export function mockStopId(lineId: string, order: number): string {

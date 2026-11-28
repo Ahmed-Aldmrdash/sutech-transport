@@ -1,4 +1,5 @@
-import { MOCK_LINES, type MockDriverSource, type MockLineSource } from "./mock-lines";
+import { type MockDriverSource, type MockLineSource } from "./mock-lines";
+import { allMockLines } from "./mock-lines-state";
 import { BusType } from "./schema";
 
 /**
@@ -47,7 +48,7 @@ export const lineDriverId = (lineId: string) => `drv_${lineId}`;
 export function mockFleetBus(busId: string): MockFleetBus | undefined {
   const spare = MOCK_SPARE_BUSES.find((bus) => bus.busId === busId);
   if (spare) return spare;
-  const line = MOCK_LINES.find((item) => lineBusId(item.lineId) === busId);
+  const line = allMockLines().find((item) => lineBusId(item.lineId) === busId);
   return line
     ? { busId, busType: line.busType, plate: line.plate, driverId: lineDriverId(line.lineId) }
     : undefined;
@@ -56,7 +57,7 @@ export function mockFleetBus(busId: string): MockFleetBus | undefined {
 export function mockFleetDriver(driverId: string): MockFleetDriver | undefined {
   const spare = SPARE_DRIVERS.find((driver) => driver.driverId === driverId);
   if (spare) return spare;
-  const line = MOCK_LINES.find((item) => lineDriverId(item.lineId) === driverId);
+  const line = allMockLines().find((item) => lineDriverId(item.lineId) === driverId);
   return line ? { driverId, ...line.driver } : undefined;
 }
 

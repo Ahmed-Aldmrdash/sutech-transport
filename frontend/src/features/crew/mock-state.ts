@@ -9,7 +9,8 @@ import {
   MOCK_SEATS_BY_BUS,
   findMockLine,
 } from "@/features/lines/mock-builders";
-import { MOCK_LINES, type MockLineSource } from "@/features/lines/mock-lines";
+import { type MockLineSource } from "@/features/lines/mock-lines";
+import { allMockLines, storedFillersOf } from "@/features/lines/mock-lines-state";
 import { bookingOnDate } from "@/features/requests/mock-riding-line";
 import { SubscriptionStatus } from "@/features/subscriptions/schema";
 import { DEMO_TRIP_MS } from "@/features/tracking/demo-trip";
@@ -418,6 +419,12 @@ export function mockRidersOf(line: MockLineSource, date = todayInCairo()): MockR
       isAccount: false,
     });
   }
+  // After a merge the line's made-up riders are stored (the moved ones keep their new seat).
+  const stored = storedFillersOf(line.lineId);
+  if (stored) {
+    riders.push(...stored.map((filler) => ({ ...filler, isAccount: false })));
+    return riders.sort(byStopThenName);
+  }
   // The seats the line still offers this term stay empty.
   const seats = MOCK_SEATS_BY_BUS[line.busType] - line.seatsAvailable;
   const stopCount = Math.max(1, line.stops.length);
@@ -437,7 +444,11 @@ export function mockRidersOf(line: MockLineSource, date = todayInCairo()): MockR
       isAccount: false,
     });
   }
-  return riders.sort((a, b) => a.stopOrder - b.stopOrder || a.nameEn.localeCompare(b.nameEn));
+  return riders.sort(byStopThenName);
+}
+
+function byStopThenName(a: MockRider, b: MockRider): number {
+  return a.stopOrder - b.stopOrder || a.nameEn.localeCompare(b.nameEn);
 }
 
 /** The rider's "not going" reason for the day, if they reported one. */
@@ -635,12 +646,13 @@ function lineDriverOn(lineId: string, date: string): string {
  * else none (a spare driver nobody sent anywhere).
  */
 function driverLineOn(driverId: string, date: string): MockLineSource | null {
-  const sentTo = MOCK_LINES.flatMap((line) => {
-    const last = lastReplacementOn(line.lineId, date);
-    return last && last.driverId === driverId && line.lineId !== homeLineIdOf(driverId)
-      ? [{ line, at: last.at }]
-      : [];
-  })
+  const sentTo = allMockLines()
+    .flatMap((line) => {
+      const last = lastReplacementOn(line.lineId, date);
+      return last && last.driverId === driverId && line.lineId !== homeLineIdOf(driverId)
+        ? [{ line, at: last.at }]
+        : [];
+    })
     .sort((a, b) => a.at - b.at)
     .at(-1);
   if (sentTo) return sentTo.line;
@@ -650,7 +662,7 @@ function driverLineOn(driverId: string, date: string): MockLineSource | null {
 
 /** The line whose own driver this is, if any (a spare driver has none). */
 export function homeLineIdOf(driverId: string): string | null {
-  return MOCK_LINES.find((line) => lineDriverId(line.lineId) === driverId)?.lineId ?? null;
+  return allMockLines().find((line) => lineDriverId(line.lineId) === driverId)?.lineId ?? null;
 }
 
 /** The office sent this driver to a line that isn't their own today. */
@@ -699,9 +711,9 @@ export function relievedBy(
  * (unless already sent somewhere).
  */
 export function relievedLineDriverIds(date: string): string[] {
-  return MOCK_LINES.filter(
-    (line) => lineDriverOn(line.lineId, date) !== lineDriverId(line.lineId),
-  ).map((line) => lineDriverId(line.lineId));
+  return allMockLines()
+    .filter((line) => lineDriverOn(line.lineId, date) !== lineDriverId(line.lineId))
+    .map((line) => lineDriverId(line.lineId));
 }
 
 /** Like requireOwnTrip, for running it (start, scan, end, delay): a relieved driver can't. */
