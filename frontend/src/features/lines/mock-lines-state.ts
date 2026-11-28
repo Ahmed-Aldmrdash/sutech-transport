@@ -28,8 +28,20 @@ interface MockLineChange {
    * from the free-seat count, so the ones who moved stay on their new line.
    */
   fillers?: MockStoredFiller[];
-  /** When Abu El Hol last edited the line's driver. */
-  driverEditedAt?: number;
+}
+
+/**
+ * A driver as Abu El Hol last saved them: a line's regular driver, a spare, or one they added.
+ * The line's driver id is `drv_<lineId>`, whoever drives it.
+ */
+export interface MockDriverRecord extends MockDriverSource {
+  licenseNumber: string;
+  /** "YYYY-MM-DD". */
+  licenseExpiresOn: string;
+  /** When Abu El Hol last saved it. */
+  editedAt: number;
+  /** A spare driver Abu El Hol added (not on the starting lists). */
+  added?: boolean;
 }
 
 /** A rider a merge moved to another line, for their (and their guardians') notification. */
@@ -46,6 +58,25 @@ interface MockLineMove {
 
 const changes = new StoredMap<MockLineChange>("sut.mock.lines", MockStorage.Local);
 const moves = new StoredMap<MockLineMove[]>("sut.mock.line-moves", MockStorage.Local);
+const drivers = new StoredMap<MockDriverRecord>("sut.mock.drivers", MockStorage.Local);
+
+export const lineDriverId = (lineId: string) => `drv_${lineId}`;
+
+export function driverRecordOf(driverId: string): MockDriverRecord | undefined {
+  return drivers.get(driverId);
+}
+
+export function saveDriverRecord(driverId: string, record: MockDriverRecord): void {
+  drivers.set(driverId, record);
+}
+
+/** Spare drivers Abu El Hol added, oldest first. */
+export function addedDriverIds(): string[] {
+  return [...drivers.entries()]
+    .filter(([, record]) => record.added)
+    .sort(([, a], [, b]) => a.editedAt - b.editedAt)
+    .map(([id]) => id);
+}
 
 export function recordLineMove(userId: string, move: MockLineMove): void {
   moves.set(userId, [...(moves.get(userId) ?? []), move]);
@@ -55,8 +86,16 @@ export function lineMovesOf(userId: string): MockLineMove[] {
   return moves.get(userId) ?? [];
 }
 
+/** The line as changed by the office, with its driver as Abu El Hol last saved them. */
+function withDriver(line: MockLineSource): MockLineSource {
+  const record = drivers.get(lineDriverId(line.lineId));
+  if (!record) return line;
+  const { nameAr, nameEn, phone } = record;
+  return { ...line, driver: { nameAr, nameEn, phone } };
+}
+
 function applied(base: MockLineSource): MockLineSource {
-  return changes.get(base.lineId)?.line ?? base;
+  return withDriver(changes.get(base.lineId)?.line ?? base);
 }
 
 /** Every line running this term, in the university's order, then the ones the office added. */
@@ -64,7 +103,7 @@ export function allMockLines(): MockLineSource[] {
   const lines = MOCK_LINES.filter((line) => !changes.get(line.lineId)?.deleted).map(applied);
   for (const [lineId, change] of changes.entries()) {
     if (change.added && !change.deleted && change.line && lineId === change.line.lineId) {
-      lines.push(change.line);
+      lines.push(withDriver(change.line));
     }
   }
   return lines;
@@ -99,19 +138,9 @@ export function storedFillersOf(lineId: string): MockStoredFiller[] | undefined 
   return changes.get(lineId)?.fillers;
 }
 
-/** Abu El Hol changed the line's own driver. */
-export function saveMockLineDriver(lineId: string, driver: MockDriverSource, at: number): void {
-  const line = findMockLine(lineId);
-  if (!line) return;
-  changes.set(lineId, { ...changes.get(lineId), line: { ...line, driver }, driverEditedAt: at });
-}
-
-export function lineDriverEditedAt(lineId: string): number | null {
-  return changes.get(lineId)?.driverEditedAt ?? null;
-}
-
 /** Test helper: back to the university's lines. */
 export function resetMockLines(): void {
   changes.clear();
   moves.clear();
+  drivers.clear();
 }
