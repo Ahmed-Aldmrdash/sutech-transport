@@ -12,7 +12,18 @@ interface StoredLine {
   deleted?: boolean;
 }
 
+/** A student the office moved to another line by merging, for their notification. */
+interface MockLineMove {
+  moveId: string;
+  userId: string;
+  at: number;
+  lineCode: string;
+  /** The stop they ride from now: its time and names. */
+  stop: { time: string; nameAr: string; nameEn: string };
+}
+
 const saved = new StoredMap<StoredLine>("sut.mock.lines", MockStorage.Local);
+const moves = new StoredMap<MockLineMove>("sut.mock.line-moves", MockStorage.Local);
 
 /**
  * The lines as they are now: the file's lines plus the added ones, less the deleted ones, with
@@ -25,6 +36,16 @@ export function allMockLines(): readonly MockLineSource[] {
     const item = saved.get(line.lineId);
     return item?.deleted ? [] : [{ ...line, ...item?.edit }];
   });
+}
+
+/**
+ * A line even after the office deleted it, for records made while it ran (requests,
+ * emergencies, violations). Never offer a line found only here.
+ */
+export function findStoredMockLine(lineId: string): MockLineSource | undefined {
+  const item = saved.get(lineId);
+  const line = item?.added ?? MOCK_LINES.find((source) => source.lineId === lineId);
+  return line ? { ...line, ...item?.edit } : undefined;
 }
 
 export function addMockLine(line: MockLineSource): void {
@@ -40,7 +61,16 @@ export function deleteMockLine(lineId: string): void {
   saved.set(lineId, { ...saved.get(lineId), deleted: true });
 }
 
+export function saveLineMove(move: MockLineMove): void {
+  moves.set(move.moveId, move);
+}
+
+export function lineMovesOf(userId: string): MockLineMove[] {
+  return [...moves.values()].filter((move) => move.userId === userId);
+}
+
 /** Test helper. */
 export function resetLinesMock(): void {
   saved.clear();
+  moves.clear();
 }

@@ -6,7 +6,7 @@ import { allCrewDelays, allReplacements } from "@/features/crew/mock-state";
 import { DelayReason } from "@/features/crew/schema";
 import { findMockLine, localized, toLineSummary } from "@/features/lines/mock-builders";
 import { mockFleetBus, mockFleetDriver } from "@/features/lines/mock-fleet";
-import { allMockLines } from "@/features/lines/mock-lines-state";
+import { allMockLines, findStoredMockLine } from "@/features/lines/mock-lines-state";
 import { allMockReturnChanges } from "@/features/lines/mock-timetable";
 import { actionsOf, allSos } from "@/features/sos/mock-state";
 import { SosAction } from "@/features/sos/schema";
@@ -101,7 +101,7 @@ const MOCK_ANNOUNCEMENTS = [
 ] as const;
 
 function lineOf(item: (typeof MOCK_ANNOUNCEMENTS)[number], language: string) {
-  const source = "lineId" in item ? findMockLine(item.lineId) : undefined;
+  const source = "lineId" in item ? findStoredMockLine(item.lineId) : undefined;
   return source ? toLineSummary(source, language) : null;
 }
 
@@ -288,7 +288,7 @@ const officeAnnouncements = new StoredMap<MockOfficeAnnouncement>(
 
 function postedByOffice(language: string): Announcement[] {
   return [...officeAnnouncements.values()].map((item) => {
-    const line = item.lineId ? findMockLine(item.lineId) : undefined;
+    const line = item.lineId ? findStoredMockLine(item.lineId) : undefined;
     return {
       announcement_id: item.id,
       kind: item.kind,

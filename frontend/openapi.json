@@ -12437,7 +12437,8 @@
                               "crew_assignment",
                               "trip_started",
                               "discipline",
-                              "booking_window"
+                              "booking_window",
+                              "line_changed"
                             ]
                           },
                           "title": {
@@ -28885,6 +28886,335 @@
             "sessionCookie": []
           }
         ]
+      },
+      "post": {
+        "operationId": "ops.createLine",
+        "summary": "Adds a line: a unique `code`, its name in Arabic and English, the bus type and plate, the driver (names in both languages and a phone) and its stops in order, at least two, each with a pickup time and a name in both languages. The times only go up from one stop to the next and are before the 08:30 campus arrival. The new line appears at once on every student's lines list. Only the Transportation office can add a line; the super admin can only view. Errors: LINE_CODE_TAKEN (409), STOPS_NOT_IN_ORDER (422), FORBIDDEN (403).",
+        "tags": [
+          "operations"
+        ],
+        "x-roles": [
+          "transport_admin"
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "A unique key per action; a repeated request with the same key runs once.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "line": {
+                      "type": "object",
+                      "properties": {
+                        "line_id": {
+                          "type": "string"
+                        },
+                        "code": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "line_id",
+                        "code",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "bus": {
+                      "type": "object",
+                      "properties": {
+                        "plate": {
+                          "type": "string"
+                        },
+                        "bus_type": {
+                          "type": "string",
+                          "enum": [
+                            "minibus",
+                            "coaster",
+                            "midibus",
+                            "large_bus"
+                          ]
+                        },
+                        "seats": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "driver_name": {
+                          "type": "string"
+                        },
+                        "driver_phone": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "plate",
+                        "bus_type",
+                        "seats",
+                        "driver_name",
+                        "driver_phone"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "stops": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "first_pickup": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "subscribers": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "reserved": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "seats_free": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "stops_list": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "order": {
+                            "type": "integer",
+                            "exclusiveMinimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "pickup_time": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "subscribers": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "order",
+                          "name",
+                          "pickup_time",
+                          "subscribers"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "students": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "student_id": {
+                            "type": "string"
+                          },
+                          "identifier": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "stop_order": {
+                            "type": "integer",
+                            "exclusiveMinimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "stop_name": {
+                            "type": "string"
+                          },
+                          "pickup_time": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "student_id",
+                          "identifier",
+                          "name",
+                          "stop_order",
+                          "stop_name",
+                          "pickup_time"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "today_trip_id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "line",
+                    "bus",
+                    "stops",
+                    "first_pickup",
+                    "subscribers",
+                    "reserved",
+                    "seats_free",
+                    "stops_list",
+                    "students",
+                    "today_trip_id"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "name_ar": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "name_en": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "bus_type": {
+                    "type": "string",
+                    "enum": [
+                      "minibus",
+                      "coaster",
+                      "midibus",
+                      "large_bus"
+                    ]
+                  },
+                  "plate": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "driver": {
+                    "type": "object",
+                    "properties": {
+                      "name_ar": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "name_en": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "phone": {
+                        "type": "string",
+                        "pattern": "^01[0125]\\d{8}$"
+                      }
+                    },
+                    "required": [
+                      "name_ar",
+                      "name_en",
+                      "phone"
+                    ]
+                  },
+                  "stops": {
+                    "minItems": 2,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "pickup_time": {
+                          "type": "string",
+                          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                        },
+                        "name_ar": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "name_en": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      },
+                      "required": [
+                        "pickup_time",
+                        "name_ar",
+                        "name_en"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "code",
+                  "name_ar",
+                  "name_en",
+                  "bus_type",
+                  "plate",
+                  "driver",
+                  "stops"
+                ]
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/admin/lines/{line_id}": {
@@ -29122,6 +29452,639 @@
             "sessionCookie": []
           }
         ]
+      },
+      "delete": {
+        "operationId": "ops.deleteLine",
+        "summary": "Deletes a line. Refused while the line has subscribers (reserved, in payment review or active): the office merges them into another line first. The app asks the office to type the line's code before it sends this. Answers the lines list after the delete. Only the Transportation office; the super admin can only view. Errors: LINE_NOT_FOUND (404), LINE_HAS_SUBSCRIBERS (409), FORBIDDEN (403).",
+        "tags": [
+          "operations"
+        ],
+        "x-roles": [
+          "transport_admin"
+        ],
+        "parameters": [
+          {
+            "name": "line_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "A unique key per action; a repeated request with the same key runs once.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "line": {
+                            "type": "object",
+                            "properties": {
+                              "line_id": {
+                                "type": "string"
+                              },
+                              "code": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "line_id",
+                              "code",
+                              "name"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "bus": {
+                            "type": "object",
+                            "properties": {
+                              "plate": {
+                                "type": "string"
+                              },
+                              "bus_type": {
+                                "type": "string",
+                                "enum": [
+                                  "minibus",
+                                  "coaster",
+                                  "midibus",
+                                  "large_bus"
+                                ]
+                              },
+                              "seats": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "driver_name": {
+                                "type": "string"
+                              },
+                              "driver_phone": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "plate",
+                              "bus_type",
+                              "seats",
+                              "driver_name",
+                              "driver_phone"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "stops": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "first_pickup": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "subscribers": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "reserved": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "seats_free": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "line",
+                          "bus",
+                          "stops",
+                          "first_pickup",
+                          "subscribers",
+                          "reserved",
+                          "seats_free"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "totals": {
+                      "type": "object",
+                      "properties": {
+                        "lines": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "seats": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "subscribers": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "seats_free": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "lines",
+                        "seats",
+                        "subscribers",
+                        "seats_free"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "totals"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/lines/merge/preview": {
+      "post": {
+        "operationId": "ops.previewMerge",
+        "summary": "What a merge of two lines would do, without doing it: how many students move, the seats of the line receiving them, its subscribers after the merge and whether they fit (`fits`). `mode` is `full` (every stop and every subscriber of `from_line_id` moves) or `partial` (only the stops in `stop_orders`, with their students; choosing every stop is a full merge). Subscribers are everyone holding a seat: reserved, in payment review or active. Errors: LINE_NOT_FOUND (404), SAME_LINE (422), NO_STOPS_CHOSEN (422), FORBIDDEN (403).",
+        "tags": [
+          "operations"
+        ],
+        "x-roles": [
+          "transport_admin"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "moving_students": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "into_seats": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "into_subscribers_after": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "fits": {
+                      "type": "boolean"
+                    },
+                    "stops_moving": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "order": {
+                            "type": "integer",
+                            "exclusiveMinimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "pickup_time": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "students": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "order",
+                          "name",
+                          "pickup_time",
+                          "students"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "moving_students",
+                    "into_seats",
+                    "into_subscribers_after",
+                    "fits",
+                    "stops_moving"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "from_line_id": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "into_line_id": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "mode": {
+                    "type": "string",
+                    "enum": [
+                      "full",
+                      "partial"
+                    ]
+                  },
+                  "stop_orders": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 9007199254740991
+                    }
+                  }
+                },
+                "required": [
+                  "from_line_id",
+                  "into_line_id",
+                  "mode"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/lines/merge": {
+      "post": {
+        "operationId": "ops.mergeLines",
+        "summary": "Merges `from_line_id` into `into_line_id`. Full: all its stops join the other line, ordered by pickup time, all its subscribers move to the other line on the same stops, and the line is deleted. Partial: only the chosen stops and their students move and the line keeps its other stops (choosing every stop is a full merge). Every student who moved, and their guardian, gets a `line_changed` notification with the new line, stop and time. Refused when the line receiving them would have more subscribers than seats. A line change request for a stop that moved follows it. Logged in the audit log. Only the Transportation office; the super admin can only view. Errors: LINE_NOT_FOUND (404), SAME_LINE (422), NO_STOPS_CHOSEN (422), NOT_ENOUGH_SEATS (409), FORBIDDEN (403).",
+        "tags": [
+          "operations"
+        ],
+        "x-roles": [
+          "transport_admin"
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "A unique key per action; a repeated request with the same key runs once.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "into_line": {
+                      "type": "object",
+                      "properties": {
+                        "line": {
+                          "type": "object",
+                          "properties": {
+                            "line_id": {
+                              "type": "string"
+                            },
+                            "code": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line_id",
+                            "code",
+                            "name"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "bus": {
+                          "type": "object",
+                          "properties": {
+                            "plate": {
+                              "type": "string"
+                            },
+                            "bus_type": {
+                              "type": "string",
+                              "enum": [
+                                "minibus",
+                                "coaster",
+                                "midibus",
+                                "large_bus"
+                              ]
+                            },
+                            "seats": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "driver_name": {
+                              "type": "string"
+                            },
+                            "driver_phone": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "plate",
+                            "bus_type",
+                            "seats",
+                            "driver_name",
+                            "driver_phone"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "stops": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "first_pickup": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "subscribers": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "reserved": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "seats_free": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "stops_list": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "order": {
+                                "type": "integer",
+                                "exclusiveMinimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "pickup_time": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "subscribers": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": [
+                              "order",
+                              "name",
+                              "pickup_time",
+                              "subscribers"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "students": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "student_id": {
+                                "type": "string"
+                              },
+                              "identifier": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "stop_order": {
+                                "type": "integer",
+                                "exclusiveMinimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "stop_name": {
+                                "type": "string"
+                              },
+                              "pickup_time": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "student_id",
+                              "identifier",
+                              "name",
+                              "stop_order",
+                              "stop_name",
+                              "pickup_time"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "today_trip_id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "line",
+                        "bus",
+                        "stops",
+                        "first_pickup",
+                        "subscribers",
+                        "reserved",
+                        "seats_free",
+                        "stops_list",
+                        "students",
+                        "today_trip_id"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "from_line_deleted": {
+                      "type": "boolean"
+                    },
+                    "moved_students": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "into_line",
+                    "from_line_deleted",
+                    "moved_students"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "from_line_id": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "into_line_id": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "mode": {
+                    "type": "string",
+                    "enum": [
+                      "full",
+                      "partial"
+                    ]
+                  },
+                  "stop_orders": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 9007199254740991
+                    }
+                  }
+                },
+                "required": [
+                  "from_line_id",
+                  "into_line_id",
+                  "mode"
+                ]
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/admin/attendance": {
@@ -30908,7 +31871,8 @@
                 "users",
                 "timetable",
                 "booking",
-                "discipline"
+                "discipline",
+                "lines"
               ]
             }
           },
@@ -31018,7 +31982,10 @@
                               "student_warned",
                               "student_suspended",
                               "student_banned",
-                              "discipline_lifted"
+                              "discipline_lifted",
+                              "line_created",
+                              "line_deleted",
+                              "lines_merged"
                             ]
                           },
                           "area": {
@@ -31033,7 +32000,8 @@
                               "users",
                               "timetable",
                               "booking",
-                              "discipline"
+                              "discipline",
+                              "lines"
                             ]
                           },
                           "target": {

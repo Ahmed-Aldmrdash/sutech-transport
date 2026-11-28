@@ -1,3 +1,4 @@
+import { findMockLine } from "@/features/lines/mock-builders";
 import { bookingOf, type MockBooking } from "@/features/subscriptions/mock-state";
 import { SubscriptionStatus } from "@/features/subscriptions/schema";
 import { requestsOf, type MockLineChangePayload } from "./mock-state";
@@ -34,7 +35,8 @@ function approvedChangeOn(
     const { payload } = request;
     if (payload.kind !== RequestKind.LineChange) continue;
     if (statusAt(request, now) !== RequestStatus.Approved) continue;
-    if (!covers(payload, date)) continue;
+    // A line the office has since deleted no longer runs: the booking's own line stands.
+    if (!covers(payload, date) || !findMockLine(payload.toLineId)) continue;
     if (!found || request.submittedAt > found.at) found = { at: request.submittedAt, payload };
   }
   return found?.payload;

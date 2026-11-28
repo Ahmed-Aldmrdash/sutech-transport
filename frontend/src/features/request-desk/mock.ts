@@ -3,6 +3,7 @@ import { AuditAction } from "@/features/admin-system/schema";
 import { mockNameOf, requireMockOffice } from "@/features/auth/mock-token";
 import type { MockAccount } from "@/features/auth/mock-accounts";
 import { findMockLine, localized, toLine, toLineSummary } from "@/features/lines/mock-builders";
+import { findStoredMockLine } from "@/features/lines/mock-lines-state";
 import { currentRequestsOf, officeActorOf, toStudentRequest } from "@/features/requests/mock";
 import { refundApprovedReply, suggestedReplies } from "@/features/requests/mock-replies";
 import {
@@ -99,7 +100,7 @@ const COMPLAINT_TITLE: Record<string, MockText> = {
 };
 
 function lineCode(lineId: string | null): string | null {
-  return lineId ? (findMockLine(lineId)?.code ?? null) : null;
+  return lineId ? (findStoredMockLine(lineId)?.code ?? null) : null;
 }
 
 /** One line for the queue, in the request's language. */

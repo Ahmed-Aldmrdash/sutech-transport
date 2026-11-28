@@ -10,7 +10,7 @@ import {
   findMockLine,
 } from "@/features/lines/mock-builders";
 import { type MockLineSource } from "@/features/lines/mock-lines";
-import { allMockLines } from "@/features/lines/mock-lines-state";
+import { allMockLines, findStoredMockLine } from "@/features/lines/mock-lines-state";
 import { bookingOnDate } from "@/features/requests/mock-riding-line";
 import { SubscriptionStatus } from "@/features/subscriptions/schema";
 import { DEMO_TRIP_MS } from "@/features/tracking/demo-trip";
@@ -169,7 +169,8 @@ export function findCrewTrip(tripId: string): MockCrewTrip | undefined {
   const match = /^trp_(.+)_(\d{4}-\d{2}-\d{2})_(out|ret)$/.exec(tripId);
   if (!match) return undefined;
   const [, lineId = "", date = "", kind] = match;
-  if (!findMockLine(lineId)) return undefined;
+  // An old trip stays readable after its line is deleted (its SOS record needs it).
+  if (!findStoredMockLine(lineId)) return undefined;
   return crewTripOf(lineId, date, kind === "out" ? TripDirection.Outbound : TripDirection.Return);
 }
 

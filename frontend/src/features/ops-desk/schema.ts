@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { PHONE_PATTERN } from "@/features/admin-system/schema";
 import { STANDINGS } from "@/features/discipline/schema";
 import { isoDateTime } from "@/lib/api/iso-datetime";
 import { riderCountsSchema, riderSchema } from "@/features/crew/schema";
@@ -175,6 +176,10 @@ export type OpsLineDetail = z.infer<typeof opsLineDetailSchema>;
 export const MergeMode = { Full: "full", Partial: "partial" } as const;
 export type MergeMode = (typeof MergeMode)[keyof typeof MergeMode];
 
+/** Every bus reaches campus at this time, so every pickup is before it. */
+export const CAMPUS_ARRIVAL_TIME = "08:30";
+export const MIN_LINE_STOPS = 2;
+
 const lineStopInputSchema = z.object({
   pickup_time: clockTimeSchema,
   name_ar: z.string().trim().min(1),
@@ -184,7 +189,8 @@ const lineStopInputSchema = z.object({
 const lineDriverInputSchema = z.object({
   name_ar: z.string().trim().min(1),
   name_en: z.string().trim().min(1),
-  phone: z.string().trim().min(1),
+  /** Egyptian mobile, 11 digits. */
+  phone: z.string().trim().regex(PHONE_PATTERN),
 });
 
 /** A new line: its stops in order, at least two, with times that only go up. */
@@ -195,7 +201,7 @@ export const createLineBodySchema = z.object({
   bus_type: busTypeSchema,
   plate: z.string().trim().min(1),
   driver: lineDriverInputSchema,
-  stops: z.array(lineStopInputSchema).min(2),
+  stops: z.array(lineStopInputSchema).min(MIN_LINE_STOPS),
 });
 export type CreateLineBody = z.infer<typeof createLineBodySchema>;
 
@@ -203,8 +209,8 @@ export const mergeLinesBodySchema = z.object({
   from_line_id: z.string().min(1),
   into_line_id: z.string().min(1),
   mode: z.enum([MergeMode.Full, MergeMode.Partial]),
-  /** The stops of the first line that move (ignored for a full merge). */
-  stop_orders: z.array(z.number().int().positive()),
+  /** The stops of the first line that move: for a partial merge (ignored for a full one). */
+  stop_orders: z.array(z.number().int().positive()).optional(),
 });
 export type MergeLinesBody = z.infer<typeof mergeLinesBodySchema>;
 
