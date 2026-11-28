@@ -13,7 +13,8 @@ import { CrewTripStatus, RiderState } from "@/features/crew/schema";
 import { allMockEvents } from "@/features/event-buses/mock-state";
 import { EventStatus } from "@/features/event-buses/schema";
 import { localized, toLineSummary } from "@/features/lines/mock-builders";
-import { MOCK_LINES, type MockLineSource } from "@/features/lines/mock-lines";
+import { type MockLineSource } from "@/features/lines/mock-lines";
+import { allMockLines } from "@/features/lines/mock-lines-state";
 import { allSos, sosStatusOf } from "@/features/sos/mock-state";
 import { mockStudentRecords } from "@/features/subscriptions/mock-desk-students";
 import { violationStatusOf } from "@/features/violations/mock";
@@ -146,13 +147,15 @@ function toSgLine(morning: LineMorning, date: string, language: string): SgLine 
 
 export function overviewOf(date: string, now: number, language: string): SgOverview {
   const isServiceDay = isMockServiceDay(date, weekdayOf(date));
-  const lines = MOCK_LINES.map((line) => toSgLine(lineMorning(line, date, now), date, language));
+  const lines = allMockLines().map((line) =>
+    toSgLine(lineMorning(line, date, now), date, language),
+  );
   const sum = (pick: (line: SgLine) => number) => lines.reduce((total, l) => total + pick(l), 0);
   const emergencies = allSos()
     .filter((sos) => dateOf(sos.createdAt) === date)
     .sort((a, b) => b.createdAt - a.createdAt)
     .flatMap((sos) => {
-      const line = MOCK_LINES.find((item) => item.lineId === sos.lineId);
+      const line = allMockLines().find((item) => item.lineId === sos.lineId);
       return line
         ? [
             {
@@ -224,7 +227,7 @@ function watchlistOf(userId: string): Watched[] {
 
 /** Where the student rides that day, if anywhere. */
 function findRiding(studentId: string, date: string) {
-  for (const line of MOCK_LINES) {
+  for (const line of allMockLines()) {
     const rider = mockRidersOf(line, date).find((item) => item.studentId === studentId);
     if (rider) return { line, rider };
   }
@@ -235,7 +238,7 @@ function findRiding(studentId: string, date: string) {
 function findStudentId(identifier: string, date: string): string | null {
   const known = mockStudentRecords().find((student) => student.identifier === identifier);
   if (known) return known.id;
-  for (const line of MOCK_LINES) {
+  for (const line of allMockLines()) {
     const rider = mockRidersOf(line, date).find((item) => item.identifier === identifier);
     if (rider) return rider.studentId;
   }

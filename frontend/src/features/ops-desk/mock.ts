@@ -16,7 +16,8 @@ import { fleetToday } from "@/features/event-buses/mock";
 import { allMockEvents } from "@/features/event-buses/mock-state";
 import { EventStatus } from "@/features/event-buses/schema";
 import { MOCK_SEATS_BY_BUS, localized, toLineSummary } from "@/features/lines/mock-builders";
-import { MOCK_LINES, type MockLineSource } from "@/features/lines/mock-lines";
+import { type MockLineSource } from "@/features/lines/mock-lines";
+import { allMockLines } from "@/features/lines/mock-lines-state";
 import { newDeskCounts } from "@/features/request-desk/mock";
 import { currentRequestsOf, officeActorOf } from "@/features/requests/mock";
 import { statusAt } from "@/features/requests/mock-status";
@@ -68,7 +69,7 @@ const dateOf = (time: number) => cairoNow(new Date(time)).date;
 const weekdayOf = (date: string) => new Date(`${date}T12:00:00Z`).getUTCDay();
 
 function requireLine(lineId: string): MockLineSource {
-  const line = MOCK_LINES.find((item) => item.lineId === lineId);
+  const line = allMockLines().find((item) => item.lineId === lineId);
   if (!line) throw new MockHttpError(HTTP_NOT_FOUND, OpsErrorCode.LineNotFound, "No such line.");
   return line;
 }
@@ -172,7 +173,7 @@ registerMock(getLiveBusesEndpoint, (_input, { token, language }) => {
   return {
     generated_at: iso(now),
     campus_location: MOCK_CAMPUS,
-    items: MOCK_LINES.map((line) => liveBusOf(line, now, language)),
+    items: allMockLines().map((line) => liveBusOf(line, now, language)),
   };
 });
 
@@ -202,7 +203,7 @@ function toOpsLine(line: MockLineSource, language: string): OpsLine {
 
 registerMock(listOpsLinesEndpoint, (_input, { token, language }) => {
   requireMockOffice(token, TRANSPORT);
-  const items = MOCK_LINES.map((line) => toOpsLine(line, language));
+  const items = allMockLines().map((line) => toOpsLine(line, language));
   const sum = (pick: (line: OpsLine) => number) => items.reduce((total, l) => total + pick(l), 0);
   return {
     items,
@@ -290,7 +291,7 @@ interface Seat {
 /** Every student riding a line today, by id. */
 function seatsToday(): Map<string, Seat> {
   const seats = new Map<string, Seat>();
-  for (const line of MOCK_LINES) {
+  for (const line of allMockLines()) {
     for (const rider of mockRidersOf(line)) seats.set(rider.studentId, { rider, line });
   }
   return seats;
@@ -458,7 +459,7 @@ registerMock(getOpsFleetEndpoint, (_input, { token, language }) => {
   const now = Date.now();
   return {
     ...fleetToday(now, language),
-    trips: MOCK_LINES.flatMap((line) => {
+    trips: allMockLines().flatMap((line) => {
       const tripId = todayTripId(line, now);
       return tripId ? [{ line_id: line.lineId, trip_id: tripId }] : [];
     }),

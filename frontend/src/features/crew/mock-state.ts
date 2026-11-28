@@ -9,7 +9,8 @@ import {
   MOCK_SEATS_BY_BUS,
   findMockLine,
 } from "@/features/lines/mock-builders";
-import { MOCK_LINES, type MockLineSource } from "@/features/lines/mock-lines";
+import { type MockLineSource } from "@/features/lines/mock-lines";
+import { allMockLines } from "@/features/lines/mock-lines-state";
 import { bookingOnDate } from "@/features/requests/mock-riding-line";
 import { SubscriptionStatus } from "@/features/subscriptions/schema";
 import { DEMO_TRIP_MS } from "@/features/tracking/demo-trip";
@@ -635,12 +636,13 @@ function lineDriverOn(lineId: string, date: string): string {
  * else none (a spare driver nobody sent anywhere).
  */
 function driverLineOn(driverId: string, date: string): MockLineSource | null {
-  const sentTo = MOCK_LINES.flatMap((line) => {
-    const last = lastReplacementOn(line.lineId, date);
-    return last && last.driverId === driverId && line.lineId !== homeLineIdOf(driverId)
-      ? [{ line, at: last.at }]
-      : [];
-  })
+  const sentTo = allMockLines()
+    .flatMap((line) => {
+      const last = lastReplacementOn(line.lineId, date);
+      return last && last.driverId === driverId && line.lineId !== homeLineIdOf(driverId)
+        ? [{ line, at: last.at }]
+        : [];
+    })
     .sort((a, b) => a.at - b.at)
     .at(-1);
   if (sentTo) return sentTo.line;
@@ -650,7 +652,7 @@ function driverLineOn(driverId: string, date: string): MockLineSource | null {
 
 /** The line whose own driver this is, if any (a spare driver has none). */
 export function homeLineIdOf(driverId: string): string | null {
-  return MOCK_LINES.find((line) => lineDriverId(line.lineId) === driverId)?.lineId ?? null;
+  return allMockLines().find((line) => lineDriverId(line.lineId) === driverId)?.lineId ?? null;
 }
 
 /** The office sent this driver to a line that isn't their own today. */
@@ -699,9 +701,9 @@ export function relievedBy(
  * (unless already sent somewhere).
  */
 export function relievedLineDriverIds(date: string): string[] {
-  return MOCK_LINES.filter(
-    (line) => lineDriverOn(line.lineId, date) !== lineDriverId(line.lineId),
-  ).map((line) => lineDriverId(line.lineId));
+  return allMockLines()
+    .filter((line) => lineDriverOn(line.lineId, date) !== lineDriverId(line.lineId))
+    .map((line) => lineDriverId(line.lineId));
 }
 
 /** Like requireOwnTrip, for running it (start, scan, end, delay): a relieved driver can't. */

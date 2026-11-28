@@ -6,7 +6,7 @@ import { allCrewDelays, allReplacements } from "@/features/crew/mock-state";
 import { DelayReason } from "@/features/crew/schema";
 import { findMockLine, localized, toLineSummary } from "@/features/lines/mock-builders";
 import { mockFleetBus, mockFleetDriver } from "@/features/lines/mock-fleet";
-import { MOCK_LINES } from "@/features/lines/mock-lines";
+import { allMockLines } from "@/features/lines/mock-lines-state";
 import { allMockReturnChanges } from "@/features/lines/mock-timetable";
 import { actionsOf, allSos } from "@/features/sos/mock-state";
 import { SosAction } from "@/features/sos/schema";
@@ -224,7 +224,7 @@ function returnTimeAnnouncements(language: string): Announcement[] {
     const clock = (time: string) =>
       localized(language, formatClockTime(time, "ar"), formatClockTime(time, "en"));
     const first = lines[0];
-    if (first && lines.length === MOCK_LINES.length) {
+    if (first && lines.length === allMockLines().length) {
       return [
         {
           announcement_id: `ann_return_all_${at}`,
