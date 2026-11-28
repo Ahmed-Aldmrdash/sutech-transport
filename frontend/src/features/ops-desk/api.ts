@@ -49,7 +49,7 @@ export const getOpsOverviewEndpoint = defineEndpoint({
   summary:
     "The Transportation office's home: the same day view as the Secretary General's " +
     "(riding per line, delays, SOS, event buses) plus `queues`, what waits for the office " +
-    "now. `date` defaults to today; up to 31 days back. Errors: DATE_INVALID (422).",
+    "now (`gps_offline`: buses on the road whose device hasn't reported for over 5 min). `date` defaults to today; up to 31 days back. Errors: DATE_INVALID (422).",
   tag: TAG,
   access: TRANSPORT,
   query: opsDayQuerySchema,
@@ -63,7 +63,11 @@ export const getLiveBusesEndpoint = defineEndpoint({
   summary:
     "Every line's bus this morning on one map: latest GPS fix, the last stop passed, share " +
     "of the trip done, riders scanned, the crew's delay and any open SOS. After the first " +
-    "read, follow `bus.location` on the WebSocket (the app re-reads every 10 s until then).",
+    "read, follow `bus.location` on the WebSocket (the app re-reads every 10 s until then). " +
+    "GPS: the bus's device sends a fix every 5-10 s; the server pushes `bus.location` " +
+    "{ trip_id, lat, lng, heading, speed_kmh, recorded_at } and keeps the last fix when the " +
+    "device goes quiet (never drops `position`). The app judges freshness from `recorded_at`: " +
+    "under 2 min live, 2-5 min late, over 5 min disconnected (grey pin, warning).",
   tag: TAG,
   access: TRANSPORT,
   response: liveBusesSchema,

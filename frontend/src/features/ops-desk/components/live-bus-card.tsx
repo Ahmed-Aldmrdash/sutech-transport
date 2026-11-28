@@ -1,6 +1,6 @@
 "use client";
 
-import { Gauge, MapPin, Users, X } from "lucide-react";
+import { Gauge, MapPin, SatelliteDish, Users, X } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { Badge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
@@ -8,6 +8,7 @@ import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { IconButton } from "@/components/ui/icon-button";
 import { Tone } from "@/components/ui/tone";
 import { CallLink, Fact } from "@/features/emergencies/components/sos-facts";
+import { GpsBadge } from "@/features/tracking/components/gps-badge";
 import type { Locale } from "@/i18n/routing";
 import { formatNumber, todayInCairo } from "@/lib/format";
 import { LiveBusStatus, type LiveBus } from "../schema";
@@ -19,10 +20,13 @@ const PERCENT = 100;
 /** The chosen bus: its driver to call, where it is, who rode, and changing its crew. */
 export function LiveBusCard({
   bus,
+  now,
   onClose,
   onChanged,
 }: {
   bus: LiveBus;
+  /** The server's time of the reading, for the GPS state. */
+  now: number;
   onClose: () => void;
   onChanged: () => void;
 }) {
@@ -64,6 +68,11 @@ export function LiveBusCard({
               speed: number(bus.position?.speed_kmh ?? 0),
             })}
           </Fact>
+          {bus.position ? (
+            <Fact label={t("gps")} icon={<SatelliteDish />}>
+              <GpsBadge recordedAt={bus.position.recorded_at} now={now} />
+            </Fact>
+          ) : null}
           <Fact label={t("riders")} icon={<Users />}>
             {t("rode", { rode: number(bus.rode), subscribers: number(bus.subscribers) })}
           </Fact>

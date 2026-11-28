@@ -4,6 +4,8 @@ import { useLocale, useTranslations } from "next-intl";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Tone } from "@/components/ui/tone";
+import { GpsBadge } from "@/features/tracking/components/gps-badge";
+import { GpsState, gpsStateOf } from "@/features/tracking/gps-state";
 import type { Locale } from "@/i18n/routing";
 import { cn } from "@/lib/cn";
 import { formatClockTime, formatNumber } from "@/lib/format";
@@ -19,10 +21,13 @@ export const LIVE_STATUS_TONE: Record<LiveBusStatus, Tone> = {
 /** The buses as a list beside the map: choosing one shows it on the map. */
 export function LiveBusList({
   buses,
+  now,
   selectedId,
   onSelect,
 }: {
   buses: LiveBus[];
+  /** The server's time of the reading, for the GPS badge. */
+  now: number;
   selectedId: string | null;
   onSelect: (id: string) => void;
 }) {
@@ -41,6 +46,7 @@ export function LiveBusList({
           <li key={bus.line.line_id}>
             <LiveBusRow
               bus={bus}
+              now={now}
               selected={bus.line.line_id === selectedId}
               onSelect={() => onSelect(bus.line.line_id)}
             />
@@ -53,10 +59,12 @@ export function LiveBusList({
 
 function LiveBusRow({
   bus,
+  now,
   selected,
   onSelect,
 }: {
   bus: LiveBus;
+  now: number;
   selected: boolean;
   onSelect: () => void;
 }) {
@@ -89,6 +97,11 @@ function LiveBusRow({
         {bus.sos_open ? <Badge tone={Tone.Danger}>{t("sos")}</Badge> : null}
         {bus.delay_minutes ? (
           <Badge tone={Tone.Warning}>{t("late", { minutes: number(bus.delay_minutes) })}</Badge>
+        ) : null}
+        {bus.status === LiveBusStatus.OnTheRoad &&
+        bus.position &&
+        gpsStateOf(bus.position.recorded_at, now) !== GpsState.Live ? (
+          <GpsBadge recordedAt={bus.position.recorded_at} now={now} />
         ) : null}
       </span>
       <span className="text-caption text-ink-muted">

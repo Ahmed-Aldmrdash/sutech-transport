@@ -39,6 +39,8 @@ export const opsOverviewSchema = sgOverviewSchema.extend({
   /** What waits for the Transportation office now (whatever the day shown). */
   queues: z.object({
     emergencies_open: count,
+    /** Buses on the road whose GPS device hasn't reported for over 5 minutes. */
+    gps_offline: count,
     /** Line changes and model permits not opened yet. */
     requests_new: count,
     complaints_new: count,

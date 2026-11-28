@@ -26,14 +26,13 @@ import { registerMock } from "@/lib/api/mock/mock-server";
 import { getChildTrackingEndpoint, getMyTrackingEndpoint } from "./api";
 import { DEMO_TRIP_MS, demoTripStartedAt } from "./demo-trip";
 import { pathLengthKm, pathUntil, pointAlong } from "./geo";
-import { MOCK_CAMPUS, mockPathOf } from "./mock-geo";
+import { MOCK_CAMPUS, mockGpsLagMs, mockPathOf } from "./mock-geo";
 import { NoTrackingReason, type Tracking } from "./schema";
 
 /** The bus's GPS starts reporting this long before it leaves the first stop. */
 const WARM_UP_MINUTES = 5;
 /** The trip shows as "arrived" this long after reaching campus. */
 const ARRIVED_SHOW_MINUTES = 15;
-const GPS_LAG_MS = 3000;
 /** Speed wobble, so the number doesn't look frozen. */
 const SPEED_WOBBLE_KMH = 6;
 
@@ -159,7 +158,7 @@ function mockTrackingFor(
         ...point,
         heading: moving ? Math.round(heading) : null,
         speed_kmh: Math.max(0, Math.round(speed)),
-        recorded_at: new Date(now - GPS_LAG_MS).toISOString(),
+        recorded_at: new Date(now - mockGpsLagMs(line.lineId)).toISOString(),
       },
       trail,
       stop_location: null,
