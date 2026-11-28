@@ -17,6 +17,7 @@ import {
   type LucideIcon,
   Ban,
   CalendarClock,
+  CalendarPlus,
   Play,
   Repeat,
 } from "lucide-react";
@@ -52,6 +53,7 @@ const KIND_ICON: Record<NotificationKind, LucideIcon> = {
   [NotificationKind.BookingWindow]: CalendarClock,
   [NotificationKind.ComplaintForwarded]: MessageSquareWarning,
   [NotificationKind.ComplaintAction]: MessageSquareWarning,
+  [NotificationKind.EventRegistration]: CalendarPlus,
 };
 
 const KIND_STYLE: Record<NotificationKind, string> = {
@@ -74,6 +76,7 @@ const KIND_STYLE: Record<NotificationKind, string> = {
   [NotificationKind.BookingWindow]: "bg-teal-soft text-teal-text",
   [NotificationKind.ComplaintForwarded]: "bg-brand-soft text-brand",
   [NotificationKind.ComplaintAction]: "bg-brand-soft text-brand",
+  [NotificationKind.EventRegistration]: "bg-coral-soft text-coral-text",
 };
 
 export function NotificationRow({ item, onRead }: { item: AppNotification; onRead: () => void }) {

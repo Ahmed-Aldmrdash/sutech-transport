@@ -78,9 +78,11 @@ describe("the staff menu", () => {
   const navigation = navigationFor(Role.Employee);
   const keys = itemKeys(Role.Employee);
 
-  it("is the student menu without payment and requests", () => {
+  it("is the student menu without payment, requests and event registration", () => {
     expect(keys).toEqual(
-      itemKeys(Role.Student).filter((key) => key !== "payment" && key !== "requests"),
+      itemKeys(Role.Student).filter(
+        (key) => key !== "payment" && key !== "requests" && key !== "events",
+      ),
     );
   });
 

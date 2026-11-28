@@ -2837,6 +2837,8 @@
           "event_cancelled": "Cancelled an event request",
           "event_confirmed": "Confirmed event buses",
           "event_declined": "Declined an event request",
+          "event_registration_opened": "Opened student registration for an event",
+          "event_registration_closed": "Closed student registration for an event",
           "user_added": "Added an account",
           "user_stopped": "Stopped an account",
           "user_activated": "Allowed an account again",
@@ -3077,6 +3079,96 @@
         "invalid": "Some details aren't right. Check the form and try again.",
         "generic": "Something went wrong. Try again."
       }
+    }
+  },
+  "eventRegistration": {
+    "status": {
+      "open": "Open",
+      "closed": "Closed",
+      "full": "Full"
+    },
+    "errors": {
+      "REGISTRATION_CLOSED": "Registration is closed.",
+      "EVENT_FULL": "Every place is taken.",
+      "ALREADY_REGISTERED": "You're already registered.",
+      "NOT_REGISTERED": "You aren't registered for this event.",
+      "PLACES_INVALID": "Places must be from 1 up to the seats you asked for ({max}).",
+      "CLOSES_AT_INVALID": "Pick a deadline from now until the bus leaves.",
+      "REGISTRATION_ALREADY_OPEN": "Registration for this event was already opened.",
+      "EVENT_NOT_OPENABLE": "Only an upcoming event that isn't cancelled or declined takes students.",
+      "network": "No connection. Try again.",
+      "invalid": "Some details aren't right. Check them and try again.",
+      "generic": "Something went wrong. Try again."
+    },
+    "office": {
+      "title": "Student registration",
+      "notOpened": "Students can't register for this event yet. Open registration and every student gets a notification.",
+      "cantOpen": "Registration can only open for an upcoming event that isn't cancelled or declined.",
+      "open": "Open registration",
+      "close": "Close registration",
+      "closesAt": "Deadline",
+      "places": "Places",
+      "registered": "{count} of {places} registered",
+      "export": "Download Excel",
+      "exported": "The list is downloading.",
+      "empty": "No one has registered yet.",
+      "opened": "Registration is open. Students were notified.",
+      "closed": "Registration is closed.",
+      "table": {
+        "name": "Student",
+        "identifier": "University ID",
+        "faculty": "Faculty",
+        "level": "Level",
+        "phone": "Mobile",
+        "note": "Note",
+        "registeredAt": "Registered at"
+      },
+      "dialog": {
+        "title": "Open registration",
+        "body": "Every student gets a notification and can register in the app until the deadline or until the places are taken.",
+        "closesLabel": "Deadline",
+        "closesHint": "Before the bus leaves.",
+        "placesLabel": "Places",
+        "placesHint": "Up to {max}: the seats you asked Abu El Hol for.",
+        "confirm": "Open registration"
+      },
+      "closeDialog": {
+        "title": "Close registration now?",
+        "body": "Students can't register or give their place back after this. The list stays.",
+        "keep": "Keep open"
+      },
+      "sheet": "Registrations"
+    },
+    "student": {
+      "title": "Events",
+      "lead": "University trips and events with buses. Register to get a seat.",
+      "emptyTitle": "No events open now",
+      "emptyBody": "You'll get a notification when the Transportation office opens registration for an event.",
+      "when": "{date} · leaves {time}",
+      "whenReturn": "{date} · leaves {time}, back {back}",
+      "route": "{from} → {to}",
+      "closesAt": "Register by {time}",
+      "placesLeft": "{count} places left",
+      "registered": "You're registered",
+      "registeredAt": "Registered {time} · mobile {phone}",
+      "register": "Register",
+      "cancel": "Give my place back",
+      "dialog": {
+        "title": "Register for {title}",
+        "body": "The Transportation office will reach you on this mobile about the trip.",
+        "phoneLabel": "Mobile",
+        "phoneInvalid": "Write an Egyptian mobile, 11 digits starting with 01.",
+        "noteLabel": "Note for the office",
+        "noteHint": "For example, if you need help getting on the bus.",
+        "confirm": "Register"
+      },
+      "cancelDialog": {
+        "title": "Give your place back?",
+        "body": "Another student can take it. You can register again while registration is open.",
+        "keep": "Keep my place"
+      },
+      "done": "You're registered.",
+      "cancelled": "Your place was given back."
     }
   }
 }

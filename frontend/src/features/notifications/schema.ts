@@ -44,6 +44,11 @@ export const NotificationKind = {
   ComplaintForwarded: "complaint_forwarded",
   /** To guardians: the office took an action because of their child's complaint. */
   ComplaintAction: "complaint_action",
+  /**
+   * To students: the Transportation office opened registration for an event's buses; and to the
+   * students registered for it, when the event is cancelled.
+   */
+  EventRegistration: "event_registration",
 } as const;
 export type NotificationKind = (typeof NotificationKind)[keyof typeof NotificationKind];
 const NOTIFICATION_KINDS = Object.values(NotificationKind) as [
@@ -69,6 +74,8 @@ export const NotificationTarget = {
   Approvals: "approvals",
   /** The student's lines & booking page. */
   Lines: "lines",
+  /** The student's events page. */
+  Events: "events",
 } as const;
 export type NotificationTarget = (typeof NotificationTarget)[keyof typeof NotificationTarget];
 

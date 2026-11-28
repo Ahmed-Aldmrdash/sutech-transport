@@ -12,6 +12,7 @@ const STUDENT_PATHS: Paths = {
   [NotificationTarget.Complaint]: "/student/complaints",
   [NotificationTarget.Announcements]: "/student/announcements",
   [NotificationTarget.Lines]: "/student/lines",
+  [NotificationTarget.Events]: "/student/events",
 };
 
 /** Staff have the rider pages only: no payment and no requests page. */

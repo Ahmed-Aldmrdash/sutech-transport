@@ -33,6 +33,7 @@ import {
   markNotificationReadEndpoint,
 } from "./api";
 import { guardianComplaintNotifications } from "./mock-complaints";
+import { studentEventNotifications } from "./mock-event-registration";
 import { guardianViolationNotifications, studentViolationNotifications } from "./mock-violations";
 import {
   bookingWindowNotifications,
@@ -456,6 +457,7 @@ function notificationsFor(userId: string, role: Role, language: string): AppNoti
           ...studentViolationNotifications(userId, language),
           ...studentDisciplineNotifications(userId, language),
           ...bookingWindowNotifications(userId, language),
+          ...studentEventNotifications(userId, language),
         ]
       : []),
     // Staff: the same bus and booking news, their complaint answers, and nothing about

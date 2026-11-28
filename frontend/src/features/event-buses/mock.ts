@@ -430,3 +430,4 @@ registerMock(getFleetEndpoint, (_input, { token, language }) => {
   requireMockOffice(token, COMPANY);
   return fleetToday(Date.now(), language);
 });
+import "./registration-mock";
