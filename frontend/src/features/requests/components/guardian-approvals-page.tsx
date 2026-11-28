@@ -10,17 +10,12 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { AsyncStatus, useAsync } from "@/lib/hooks/use-async";
 import { listGuardianApprovals } from "../api";
 import { refreshAwaitingApprovals } from "../awaiting-approvals";
-import {
-  RequestKind,
-  RequestStatus,
-  type GuardianApproval,
-  type LineChangeRequest,
-} from "../schema";
+import { RequestKind, RequestStatus, type GuardianApproval, type GuardianRequest } from "../schema";
 import { ApprovalCard } from "./approval-card";
 
 /**
- * The guardian's approvals: a child's line change reaches the Transportation office only after
- * the guardian approves it here. Answered ones stay below for reference.
+ * The guardian's approvals: a child's line change (or refund) reaches the Transportation office
+ * (or Finance) only after the guardian approves it here; the guardian's word is final. Answered ones stay below for reference.
  */
 export function GuardianApprovalsPage() {
   const t = useTranslations("parent.approvals");
@@ -36,16 +31,12 @@ export function GuardianApprovalsPage() {
   } else if (state.status === AsyncStatus.Error) {
     content = <ErrorState error={state.error} onRetry={state.reload} />;
   } else {
-    const lineChanges = state.data.approvals.filter(
-      (item): item is GuardianApproval & { request: LineChangeRequest } =>
-        item.request.kind === RequestKind.LineChange,
+    const items = state.data.approvals.filter(
+      (item): item is GuardianApproval & { request: GuardianRequest } =>
+        item.request.kind === RequestKind.LineChange || item.request.kind === RequestKind.Refund,
     );
-    const waiting = lineChanges.filter(
-      (item) => item.request.status === RequestStatus.AwaitingGuardian,
-    );
-    const answered = lineChanges.filter(
-      (item) => item.request.status !== RequestStatus.AwaitingGuardian,
-    );
+    const waiting = items.filter((item) => item.request.status === RequestStatus.AwaitingGuardian);
+    const answered = items.filter((item) => item.request.status !== RequestStatus.AwaitingGuardian);
     content = (
       <div className="flex flex-col gap-6">
         <section aria-labelledby="approvals-waiting" className="flex flex-col gap-3">

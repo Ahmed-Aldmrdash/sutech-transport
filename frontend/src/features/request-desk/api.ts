@@ -23,8 +23,10 @@ export const listDeskRequestsEndpoint = defineEndpoint({
   path: "/admin/requests",
   summary:
     "The caller's office queue. Transportation: line changes (after the guardian approved), " +
-    "model permits and complaints except payment ones. Finance: refunds and payment " +
-    "complaints. Super admin: everything. Filter by `kind` (repeatable), `stage` " +
+    "model permits and complaints except payment ones. Finance: refunds (after the guardian " +
+    "approved) and payment complaints. Requests waiting for the guardian, or refused by the " +
+    "guardian, never reach an office (the guardian's word is final); a student whose guardian " +
+    "has no account goes straight to the office, which calls the guardian. Super admin: everything. Filter by `kind` (repeatable), `stage` " +
     "(new / in_review / closed) and search `q` (university ID, name or request number). " +
     "`counts` holds the totals per stage for the tabs.",
   tag: TAG,
@@ -40,7 +42,8 @@ export const getDeskRequestEndpoint = defineEndpoint({
   summary:
     "One request with the student, what the caller may do now (`allowed_actions`), ready " +
     "answers to start from and, for a line change, the free seats on the new line. " +
-    "Errors: NOT_FOUND (404, also for another office's request).",
+    "Errors: NOT_FOUND (404, also for another office's request, or one still waiting for " +
+    "or refused by the guardian).",
   tag: TAG,
   access: DESKS,
   params: deskRequestParamsSchema,
@@ -56,7 +59,8 @@ export const actOnDeskRequestEndpoint = defineEndpoint({
     "resolve (complaint). Reject and resolve need a `note`; approving an exceptional refund " +
     "needs `refund_piasters`. Approving moves the student's line from the change's start date, " +
     "or cancels the subscription for a refund. The student gets a notification; logged in the " +
-    "audit log. Errors: REQUEST_CLOSED, SEAT_UNAVAILABLE (409), NOTE_REQUIRED, " +
+    "audit log. Acting on a request waiting for or refused by the guardian returns 404, " +
+    "like any request the office can't see. Errors: REQUEST_CLOSED, SEAT_UNAVAILABLE (409), NOTE_REQUIRED, " +
     "ACTION_NOT_ALLOWED, REFUND_AMOUNT_INVALID (422), NOT_FOUND (404).",
   tag: TAG,
   access: DESKS,

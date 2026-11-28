@@ -482,6 +482,13 @@ registerMock(createRefundEndpoint, ({ body }, { token, language }) => {
     language: mockLanguageOf(language),
     withdrawnAt: null,
     appliedAt: null,
+    // The guardian has the final word on money, like on a line change (meeting 2026-11-22).
+    guardian: {
+      hasAccount: hasMockGuardianAccount(user.id),
+      decidedAt: null,
+      approved: false,
+      note: null,
+    },
     payload: {
       kind: RequestKind.Refund,
       subscriptionId: booking.subscriptionId,
@@ -616,17 +623,20 @@ registerMock(getRefundPolicyEndpoint, (_input, { token, language }) => {
   };
 });
 
-/** A child's line changes, the ones a guardian answers. */
-function lineChangesOf(studentId: string, now: number): MockRequest[] {
+/** The request kinds a guardian answers: line changes and refunds. */
+const GUARDIAN_KINDS: readonly RequestKind[] = [RequestKind.LineChange, RequestKind.Refund];
+
+/** A child's requests that wait on the guardian's answer. */
+function guardianRequestsOf(studentId: string, now: number): MockRequest[] {
   return currentRequestsOf(studentId, now).filter(
-    (request) => request.payload.kind === RequestKind.LineChange && guardianStepOf(request),
+    (request) => GUARDIAN_KINDS.includes(request.payload.kind) && guardianStepOf(request),
   );
 }
 
-/** Mock only: the line changes waiting for this guardian (for the notifications mock). */
+/** Mock only: the requests waiting for this guardian (for the notifications mock). */
 export function awaitingGuardianOf(guardianId: string, now = Date.now()) {
   return mockChildrenOf(guardianId).flatMap((child) =>
-    lineChangesOf(child.user.id, now)
+    guardianRequestsOf(child.user.id, now)
       .filter((request) => statusAt(request, now) === RequestStatus.AwaitingGuardian)
       .map((request) => ({ child, request })),
   );
@@ -647,7 +657,7 @@ function changeableUntil(userId: string, request: MockRequest, now: number): num
   const replaced = currentRequestsOf(userId, now).some(
     (other) =>
       other.requestId !== request.requestId &&
-      other.payload.kind === RequestKind.LineChange &&
+      other.payload.kind === request.payload.kind &&
       other.submittedAt > request.submittedAt,
   );
   return status === RequestStatus.Rejected && !replaced ? until : null;
@@ -658,7 +668,7 @@ registerMock(listGuardianApprovalsEndpoint, (_input, { token, language }) => {
   const now = Date.now();
   const approvals: GuardianApproval[] = mockChildrenOf(guardian.user.id)
     .flatMap((child) =>
-      lineChangesOf(child.user.id, now).map((request) => {
+      guardianRequestsOf(child.user.id, now).map((request) => {
         const until = changeableUntil(child.user.id, request, now);
         return {
           student_id: child.user.id,

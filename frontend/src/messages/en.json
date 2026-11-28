@@ -898,9 +898,10 @@
           "generic": "Couldn't withdraw it. Try again."
         },
         "guardianWaitingTitle": "Waiting for your guardian's approval",
-        "guardianWaitingBody": "Your guardian has it in the app. Once they approve, it goes to the Transportation office. You can withdraw it until the office opens it.",
-        "guardianApproved": "Your guardian approved; sent to the Transportation office",
-        "guardianRefused": "Your guardian didn't approve"
+        "guardianWaitingBody": "Your guardian has it in the app. Once they approve, it goes to the office; if they refuse, it's closed. You can withdraw it until the office opens it.",
+        "guardianApproved": "Your guardian approved; sent to the office",
+        "guardianRefused": "Your guardian didn't approve",
+        "guardianWaitingSince": "Waiting for your guardian for {days, plural, one {# day} other {# days}}."
       },
       "modelPermit": {
         "new": "Bring a project model",
@@ -1205,11 +1206,11 @@
     },
     "approvals": {
       "title": "Approvals",
-      "lead": "Your children's line change requests. A request reaches the Transportation office only after you approve it.",
+      "lead": "Your children's line change and refund requests. A request reaches the Transportation office or Finance only after you approve it, and your answer is final.",
       "waitingTitle": "Waiting for you",
       "answeredTitle": "Answered",
       "emptyTitle": "Nothing waiting for you",
-      "emptyBody": "When one of your children asks to change line, it shows here and you get a notification.",
+      "emptyBody": "When one of your children asks to change line or for a refund, it shows here and you get a notification.",
       "cardTitle": "Line change · {name}",
       "cardMeta": "{reference} · sent {date}",
       "from": "From line",
@@ -1242,6 +1243,17 @@
         "network": "No connection. Try again.",
         "invalid": "Some details aren't right. Check the form and try again.",
         "generic": "Something went wrong. Try again."
+      },
+      "refund": {
+        "cardTitle": "Subscription refund · {name}",
+        "paid": "Paid",
+        "documents": "{count, plural, one {# document} other {# documents}} attached",
+        "explain": "If you approve, it goes to Finance to review. If the refund is approved, the subscription ends and the money comes back as a cheque in your name. If you refuse, it's closed and {name} is told.",
+        "approveTitle": "Approve the refund?",
+        "approveBody": "{name}'s request goes to Finance. If it's approved, the subscription ends and the card stops working.",
+        "refuseTitle": "Refuse the refund?",
+        "approveNote": "A note for Finance",
+        "approvedToastBody": "{name}'s request went to Finance."
       }
     },
     "daysOff": {
@@ -1943,8 +1955,13 @@
         "history": {
           "byStudent": "The student",
           "byGuardian": "The guardian",
-          "guardianApproved": "The guardian approved; sent to the Transportation office",
+          "guardianApproved": "The guardian approved; sent to the office",
           "guardianRefused": "The guardian didn't approve"
+        },
+        "guardian": {
+          "approved": "The guardian ({name}) approved on {date}",
+          "noAccountTitle": "The guardian has no account in the app",
+          "noAccountBody": "Call {name} and get their approval before you approve. The guardian's word is final."
         }
       },
       "act": {

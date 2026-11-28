@@ -1,10 +1,21 @@
 import { expect, test, type Page } from "@playwright/test";
-import { expectNoSidewaysScroll, signIn } from "./helpers";
+import { expectNoSidewaysScroll, signIn, switchTo } from "./helpers";
 
 const GUARDIAN = "01000002000"; // Ziad's father: Ziad (no booking) and Yassin (line 12)
 const OMAR = "240100102"; // active on line 7, El Shorouk
 const AHMED = "240100101"; // no booking
 const YOUSSEF = "260100111"; // Ziad's brother, active on line 12
+const SEIF_GUARDIAN = "01000002001"; // Seif's (OMAR's) father
+
+/** A one-pixel PNG standing in for a medical report. */
+const DOCUMENT = {
+  name: "report.png",
+  mimeType: "image/png",
+  buffer: Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=",
+    "base64",
+  ),
+};
 
 const TILE_HOST = "tile.openstreetmap.org";
 
@@ -148,9 +159,53 @@ test.describe("guardian", () => {
     await page.waitForURL(/\/en\/student$/);
     await page.goto("/en/student/requests");
     await page.getByText("Line 12 → Line 5").first().click();
-    await expect(
-      page.getByText("Your guardian approved; sent to the Transportation office"),
-    ).toBeVisible();
+    await expect(page.getByText("Your guardian approved; sent to the office")).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+
+  test("a refund reaches Finance only after the guardian approves it", async ({ page }) => {
+    const errors = watchForAppErrors(page);
+    await signIn(page, OMAR);
+    await page.waitForURL(/\/en\/student$/);
+    await page.goto("/en/student/requests/new/refund");
+    await page.getByLabel("Health condition, disability or injury").check();
+    await page.getByLabel("Tell us more").fill("I had surgery and can't travel this term.");
+    await page.locator("input[type=file]").setInputFiles(DOCUMENT);
+    await page.getByLabel("Guardian's mobile").fill("01000002001");
+    await page
+      .getByLabel("My guardian agrees to cancel the subscription and get the refund")
+      .check();
+    await page.getByRole("button", { name: "Send refund request" }).click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: /Yes, send/ })
+      .click();
+    await page.waitForURL(/\/en\/student\/requests\/req_/);
+    await expect(page.getByText("Waiting for your guardian's approval")).toBeVisible();
+    const requestUrl = page.url();
+
+    // Finance doesn't see it yet.
+    await switchTo(page, "FIN-1001");
+    await page.waitForURL(/\/en\/admin/);
+    await page.goto("/en/admin/refunds");
+    await expect(page.getByRole("heading", { name: "Refunds", level: 1 })).toBeVisible();
+    await expect(page.getByText("Medical refund")).toHaveCount(0);
+
+    // His father approves it on the approvals page.
+    await switchTo(page, SEIF_GUARDIAN);
+    await page.waitForURL(/\/en\/parent$/);
+    await page.goto("/en/parent/approvals");
+    await expect(page.getByText(/^Subscription refund · /)).toBeVisible();
+    await expectNoSidewaysScroll(page);
+    await page.getByRole("button", { name: "Approve", exact: true }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Yes, approve" }).click();
+    await expect(page.getByText(/You approved it on/)).toBeVisible();
+
+    // Now Finance has it, with the guardian's approval on the page.
+    await switchTo(page, "FIN-1001");
+    await page.waitForURL(/\/en\/admin/);
+    await page.goto(requestUrl.replace("/student/requests/", "/admin/refunds/"));
+    await expect(page.getByText(/^The guardian \(.+\) approved on/)).toBeVisible();
     expect(errors).toEqual([]);
   });
 

@@ -27,9 +27,9 @@ const REQUEST_KINDS = [
 
 /**
  * submitted → in_review → approved | rejected (line change, refund) or resolved (complaint).
- * A line change starts one step earlier, at awaiting_guardian: the guardian approves it in the
- * app (→ submitted, to the office) or refuses it (→ rejected). The model permit, refund and
- * complaint skip that step. The student may withdraw a request until the office opens it.
+ * A line change and a refund start one step earlier, at awaiting_guardian: the guardian approves
+ * it in the app (→ submitted, to the office) or refuses it (→ rejected), and the office can't
+ * overrule a refusal. The model permit and complaint skip that step. The student may withdraw a request until the office opens it.
  */
 export const RequestStatus = {
   AwaitingGuardian: "awaiting_guardian",
@@ -184,8 +184,8 @@ const shortTextSchema = z.string().trim().min(SHORT_TEXT_MIN_LENGTH).max(SHORT_T
 
 /**
  * The guardian's details, which the university's forms ask for. For a refund the student also
- * confirms the guardian agreed; a line change instead waits for the guardian to approve it in
- * the app (the guardian's account is the phone on the student's file).
+ * confirms the guardian agreed; a refund and a line change then wait for the guardian to approve
+ * them in the app (the guardian's account is the phone on the student's file).
  */
 const guardianSchema = z.object({
   guardian_name: personNameSchema,
@@ -278,7 +278,7 @@ const modelPermitDetailsSchema = z.object({
 
 export const RequestActor = {
   Student: "student",
-  /** The guardian, approving or refusing a line change in the app. */
+  /** The guardian, approving or refusing a line change or refund in the app. */
   Guardian: "guardian",
   TransportOffice: "transport_office",
   Finance: "finance",
@@ -327,6 +327,9 @@ export const studentRequestSchema = z.discriminatedUnion("kind", [
 ]);
 export type StudentRequest = z.infer<typeof studentRequestSchema>;
 export type LineChangeRequest = Extract<StudentRequest, { kind: "line_change" }>;
+export type RefundRequest = Extract<StudentRequest, { kind: "refund" }>;
+/** The requests a guardian answers in the app. */
+export type GuardianRequest = LineChangeRequest | RefundRequest;
 
 export const listMyRequestsQuerySchema = z.object({
   kind: z.enum(REQUEST_KINDS).optional(),
@@ -423,7 +426,7 @@ export const refundPolicySchema = z.object({
 });
 export type RefundPolicy = z.infer<typeof refundPolicySchema>;
 
-/** A child's line change, as the guardian sees it on the approvals page. */
+/** A child's line change or refund, as the guardian sees it on the approvals page. */
 export const guardianApprovalSchema = z.object({
   student_id: z.string(),
   student_name: z.string(),

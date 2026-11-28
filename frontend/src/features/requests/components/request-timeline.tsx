@@ -8,21 +8,33 @@ import { useIsEmployee } from "@/features/auth/session/use-is-employee";
 import type { Locale } from "@/i18n/routing";
 import { cn } from "@/lib/cn";
 import { formatDateTime } from "@/lib/format";
+import { useNow } from "@/lib/hooks/use-now";
 import { RequestActor, RequestStatus, type RequestEvent, type StudentRequest } from "../schema";
 import { RequestViewer } from "./request-details";
 import { REQUEST_STATUS_TONE } from "./request-status-badge";
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const DAY_TICK_MS = 60_000;
+
+/** Whole days since an ISO time: how long a request has waited for the guardian. */
+function daysSince(iso: string, now: number): number {
+  return Math.max(0, Math.floor((now - Date.parse(iso)) / DAY_MS));
+}
 
 /** The office's last word, on top where the student looks first. */
 export function LatestAnswer({ request }: { request: StudentRequest }) {
   const t = useTranslations("student.requests.detail");
   const isEmployee = useIsEmployee();
+  const now = useNow(DAY_TICK_MS);
   const last = request.timeline.at(-1);
   if (last?.status === RequestStatus.Withdrawn) {
     return <Alert tone={Tone.Info} title={t("answer.withdrawn")} />;
   }
   if (request.status === RequestStatus.AwaitingGuardian) {
+    const days = daysSince(request.submitted_at, now);
     return (
       <Alert tone={Tone.Warning} title={t("guardianWaitingTitle")}>
+        {days > 0 ? `${t("guardianWaitingSince", { days })} ` : null}
         {t("guardianWaitingBody")}
       </Alert>
     );
