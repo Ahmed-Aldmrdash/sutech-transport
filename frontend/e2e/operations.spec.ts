@@ -68,3 +68,43 @@ test("attendance, the live map and the buses open", async ({ page }) => {
   await expectNoSidewaysScroll(page);
   expect(errors).toEqual([]);
 });
+
+test("the office adds a line and merges part of another into it", async ({ page }) => {
+  const errors = watchForErrors(page);
+  await page.goto("/en/admin/lines");
+  await page.getByRole("link", { name: "New line" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "New line" })).toBeVisible();
+  await page.getByLabel("Line number").fill("90");
+  await page.getByLabel("Bus type").selectOption("large_bus");
+  await page.getByLabel("Name in Arabic", { exact: true }).first().fill("خط تجربة");
+  await page.getByLabel("Name in English", { exact: true }).first().fill("Test line");
+  await page.getByLabel("Plate").fill("ت ج ر 1234");
+  await page.getByLabel("Driver's name in Arabic").fill("سواق تجربة");
+  await page.getByLabel("Driver's name in English").fill("Test Driver");
+  await page.getByLabel("Driver's mobile").fill("01000009001");
+  const times = ["07:40", "07:55"];
+  for (const [index, time] of times.entries()) {
+    await page.getByLabel(`Stop ${index + 1}: pick-up`).fill(time);
+  }
+  const arabic = page.getByRole("list").getByLabel("Name in Arabic");
+  const english = page.getByRole("list").getByLabel("Name in English");
+  await arabic.nth(0).fill("محطة أ");
+  await english.nth(0).fill("Stop A");
+  await arabic.nth(1).fill("محطة ب");
+  await english.nth(1).fill("Stop B");
+  await page.getByRole("button", { name: "Save the line" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Line 90 · Test line" })).toBeVisible();
+
+  await page.goto("/en/admin/lines/merge?from=ln_07");
+  await page.getByLabel("Into").selectOption({ label: "Line 90 · Test line" });
+  await page.getByText("Some stops").click();
+  await page.getByText(/^2\. El Shams Square/).click();
+  await page.getByRole("button", { name: "Preview" }).click();
+  await expect(page.getByText(/Everyone fits/)).toBeVisible();
+  await expectNoSidewaysScroll(page);
+  await page.getByRole("button", { name: "Merge", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Merge", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Line 90 · Test line" })).toBeVisible();
+  await expect(page.getByRole("cell", { name: "El Shams Square" }).first()).toBeVisible();
+  expect(errors).toEqual([]);
+});

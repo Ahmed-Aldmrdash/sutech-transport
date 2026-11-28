@@ -99,3 +99,24 @@ test("the super admin sees Abu El Hol's requests but can't answer them", async (
   await expect(page.getByRole("checkbox")).toHaveCount(0);
   await expectNoSidewaysScroll(page);
 });
+
+test("Abu El Hol edits a driver and the office sees who changed it", async ({ page }) => {
+  const errors = watchForErrors(page);
+  await landOn(page, "BUS-1001", /\/en\/admin\/bus-company$/);
+  await page.goto("/en/admin/bus-company/fleet");
+  await expect(page.getByText(/Licence ended/).first()).toBeVisible();
+  const row = page.getByRole("row").filter({ hasText: "Kamal Ezzat" });
+  await row.getByRole("button", { name: "Edit" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Mobile").fill("01000009077");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Kamal Ezzat's details saved")).toBeVisible();
+  await expectNoSidewaysScroll(page);
+
+  await switchTo(page, "TRN-1001");
+  await page.waitForURL(/\/en\/admin$/);
+  await page.goto("/en/admin/buses");
+  const office = page.getByRole("row").filter({ hasText: "Kamal Ezzat" });
+  await expect(office.getByText(/Edited by Abu El Hol/)).toBeVisible();
+  expect(errors).toEqual([]);
+});
