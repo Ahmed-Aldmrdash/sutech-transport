@@ -27347,7 +27347,8 @@
                               "roster",
                               "payments",
                               "attendance",
-                              "seat_occupancy"
+                              "seat_occupancy",
+                              "finance_summary"
                             ]
                           },
                           "title": {
@@ -27413,7 +27414,8 @@
                 "roster",
                 "payments",
                 "attendance",
-                "seat_occupancy"
+                "seat_occupancy",
+                "finance_summary"
               ]
             }
           },
@@ -27495,7 +27497,8 @@
                         "roster",
                         "payments",
                         "attendance",
-                        "seat_occupancy"
+                        "seat_occupancy",
+                        "finance_summary"
                       ]
                     },
                     "title": {

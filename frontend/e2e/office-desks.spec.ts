@@ -206,4 +206,24 @@ test.describe("announcements and reports", () => {
     await expect(page.getByRole("heading", { name: "Attendance report" })).toBeVisible();
     expect(errors).toEqual([]);
   });
+  test("finance downloads its finance summary as Excel and PDF", async ({ page }) => {
+    const errors = watchForErrors(page);
+    await landOn(page, "FIN-1001", /\/en\/admin\/payments$/);
+    await page.goto("/en/admin/reports");
+    await page.getByRole("button", { name: "Finance summary" }).click();
+    await expect(page.getByRole("heading", { name: "Finance summary" })).toBeVisible();
+    await expect(page.getByRole("cell", { name: "Total", exact: true })).toBeVisible();
+    await expectNoSidewaysScroll(page);
+    const [excel] = await Promise.all([
+      page.waitForEvent("download"),
+      page.getByRole("button", { name: "Excel" }).click(),
+    ]);
+    expect(excel.suggestedFilename()).toMatch(/^sutech_finance_summary_.*\.xlsx$/);
+    const [pdf] = await Promise.all([
+      page.waitForEvent("download"),
+      page.getByRole("button", { name: "PDF" }).click(),
+    ]);
+    expect(pdf.suggestedFilename()).toMatch(/^sutech_finance_summary_.*\.pdf$/);
+    expect(errors).toEqual([]);
+  });
 });

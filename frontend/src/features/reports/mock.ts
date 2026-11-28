@@ -1,3 +1,4 @@
+import { findMockAccountById } from "@/features/auth/mock-accounts";
 import { requireMockOffice } from "@/features/auth/mock-token";
 import { mockRidersOf, type MockRider } from "@/features/crew/mock-state";
 import {
@@ -68,6 +69,13 @@ const TITLES: Record<ReportType, { title: Text; description: Text }> = {
     description: [
       "مين ركب ومين غاب كل يوم على كل خط (شهر بالكتير).",
       "Who rode and who missed the bus each day on each line (a month at most).",
+    ],
+  },
+  [ReportType.FinanceSummary]: {
+    title: ["الملخص المالي", "Finance summary"],
+    description: [
+      "لكل خط: اللي اتحصّل، اللي لسه مدفعش، والاستردادات في الفترة، مع الإجمالي والصافي.",
+      "Per line: collected, not paid yet and refunds in the period, with totals and net.",
     ],
   },
   [ReportType.SeatOccupancy]: {
@@ -316,6 +324,95 @@ function payments(lines: MockLineSource[], period: Period, language: string): Bu
   };
 }
 
+/** Mock only: refunds per line, steady from the line's id, never more than was collected. */
+function mockRefundsOf(line: MockLineSource, paidCount: number, collected: number) {
+  const seed = hashOf(`${line.lineId}-refunds`);
+  const requested = Math.min(paidCount, seed % 3);
+  const approved = Math.min(requested, seed % 2 === 0 ? requested : requested - 1);
+  // An ordinary refund in the first window gives back 75% of the term's price.
+  const amount = Math.min(collected, Math.round((approved * MOCK_TERM_PRICE_PIASTERS * 3) / 4));
+  return { requested, approved, rejected: requested - approved, amount };
+}
+
+/** Finance's per-line summary of the period; the last row is the total. */
+function financeSummary(lines: MockLineSource[], period: Period, language: string): Built {
+  const all = allPaymentLines(lines);
+  const rows = lines.map((line) => {
+    const mine = all.filter((item) => item.line.lineId === line.lineId);
+    const inPeriod = mine.filter((item) => item.paidOn >= period.from && item.paidOn <= period.to);
+    const approved = inPeriod.filter((item) => item.status === "approved");
+    const collected = approved.reduce((sum, item) => sum + item.amount, 0);
+    // Staff and faculty ride for free: they are not in Finance's figures.
+    const subscribers = mockRidersOf(line).filter(
+      (rider) => findMockAccountById(rider.studentId)?.user.role !== Role.Employee,
+    ).length;
+    const everPaid = new Set(
+      mine.filter((item) => item.status === "approved").map((item) => item.identifier),
+    ).size;
+    const refunds = mockRefundsOf(line, approved.length, collected);
+    return {
+      line: line.code,
+      line_name: localized(language, line.nameAr, line.nameEn),
+      subscribers,
+      paid_count: approved.length,
+      collected,
+      pending_review: inPeriod.filter((item) => item.status === "pending_review").length,
+      not_paid: Math.max(0, subscribers - everPaid),
+      refunds_requested: refunds.requested,
+      refunds_approved: refunds.approved,
+      refunds_rejected: refunds.rejected,
+      refunded: refunds.amount,
+      net: collected - refunds.amount,
+    };
+  });
+  const sum = (key: keyof (typeof rows)[number]) =>
+    rows.reduce((total, row) => total + Number(row[key]), 0);
+  const total = {
+    line: localized(language, "الإجمالي", "Total"),
+    line_name: "",
+    subscribers: sum("subscribers"),
+    paid_count: sum("paid_count"),
+    collected: sum("collected"),
+    pending_review: sum("pending_review"),
+    not_paid: sum("not_paid"),
+    refunds_requested: sum("refunds_requested"),
+    refunds_approved: sum("refunds_approved"),
+    refunds_rejected: sum("refunds_rejected"),
+    refunded: sum("refunded"),
+    net: sum("net"),
+  };
+  const money = (value: number) => (lang: string) =>
+    lang === "en"
+      ? `EGP ${numberIn(lang, value / PERCENT)}`
+      : `${numberIn(lang, value / PERCENT)} ج.م`;
+  return {
+    columns: [
+      column("line", ColumnKind.Text, ["الخط", "Line"]),
+      column("line_name", ColumnKind.Text, ["اسم الخط", "Line name"]),
+      column("subscribers", ColumnKind.Number, ["المشتركين", "Subscribers"]),
+      column("paid_count", ColumnKind.Number, ["دفعوا", "Paid"]),
+      column("collected", ColumnKind.Money, ["اللي اتحصّل", "Collected"]),
+      column("pending_review", ColumnKind.Number, ["مستني المراجعة", "Waiting for review"]),
+      column("not_paid", ColumnKind.Number, ["حاجزين ومدفعوش", "Booked, not paid"]),
+      column("refunds_requested", ColumnKind.Number, ["استردادات اتطلبت", "Refunds asked"]),
+      column("refunds_approved", ColumnKind.Number, ["اتوافق عليها", "Refunds approved"]),
+      column("refunds_rejected", ColumnKind.Number, ["اترفضت", "Refunds rejected"]),
+      column("refunded", ColumnKind.Money, ["المسترد", "Refunded"]),
+      column("net", ColumnKind.Money, ["الصافي", "Net"]),
+    ],
+    rows: [...rows, total],
+    summary: [
+      { label: ["اللي اتحصّل", "Collected"], value: money(total.collected) },
+      { label: ["المسترد", "Refunded"], value: money(total.refunded) },
+      { label: ["الصافي", "Net"], value: money(total.net) },
+      {
+        label: ["حاجزين ومدفعوش", "Booked, not paid"],
+        value: (lang) => numberIn(lang, total.not_paid),
+      },
+    ],
+  };
+}
+
 interface DayCount {
   date: string;
   line: MockLineSource;
@@ -465,7 +562,9 @@ registerMock(getReportEndpoint, ({ params, query }, { token, language }) => {
         ? payments(lines, period as Period, language)
         : type === ReportType.Attendance
           ? attendance(lines, period as Period, language)
-          : seatOccupancy(lines, period as Period, language);
+          : type === ReportType.FinanceSummary
+            ? financeSummary(lines, period as Period, language)
+            : seatOccupancy(lines, period as Period, language);
   const page = query.page ?? 1;
   const pageSize = query.page_size ?? DEFAULT_PAGE_SIZE;
   const line = query.line ? findMockLine(query.line) : undefined;

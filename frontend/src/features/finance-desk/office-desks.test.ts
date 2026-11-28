@@ -234,10 +234,14 @@ describe("reports (mock server)", () => {
       "roster",
       "payments",
       "seat_occupancy",
+      "finance_summary",
     ]);
     expect((await errorOf(getReport("attendance", {}))).code).toBe(ServerErrorCode.Forbidden);
     await signIn("SGO-1001");
-    expect((await listReports()).items).toHaveLength(4);
+    expect((await listReports()).items).toHaveLength(5);
+    await signIn("TRN-1001");
+    expect((await listReports()).items.map((item) => item.type)).not.toContain("finance_summary");
+    expect((await errorOf(getReport("finance_summary", {}))).code).toBe(ServerErrorCode.Forbidden);
   });
 
   it("builds a full roster per line, paged", async () => {
@@ -268,5 +272,32 @@ describe("reports (mock server)", () => {
     expect(report.total).toBeGreaterThan(100);
     expect(report.summary).toHaveLength(3);
     expect(report.columns.find((column) => column.key === "amount")?.kind).toBe("money");
+  });
+
+  it("sums Finance's summary per line: total row, net = collected − refunded", async () => {
+    await signIn("FIN-1001");
+    const report = await getReport("finance_summary", {
+      from: "2026-08-01",
+      to: "2026-11-30",
+      page_size: 100,
+    });
+    const rows = report.rows.slice(0, -1);
+    const total = report.rows.at(-1);
+    expect(rows.length).toBeGreaterThan(10);
+    const num = (value: unknown) => Number(value);
+    for (const row of rows) {
+      expect(num(row.refunded)).toBeLessThanOrEqual(num(row.collected));
+      expect(num(row.net)).toBe(num(row.collected) - num(row.refunded));
+      expect(num(row.refunds_approved) + num(row.refunds_rejected)).toBe(
+        num(row.refunds_requested),
+      );
+    }
+    for (const key of ["collected", "refunded", "net", "paid_count", "not_paid"]) {
+      expect(num(total?.[key])).toBe(rows.reduce((sum, row) => sum + num(row[key]), 0));
+    }
+    expect(num(total?.collected)).toBeGreaterThan(0);
+    // One line only.
+    const one = await getReport("finance_summary", { line: "ln_07" });
+    expect(one.rows).toHaveLength(2);
   });
 });
