@@ -30,23 +30,25 @@ npm run dev                  # http://localhost:3000 → /ar
 Open `/ar` and sign in with one of these mock accounts. Each request makes a new random code
 (the old one stops working), and in mock mode the code step shows it in place of the SMS:
 
-| Role                     | ID                      | Home                       |
-| ------------------------ | ----------------------- | -------------------------- |
-| Student (no booking)     | `240100101`             | `/student`                 |
-| Student (subscribed)     | `240100102`             | `/student`                 |
-| Staff (subscribed)       | `EMP-2001`              | `/student`                 |
-| Faculty (no booking)     | `EMP-2002`              | `/student`                 |
-| Parent                   | `01000002000`           | `/parent`                  |
-| Parent (line 7 child)    | `01000002001`           | `/parent`                  |
-| Driver / supervisor      | `DRV-1001` / `SUP-1001` | `/driver`                  |
-| Transportation office    | `TRN-1001`              | `/admin`                   |
-| Finance                  | `FIN-1001`              | `/admin/payments`          |
-| Clinic                   | `CLN-1001`              | `/admin/emergencies`       |
-| Student affairs          | `STA-1001`              | `/admin/violations`        |
-| Secretary General        | `SGO-1001`              | `/admin/secretary-general` |
-| Abu El Hol (bus company) | `BUS-1001`              | `/admin/bus-company`       |
-| Super admin              | `ADM-1001`              | `/admin`                   |
-| Disabled account         | `240100000`             | (refused)                  |
+| Role                     | ID                      | Home                          |
+| ------------------------ | ----------------------- | ----------------------------- |
+| Student (no booking)     | `240100101`             | `/student`                    |
+| Student (subscribed)     | `240100102`             | `/student`                    |
+| Staff (subscribed)       | `EMP-2001`              | `/student`                    |
+| Faculty (no booking)     | `EMP-2002`              | `/student`                    |
+| Parent                   | `01000002000`           | `/parent`                     |
+| Parent (line 7 child)    | `01000002001`           | `/parent`                     |
+| Driver / supervisor      | `DRV-1001` / `SUP-1001` | `/driver`                     |
+| Transportation office    | `TRN-1001`              | `/admin`                      |
+| Finance                  | `FIN-1001`              | `/admin/payments`             |
+| Clinic                   | `CLN-1001`              | `/admin/emergencies`          |
+| Student affairs          | `STA-1001`              | `/admin/violations`           |
+| Secretary General        | `SGO-1001`              | `/admin/secretary-general`    |
+| Abu El Hol (bus company) | `BUS-1001`              | `/admin/bus-company`          |
+| HSE                      | `HSE-1001`              | `/admin/model-permits`        |
+| Registration             | `REG-1001`              | `/admin/forwarded-complaints` |
+| Super admin              | `ADM-1001`              | `/admin`                      |
+| Disabled account         | `240100000`             | (refused)                     |
 
 Each role lands on its own working page and its menu shows only the pages it may open. The only
 page still marked "Coming soon" is the student's AI assistant (built by the AI team).

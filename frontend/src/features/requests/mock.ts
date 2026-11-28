@@ -86,12 +86,9 @@ export function officeActorOf(payload: MockRequestPayload): RequestEvent["by"] {
   const isFinance =
     payload.kind === RequestKind.Refund ||
     (payload.kind === RequestKind.Complaint && payload.category === ComplaintCategory.Payment);
+  // Model permits go to HSE (meeting 2026-11-22), which opens and decides them.
+  if (payload.kind === RequestKind.ModelPermit) return RequestActor.Safety;
   return isFinance ? RequestActor.Finance : RequestActor.TransportOffice;
-}
-
-/** Who gives the final answer: the handling office, or Safety for a model permit. */
-function deciderOf(payload: MockRequestPayload): RequestEvent["by"] {
-  return payload.kind === RequestKind.ModelPermit ? RequestActor.Safety : officeActorOf(payload);
 }
 
 /** What the student reads when the office forwards their complaint (not the office's note). */
@@ -158,7 +155,7 @@ function timelineOf(request: MockRequest, now: number, language: string): Reques
     events.push({
       status: step.decision,
       at: iso(step.decidedAt),
-      by: deciderOf(request.payload),
+      by: officeActorOf(request.payload),
       note: note(step.note),
     });
   }
@@ -256,9 +253,9 @@ function detailsOf(request: MockRequest, language: string) {
           level: student.level,
           line: toLineSummary(line, language),
           bus_type: line.busType,
-          // Driver names and phones are not in the mock on purpose (see mock-lines.ts).
-          driver_name: null,
-          driver_phone: null,
+          // Filled by the server from the bus on the student's line, for HSE and the gate.
+          driver_name: localized(language, line.driver.nameAr, line.driver.nameEn),
+          driver_phone: line.driver.phone,
           material: payload.material,
           dimensions: payload.dimensions,
           purpose: payload.purpose,

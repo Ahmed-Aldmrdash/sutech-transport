@@ -343,6 +343,26 @@ export const MOCK_ACCOUNTS: readonly MockAccount[] = [
   ),
   account(
     {
+      id: "usr_hse_1",
+      role: Role.Hse,
+      name: "Eng. Karim Adel",
+      name_ar: "م. كريم عادل",
+      identifier: "HSE-1001",
+    },
+    "01000003107",
+  ),
+  account(
+    {
+      id: "usr_registration_1",
+      role: Role.Registration,
+      name: "Heba Mahmoud",
+      name_ar: "هبة محمود",
+      identifier: "REG-1001",
+    },
+    "01000003108",
+  ),
+  account(
+    {
       id: "usr_admin_1",
       role: Role.SuperAdmin,
       name: "Mariam Hassan",

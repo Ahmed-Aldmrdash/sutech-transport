@@ -299,7 +299,7 @@ export const RequestActor = {
   Guardian: "guardian",
   TransportOffice: "transport_office",
   Finance: "finance",
-  /** The Safety department, which signs the model permit last. */
+  /** HSE (Health, Safety and Environment), which answers model permits. */
   Safety: "safety",
 } as const;
 

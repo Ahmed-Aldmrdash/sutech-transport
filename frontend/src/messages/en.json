@@ -51,6 +51,8 @@
     "student_affairs": "Student affairs / Security",
     "secretary_general": "Secretary General",
     "bus_company": "Abu El Hol bus company",
+    "hse": "HSE (Health, Safety and Environment)",
+    "registration": "Registration",
     "driver": "Driver",
     "supervisor": "Bus supervisor",
     "student": "Student",
@@ -106,7 +108,9 @@
       "users": "Users & permissions",
       "payment": "Payment",
       "sos": "SOS",
-      "bookingWindow": "Booking window"
+      "bookingWindow": "Booking window",
+      "modelPermits": "Model permits",
+      "forwardedComplaints": "Forwarded complaints"
     },
     "short": {
       "notifications": "Inbox",
@@ -879,7 +883,7 @@
           "student": "You",
           "transport_office": "Transportation office",
           "finance": "Finance",
-          "safety": "Safety department",
+          "safety": "HSE",
           "guardian": "Your guardian"
         },
         "detailsTitle": "What you sent",
@@ -1878,7 +1882,7 @@
       "sections": {
         "requests": {
           "title": "Requests",
-          "lead": "Line changes (after the guardian approved) and model entry permits. Open a request, then approve or reject it with a note the student reads.",
+          "lead": "Line changes (after the guardian approved). Open a request, then approve or reject it with a note the student reads.",
           "back": "All requests"
         },
         "refunds": {
@@ -1890,6 +1894,11 @@
           "title": "Complaints",
           "lead": "Complaints from students. Open one while you look into it, then answer it with what was done.",
           "back": "All complaints"
+        },
+        "model-permits": {
+          "title": "Model permits",
+          "lead": "Requests to bring a project model on the bus. Open a permit, then approve or reject it with a note the student reads. The driver's name and phone come from the bus on the student's line.",
+          "back": "All permits"
         }
       },
       "searchHint": "University ID, name or request number",
@@ -2685,6 +2694,7 @@
         "requestsTitle": "Requests and complaints",
         "noRequests": "No requests yet.",
         "financeHandles": "Finance handles it",
+        "hseHandles": "HSE handles it",
         "standing": "Standing",
         "allStandings": "Any standing"
       },
@@ -2817,6 +2827,7 @@
           "request_rejected": "Rejected a request",
           "request_resolved": "Answered a complaint",
           "complaint_forwarded": "Forwarded a complaint",
+          "forward_replied": "Replied to a forwarded complaint",
           "violation_opened": "Opened a violation",
           "violation_closed": "Closed a violation",
           "announcement_posted": "Posted an announcement",
@@ -2839,6 +2850,50 @@
           "student_banned": "banned a student",
           "discipline_lifted": "lifted a penalty"
         }
+      }
+    },
+    "forwarded": {
+      "title": "Forwarded complaints",
+      "lead": "Complaints the Transportation office forwarded to you. Read the complaint and the office's note, then reply with what was checked or done. Your reply goes back to the Transportation office.",
+      "back": "All forwarded complaints",
+      "filters": {
+        "label": "Show",
+        "waiting": "Waiting for a reply",
+        "replied": "Replied",
+        "all": "All"
+      },
+      "empty": {
+        "waiting": "Nothing waiting for your reply",
+        "replied": "No replies yet",
+        "all": "No complaints forwarded to you"
+      },
+      "badge": {
+        "waiting": "Waiting for a reply",
+        "replied": "Replied"
+      },
+      "row": {
+        "forwarded": "forwarded {time}"
+      },
+      "targets": {
+        "registration": "Registration",
+        "hse": "HSE",
+        "guardian": "Guardian"
+      },
+      "complaintTitle": "The complaint as the student sent it",
+      "officeNoteTitle": "The Transportation office ({name}) forwarded it on {date}",
+      "replyTitle": "Your reply to the Transportation office",
+      "replyLabel": "Reply",
+      "replyHint": "Required. Say what was checked or done. The student doesn't see this reply.",
+      "replyRequired": "Write the reply (at least 5 letters).",
+      "send": "Send reply",
+      "sentToast": "The reply reached the Transportation office.",
+      "repliedTitle": "{name} replied on {date}",
+      "waitingReply": "No reply yet.",
+      "errors": {
+        "ALREADY_REPLIED": "This complaint was already answered.",
+        "network": "No connection. Try again.",
+        "invalid": "Some details aren't right. Check them and try again.",
+        "generic": "Something went wrong. Try again."
       }
     }
   },

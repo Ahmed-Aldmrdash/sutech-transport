@@ -20,12 +20,14 @@ import {
   RequestActor,
   RequestKind,
   RequestStatus,
+  type RequestEvent,
 } from "@/features/requests/schema";
 import { findMockStudentRecord } from "@/features/subscriptions/mock-desk-students";
 import { bookingOf, seatsHeldOn } from "@/features/subscriptions/mock-state";
 import { ServerErrorCode } from "@/lib/api/errors";
 import { MockHttpError, registerMock } from "@/lib/api/mock/mock-server";
 import { Role } from "@/lib/auth/roles";
+import "./forwarded-mock";
 import { actOnDeskRequestEndpoint, getDeskRequestEndpoint, listDeskRequestsEndpoint } from "./api";
 import {
   DESK_NOTE_MIN_LENGTH,
@@ -40,7 +42,7 @@ import {
 
 const HTTP = { NotFound: 404, Conflict: 409, Unprocessable: 422 };
 const DEFAULT_PAGE_SIZE = 20;
-const DESKS = [Role.Transport, Role.Finance];
+const DESKS = [Role.Transport, Role.Finance, Role.Hse];
 
 const iso = (time: number) => new Date(time).toISOString();
 const text = (value: MockText | null, language: string) =>
@@ -53,12 +55,17 @@ interface Owned {
   receivedAt: number;
 }
 
-/** Finance handles refunds and payment complaints; Transportation the rest. */
+/** Which office answers each kind: Finance, HSE (model permits) or Transportation. */
+const OFFICE_OF_ACTOR: Partial<Record<RequestEvent["by"], Role>> = {
+  [RequestActor.Finance]: Role.Finance,
+  [RequestActor.Safety]: Role.Hse,
+  [RequestActor.TransportOffice]: Role.Transport,
+};
+
+/** Finance handles refunds and payment complaints; HSE model permits; Transportation the rest. */
 function isFor(role: Role, request: MockRequest): boolean {
   if (role === Role.SuperAdmin) return true;
-  const office =
-    officeActorOf(request.payload) === RequestActor.Finance ? Role.Finance : Role.Transport;
-  return office === role;
+  return OFFICE_OF_ACTOR[officeActorOf(request.payload)] === role;
 }
 
 function stageOf(status: RequestStatus): DeskStage {

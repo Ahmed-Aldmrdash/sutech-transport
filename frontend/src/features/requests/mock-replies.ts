@@ -136,25 +136,25 @@ export function suggestedReplies(payload: MockRequestPayload): MockReplies {
       return {
         open: {
           ar:
-            `استلمنا التصريح، وبعتناه لـ ${payload.supervisorName} يوقّع عليه، وبعدها لإدارة ` +
-            `السلامة (Safety).`,
+            `استلمنا التصريح، وبنراجعه مع ${payload.supervisorName}. إدارة السلامة والصحة ` +
+            `المهنية (HSE) هترد عليك.`,
           en:
-            `We got your permit and sent it to ${payload.supervisorName} to sign, then to the ` +
-            `Safety department.`,
+            `We got your permit and are checking it with ${payload.supervisorName}. HSE will ` +
+            `answer you.`,
         },
         approve: {
           ar:
-            `إدارة السلامة وافقت. يوم ${formatCalendarDate(payload.entryDate, "ar")} الساعة ` +
+            `إدارة السلامة والصحة المهنية (HSE) وافقت. يوم ${formatCalendarDate(payload.entryDate, "ar")} الساعة ` +
             `${formatClockTime(payload.entryTime, "ar")} ورّي التصريح ده للسواق والمشرف قبل ما ` +
             `تركب، وخلّي المجسم بعيد عن الممر.`,
           en:
-            `The Safety department approved it. On ${formatCalendarDate(payload.entryDate, "en")} ` +
+            `HSE approved it. On ${formatCalendarDate(payload.entryDate, "en")} ` +
             `at ${formatClockTime(payload.entryTime, "en")}, show this permit to the driver and ` +
             `supervisor before you board, and keep the model out of the aisle.`,
         },
         reject: {
-          ar: "إدارة السلامة مش موافقة على المجسم ده في الباص. كلمنا لو محتاج حل تاني.",
-          en: "The Safety department did not approve this model on the bus. Talk to us if you need another way.",
+          ar: "إدارة السلامة والصحة المهنية (HSE) مش موافقة على المجسم ده في الباص. كلمنا لو محتاج حل تاني.",
+          en: "HSE did not approve this model on the bus. Talk to us if you need another way.",
         },
         resolve: null,
       };

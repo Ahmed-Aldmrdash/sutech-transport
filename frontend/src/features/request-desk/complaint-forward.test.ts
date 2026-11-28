@@ -10,7 +10,13 @@ import { ForwardTarget, RequestActor } from "@/features/requests/schema";
 import { resetStudentMock } from "@/features/subscriptions/mock-state";
 import { type ApiError, isApiError } from "@/lib/api/errors";
 import { tokenStore } from "@/lib/api/token-store";
-import { actOnDeskRequest, getDeskRequest } from "./api";
+import {
+  actOnDeskRequest,
+  getDeskRequest,
+  listForwardedComplaints,
+  replyToForwardedComplaint,
+} from "./api";
+import { ForwardedErrorCode } from "./forwarded-schema";
 import { DeskAction, DeskErrorCode, type DeskActionBody } from "./schema";
 
 const SEIF = "240100102"; // active on line 7
@@ -183,5 +189,59 @@ describe("complaints: forwarded by the Transportation office, never a violation"
       act(DeskAction.Resolve, { note: "The second payment was refunded." }),
     );
     expect(await guardianComplaintNotes()).toEqual([]);
+  });
+
+  it("HSE and Registration each see only their own forwards, reply once, and the office sees it", async () => {
+    await signIn(SEIF);
+    const sent = await createComplaint({
+      category: "safety",
+      line_id: "ln_07",
+      happened_on: "2026-11-01",
+      description: WORDS,
+      attachments: [],
+    });
+    await signIn("TRN-1001");
+    await actOnDeskRequest(sent.request_id, act(DeskAction.Open));
+    for (const to of [ForwardTarget.Hse, ForwardTarget.Registration]) {
+      await actOnDeskRequest(
+        sent.request_id,
+        act(DeskAction.Forward, { forward_to: to, note: `Please check this, ${to}.` }),
+      );
+    }
+
+    await signIn("REG-1001");
+    expect((await listForwardedComplaints()).items.map((item) => item.to)).toEqual([
+      ForwardTarget.Registration,
+    ]);
+    await signIn("HSE-1001");
+    const { items } = await listForwardedComplaints();
+    expect(items.map((item) => item.to)).toEqual([ForwardTarget.Hse]);
+    const forward = items[0];
+    if (!forward) throw new Error("expected a forward");
+    // HSE needs the whole complaint to act on it.
+    expect(forward.request.kind === "complaint" && forward.request.details.description).toBe(WORDS);
+    const replied = await replyToForwardedComplaint(forward.forward_id, {
+      note: "The bus was inspected; brakes fixed.",
+    });
+    expect(replied.reply?.note).toBe("The bus was inspected; brakes fixed.");
+    expect(
+      (await errorOf(replyToForwardedComplaint(forward.forward_id, { note: "Again, done." }))).code,
+    ).toBe(ForwardedErrorCode.AlreadyReplied);
+
+    await signIn("ADM-1001");
+    expect((await listForwardedComplaints()).items).toHaveLength(2);
+    expect(
+      (await errorOf(replyToForwardedComplaint(forward.forward_id, { note: "Admin reply." })))
+        .status,
+    ).toBe(403);
+
+    await signIn("TRN-1001");
+    const desk = await getDeskRequest(sent.request_id);
+    expect(desk.forwards.find((item) => item.to === ForwardTarget.Hse)?.reply?.note).toBe(
+      "The bus was inspected; brakes fixed.",
+    );
+    // HSE isn't a request office for complaints: the desk itself stays closed to it.
+    await signIn("HSE-1001");
+    expect((await errorOf(getDeskRequest(sent.request_id))).status).toBe(404);
   });
 });

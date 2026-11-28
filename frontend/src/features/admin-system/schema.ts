@@ -16,6 +16,8 @@ export const STAFF_ROLES = [
   Role.StudentAffairs,
   Role.SecretaryGeneral,
   Role.BusCompany,
+  Role.Hse,
+  Role.Registration,
   Role.SuperAdmin,
 ] as const;
 export type StaffRole = (typeof STAFF_ROLES)[number];
@@ -28,6 +30,8 @@ export const STAFF_ID_PREFIX: Record<StaffRole, string> = {
   [Role.StudentAffairs]: "STA",
   [Role.SecretaryGeneral]: "SGO",
   [Role.BusCompany]: "BUS",
+  [Role.Hse]: "HSE",
+  [Role.Registration]: "REG",
   [Role.SuperAdmin]: "ADM",
 };
 
@@ -125,6 +129,7 @@ export const AuditAction = {
   RequestRejected: "request_rejected",
   RequestResolved: "request_resolved",
   ComplaintForwarded: "complaint_forwarded",
+  ForwardReplied: "forward_replied",
   ViolationOpened: "violation_opened",
   ViolationClosed: "violation_closed",
   AnnouncementPosted: "announcement_posted",
@@ -159,6 +164,7 @@ export const AUDIT_AREA_OF: Record<AuditAction, AuditArea> = {
   [AuditAction.RequestRejected]: AuditArea.Requests,
   [AuditAction.RequestResolved]: AuditArea.Requests,
   [AuditAction.ComplaintForwarded]: AuditArea.Requests,
+  [AuditAction.ForwardReplied]: AuditArea.Requests,
   [AuditAction.ViolationOpened]: AuditArea.Violations,
   [AuditAction.ViolationClosed]: AuditArea.Violations,
   [AuditAction.AnnouncementPosted]: AuditArea.Announcements,

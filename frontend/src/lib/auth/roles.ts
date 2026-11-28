@@ -10,6 +10,10 @@ export const Role = {
   StudentAffairs: "student_affairs",
   SecretaryGeneral: "secretary_general",
   BusCompany: "bus_company",
+  /** Health, Safety and Environment: answers model permits and complaints forwarded to it. */
+  Hse: "hse",
+  /** Registration: answers complaints the Transportation office forwards to it. */
+  Registration: "registration",
   Driver: "driver",
   Supervisor: "supervisor",
   Student: "student",

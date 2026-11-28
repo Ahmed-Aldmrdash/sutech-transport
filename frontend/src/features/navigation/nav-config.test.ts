@@ -19,6 +19,8 @@ const OFFICE_ROLES: readonly Role[] = [
   Role.StudentAffairs,
   Role.SecretaryGeneral,
   Role.BusCompany,
+  Role.Hse,
+  Role.Registration,
 ];
 
 function itemKeys(role: Role): NavItemKey[] {
@@ -58,6 +60,10 @@ describe("role navigation", () => {
     expect(itemKeys(Role.Clinic)).toEqual(["emergencies", "clinic"]);
     expect(itemKeys(Role.BusCompany)).toEqual(["busCompany"]);
     expect(itemKeys(Role.SecretaryGeneral)).toEqual(["secretaryGeneral", "reports"]);
+    expect(itemKeys(Role.Hse)).toEqual(["modelPermits", "forwardedComplaints"]);
+    expect(itemKeys(Role.Registration)).toEqual(["forwardedComplaints"]);
+    expect(roleHomeHref(navigationFor(Role.Hse))).toBe("/admin/model-permits");
+    expect(roleHomeHref(navigationFor(Role.Registration))).toBe("/admin/forwarded-complaints");
     expect(itemKeys(Role.Transport)).toContain("events");
     expect(itemKeys(Role.Finance)).not.toContain("events");
     expect(itemKeys(Role.Finance)).not.toContain("liveTracking");

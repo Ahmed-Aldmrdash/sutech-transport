@@ -175,6 +175,8 @@
                             "student_affairs",
                             "secretary_general",
                             "bus_company",
+                            "hse",
+                            "registration",
                             "driver",
                             "supervisor",
                             "student",
@@ -308,6 +310,8 @@
           "student_affairs",
           "secretary_general",
           "bus_company",
+          "hse",
+          "registration",
           "driver",
           "supervisor",
           "student",
@@ -363,6 +367,8 @@
           "student_affairs",
           "secretary_general",
           "bus_company",
+          "hse",
+          "registration",
           "driver",
           "supervisor",
           "student",
@@ -392,6 +398,8 @@
                         "student_affairs",
                         "secretary_general",
                         "bus_company",
+                        "hse",
+                        "registration",
                         "driver",
                         "supervisor",
                         "student",
@@ -547,6 +555,8 @@
           "student_affairs",
           "secretary_general",
           "bus_company",
+          "hse",
+          "registration",
           "driver",
           "supervisor",
           "student",
@@ -697,6 +707,8 @@
           "student_affairs",
           "secretary_general",
           "bus_company",
+          "hse",
+          "registration",
           "driver",
           "supervisor",
           "student",
@@ -2537,6 +2549,8 @@
           "student_affairs",
           "secretary_general",
           "bus_company",
+          "hse",
+          "registration",
           "driver",
           "supervisor",
           "student",
@@ -12365,6 +12379,8 @@
           "student_affairs",
           "secretary_general",
           "bus_company",
+          "hse",
+          "registration",
           "driver",
           "supervisor",
           "student",
@@ -12563,6 +12579,8 @@
           "student_affairs",
           "secretary_general",
           "bus_company",
+          "hse",
+          "registration",
           "driver",
           "supervisor",
           "student",
@@ -12619,6 +12637,8 @@
           "student_affairs",
           "secretary_general",
           "bus_company",
+          "hse",
+          "registration",
           "driver",
           "supervisor",
           "student",
@@ -20725,14 +20745,15 @@
     "/api/v1/admin/requests": {
       "get": {
         "operationId": "requestDesk.list",
-        "summary": "The caller's office queue. Transportation: line changes (after the guardian approved), model permits and complaints except payment ones. Finance: refunds (after the guardian approved) and payment complaints. Requests waiting for the guardian, or refused by the guardian, never reach an office (the guardian's word is final); a student whose guardian has no account goes straight to the office, which calls the guardian. Super admin: everything. Filter by `kind` (repeatable), `stage` (new / in_review / closed) and search `q` (university ID, name or request number). `counts` holds the totals per stage for the tabs.",
+        "summary": "The caller's office queue. Transportation: line changes (after the guardian approved) and complaints except payment ones. HSE: model permits (meeting 2026-11-22; the server fills the driver's name and phone from the student's line). Finance: refunds (after the guardian approved) and payment complaints. Requests waiting for the guardian, or refused by the guardian, never reach an office (the guardian's word is final); a student whose guardian has no account goes straight to the office, which calls the guardian. Super admin: everything. Filter by `kind` (repeatable), `stage` (new / in_review / closed) and search `q` (university ID, name or request number). `counts` holds the totals per stage for the tabs.",
         "tags": [
           "request-desk"
         ],
         "x-roles": [
           "super_admin",
           "transport_admin",
-          "finance"
+          "finance",
+          "hse"
         ],
         "parameters": [
           {
@@ -20958,7 +20979,8 @@
         "x-roles": [
           "super_admin",
           "transport_admin",
-          "finance"
+          "finance",
+          "hse"
         ],
         "parameters": [
           {
@@ -22106,14 +22128,15 @@
       },
       "patch": {
         "operationId": "requestDesk.act",
-        "summary": "open (take it; optional note), approve / reject (line change, refund, model permit), resolve (complaint; `action_taken: true` tells the guardian what was done, without the student's words) or forward (complaint, Transportation office only, once opened: `forward_to` registration / hse / guardian with a `note` of 5+ letters, once per target; the guardian gets only a notification with the category and the note). A complaint is never a violation and never reaches the guardian otherwise. Reject and resolve need a `note`; approving an exceptional refund needs `refund_piasters`. Approving moves the student's line from the change's start date, or cancels the subscription for a refund. The student gets a notification; logged in the audit log. Acting on a request waiting for or refused by the guardian returns 404, like any request the office can't see. Errors: REQUEST_CLOSED, SEAT_UNAVAILABLE (409), NOTE_REQUIRED, ACTION_NOT_ALLOWED, REFUND_AMOUNT_INVALID, FORWARD_TARGET_REQUIRED (422), ALREADY_FORWARDED (409), NOT_FOUND (404).",
+        "summary": "open (take it; optional note), approve / reject (line change, refund, model permit), resolve (complaint; `action_taken: true` tells the guardian what was done, without the student's words) or forward (complaint, Transportation office only, once opened: `forward_to` registration / hse / guardian with a `note` of 5+ letters, once per target; the guardian gets only a notification with the category and the note). A complaint is never a violation and never reaches the guardian otherwise. Reject and resolve need a `note`; approving an exceptional refund needs `refund_piasters`. Approving moves the student's line from the change's start date, or cancels the subscription for a refund. The student gets a notification; logged in the audit log. Acting on a request waiting for or refused by the guardian returns 404, like any request the office can't see. Errors: REQUEST_CLOSED, SEAT_UNAVAILABLE, ALREADY_FORWARDED (409), NOTE_REQUIRED, ACTION_NOT_ALLOWED, REFUND_AMOUNT_INVALID, FORWARD_TARGET_REQUIRED (422), NOT_FOUND (404).",
         "tags": [
           "request-desk"
         ],
         "x-roles": [
           "super_admin",
           "transport_admin",
-          "finance"
+          "finance",
+          "hse"
         ],
         "parameters": [
           {
@@ -23331,6 +23354,3046 @@
                   "action",
                   "note",
                   "refund_piasters"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/forwarded-complaints": {
+      "get": {
+        "operationId": "requestDesk.listForwarded",
+        "summary": "Complaints the Transportation office forwarded to the caller's office (HSE or Registration), with the whole complaint, the office's note and the reply if sent. Waiting for a reply first. Super admin: both offices' (read only).",
+        "tags": [
+          "request-desk"
+        ],
+        "x-roles": [
+          "super_admin",
+          "hse",
+          "registration"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "forward_id": {
+                            "type": "string"
+                          },
+                          "to": {
+                            "type": "string",
+                            "enum": [
+                              "registration",
+                              "hse",
+                              "guardian"
+                            ]
+                          },
+                          "request": {
+                            "oneOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "request_id": {
+                                    "type": "string"
+                                  },
+                                  "reference": {
+                                    "type": "string"
+                                  },
+                                  "status": {
+                                    "type": "string",
+                                    "enum": [
+                                      "awaiting_guardian",
+                                      "submitted",
+                                      "in_review",
+                                      "approved",
+                                      "rejected",
+                                      "resolved",
+                                      "withdrawn"
+                                    ]
+                                  },
+                                  "submitted_at": {
+                                    "type": "string",
+                                    "format": "date-time",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                                  },
+                                  "updated_at": {
+                                    "type": "string",
+                                    "format": "date-time",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                                  },
+                                  "timeline": {
+                                    "minItems": 1,
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "status": {
+                                          "type": "string",
+                                          "enum": [
+                                            "awaiting_guardian",
+                                            "submitted",
+                                            "in_review",
+                                            "approved",
+                                            "rejected",
+                                            "resolved",
+                                            "withdrawn"
+                                          ]
+                                        },
+                                        "at": {
+                                          "type": "string",
+                                          "format": "date-time",
+                                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                                        },
+                                        "by": {
+                                          "type": "string",
+                                          "enum": [
+                                            "student",
+                                            "guardian",
+                                            "transport_office",
+                                            "finance",
+                                            "safety"
+                                          ]
+                                        },
+                                        "note": {
+                                          "type": [
+                                            "string",
+                                            "null"
+                                          ]
+                                        }
+                                      },
+                                      "required": [
+                                        "status",
+                                        "at",
+                                        "by",
+                                        "note"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  },
+                                  "kind": {
+                                    "type": "string",
+                                    "const": "line_change"
+                                  },
+                                  "details": {
+                                    "type": "object",
+                                    "properties": {
+                                      "from_line": {
+                                        "type": "object",
+                                        "properties": {
+                                          "line_id": {
+                                            "type": "string"
+                                          },
+                                          "code": {
+                                            "type": "string"
+                                          },
+                                          "name": {
+                                            "type": "string"
+                                          }
+                                        },
+                                        "required": [
+                                          "line_id",
+                                          "code",
+                                          "name"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      "to_line": {
+                                        "type": "object",
+                                        "properties": {
+                                          "line_id": {
+                                            "type": "string"
+                                          },
+                                          "code": {
+                                            "type": "string"
+                                          },
+                                          "name": {
+                                            "type": "string"
+                                          }
+                                        },
+                                        "required": [
+                                          "line_id",
+                                          "code",
+                                          "name"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      "to_stop": {
+                                        "type": "object",
+                                        "properties": {
+                                          "stop_id": {
+                                            "type": "string"
+                                          },
+                                          "name": {
+                                            "type": "string"
+                                          }
+                                        },
+                                        "required": [
+                                          "stop_id",
+                                          "name"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      "duration": {
+                                        "type": "string",
+                                        "enum": [
+                                          "permanent",
+                                          "temporary"
+                                        ]
+                                      },
+                                      "starts_on": {
+                                        "type": "string",
+                                        "format": "date",
+                                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                      },
+                                      "ends_on": {
+                                        "anyOf": [
+                                          {
+                                            "type": "string",
+                                            "format": "date",
+                                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      },
+                                      "reason": {
+                                        "type": "string"
+                                      },
+                                      "student_phone": {
+                                        "type": "string"
+                                      },
+                                      "guardian_name": {
+                                        "type": "string"
+                                      },
+                                      "guardian_phone": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "from_line",
+                                      "to_line",
+                                      "to_stop",
+                                      "duration",
+                                      "starts_on",
+                                      "ends_on",
+                                      "reason",
+                                      "student_phone",
+                                      "guardian_name",
+                                      "guardian_phone"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                },
+                                "required": [
+                                  "request_id",
+                                  "reference",
+                                  "status",
+                                  "submitted_at",
+                                  "updated_at",
+                                  "timeline",
+                                  "kind",
+                                  "details"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "request_id": {
+                                    "type": "string"
+                                  },
+                                  "reference": {
+                                    "type": "string"
+                                  },
+                                  "status": {
+                                    "type": "string",
+                                    "enum": [
+                                      "awaiting_guardian",
+                                      "submitted",
+                                      "in_review",
+                                      "approved",
+                                      "rejected",
+                                      "resolved",
+                                      "withdrawn"
+                                    ]
+                                  },
+                                  "submitted_at": {
+                                    "type": "string",
+                                    "format": "date-time",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                                  },
+                                  "updated_at": {
+                                    "type": "string",
+                                    "format": "date-time",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                                  },
+                                  "timeline": {
+                                    "minItems": 1,
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "status": {
+                                          "type": "string",
+                                          "enum": [
+                                            "awaiting_guardian",
+                                            "submitted",
+                                            "in_review",
+                                            "approved",
+                                            "rejected",
+                                            "resolved",
+                                            "withdrawn"
+                                          ]
+                                        },
+                                        "at": {
+                                          "type": "string",
+                                          "format": "date-time",
+                                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                                        },
+                                        "by": {
+                                          "type": "string",
+                                          "enum": [
+                                            "student",
+                                            "guardian",
+                                            "transport_office",
+                                            "finance",
+                                            "safety"
+                                          ]
+                                        },
+                                        "note": {
+                                          "type": [
+                                            "string",
+                                            "null"
+                                          ]
+                                        }
+                                      },
+                                      "required": [
+                                        "status",
+                                        "at",
+                                        "by",
+                                        "note"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  },
+                                  "kind": {
+                                    "type": "string",
+                                    "const": "refund"
+                                  },
+                                  "details": {
+                                    "type": "object",
+                                    "properties": {
+                                      "subscription_id": {
+                                        "type": "string"
+                                      },
+                                      "reason": {
+                                        "type": "string",
+                                        "enum": [
+                                          "standard",
+                                          "medical",
+                                          "bereavement",
+                                          "transfer"
+                                        ]
+                                      },
+                                      "explanation": {
+                                        "type": "string"
+                                      },
+                                      "paid_piasters": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 9007199254740991
+                                      },
+                                      "deduction_percent": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 100
+                                      },
+                                      "estimated_refund_piasters": {
+                                        "anyOf": [
+                                          {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 9007199254740991
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      },
+                                      "approved_refund_piasters": {
+                                        "anyOf": [
+                                          {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 9007199254740991
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      },
+                                      "guardian_name": {
+                                        "type": "string"
+                                      },
+                                      "guardian_phone": {
+                                        "type": "string"
+                                      },
+                                      "attachments": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "object",
+                                          "properties": {
+                                            "attachment_id": {
+                                              "type": "string"
+                                            },
+                                            "file_name": {
+                                              "type": "string"
+                                            },
+                                            "content_type": {
+                                              "type": "string"
+                                            },
+                                            "size_bytes": {
+                                              "type": "integer",
+                                              "minimum": 0,
+                                              "maximum": 9007199254740991
+                                            },
+                                            "url": {
+                                              "anyOf": [
+                                                {
+                                                  "type": "string",
+                                                  "format": "uri"
+                                                },
+                                                {
+                                                  "type": "null"
+                                                }
+                                              ]
+                                            }
+                                          },
+                                          "required": [
+                                            "attachment_id",
+                                            "file_name",
+                                            "content_type",
+                                            "size_bytes",
+                                            "url"
+                                          ],
+                                          "additionalProperties": false
+                                        }
+                                      }
+                                    },
+                                    "required": [
+                                      "subscription_id",
+                                      "reason",
+                                      "explanation",
+                                      "paid_piasters",
+                                      "deduction_percent",
+                                      "estimated_refund_piasters",
+                                      "approved_refund_piasters",
+                                      "guardian_name",
+                                      "guardian_phone",
+                                      "attachments"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                },
+                                "required": [
+                                  "request_id",
+                                  "reference",
+                                  "status",
+                                  "submitted_at",
+                                  "updated_at",
+                                  "timeline",
+                                  "kind",
+                                  "details"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "request_id": {
+                                    "type": "string"
+                                  },
+                                  "reference": {
+                                    "type": "string"
+                                  },
+                                  "status": {
+                                    "type": "string",
+                                    "enum": [
+                                      "awaiting_guardian",
+                                      "submitted",
+                                      "in_review",
+                                      "approved",
+                                      "rejected",
+                                      "resolved",
+                                      "withdrawn"
+                                    ]
+                                  },
+                                  "submitted_at": {
+                                    "type": "string",
+                                    "format": "date-time",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                                  },
+                                  "updated_at": {
+                                    "type": "string",
+                                    "format": "date-time",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                                  },
+                                  "timeline": {
+                                    "minItems": 1,
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "status": {
+                                          "type": "string",
+                                          "enum": [
+                                            "awaiting_guardian",
+                                            "submitted",
+                                            "in_review",
+                                            "approved",
+                                            "rejected",
+                                            "resolved",
+                                            "withdrawn"
+                                          ]
+                                        },
+                                        "at": {
+                                          "type": "string",
+                                          "format": "date-time",
+                                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                                        },
+                                        "by": {
+                                          "type": "string",
+                                          "enum": [
+                                            "student",
+                                            "guardian",
+                                            "transport_office",
+                                            "finance",
+                                            "safety"
+                                          ]
+                                        },
+                                        "note": {
+                                          "type": [
+                                            "string",
+                                            "null"
+                                          ]
+                                        }
+                                      },
+                                      "required": [
+                                        "status",
+                                        "at",
+                                        "by",
+                                        "note"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  },
+                                  "kind": {
+                                    "type": "string",
+                                    "const": "complaint"
+                                  },
+                                  "details": {
+                                    "type": "object",
+                                    "properties": {
+                                      "category": {
+                                        "type": "string",
+                                        "enum": [
+                                          "driver_behaviour",
+                                          "delay",
+                                          "bus_condition",
+                                          "crowding",
+                                          "safety",
+                                          "payment",
+                                          "other"
+                                        ]
+                                      },
+                                      "line": {
+                                        "anyOf": [
+                                          {
+                                            "type": "object",
+                                            "properties": {
+                                              "line_id": {
+                                                "type": "string"
+                                              },
+                                              "code": {
+                                                "type": "string"
+                                              },
+                                              "name": {
+                                                "type": "string"
+                                              }
+                                            },
+                                            "required": [
+                                              "line_id",
+                                              "code",
+                                              "name"
+                                            ],
+                                            "additionalProperties": false
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      },
+                                      "happened_on": {
+                                        "type": "string",
+                                        "format": "date",
+                                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                      },
+                                      "description": {
+                                        "type": "string"
+                                      },
+                                      "attachments": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "object",
+                                          "properties": {
+                                            "attachment_id": {
+                                              "type": "string"
+                                            },
+                                            "file_name": {
+                                              "type": "string"
+                                            },
+                                            "content_type": {
+                                              "type": "string"
+                                            },
+                                            "size_bytes": {
+                                              "type": "integer",
+                                              "minimum": 0,
+                                              "maximum": 9007199254740991
+                                            },
+                                            "url": {
+                                              "anyOf": [
+                                                {
+                                                  "type": "string",
+                                                  "format": "uri"
+                                                },
+                                                {
+                                                  "type": "null"
+                                                }
+                                              ]
+                                            }
+                                          },
+                                          "required": [
+                                            "attachment_id",
+                                            "file_name",
+                                            "content_type",
+                                            "size_bytes",
+                                            "url"
+                                          ],
+                                          "additionalProperties": false
+                                        }
+                                      }
+                                    },
+                                    "required": [
+                                      "category",
+                                      "line",
+                                      "happened_on",
+                                      "description",
+                                      "attachments"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                },
+                                "required": [
+                                  "request_id",
+                                  "reference",
+                                  "status",
+                                  "submitted_at",
+                                  "updated_at",
+                                  "timeline",
+                                  "kind",
+                                  "details"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "request_id": {
+                                    "type": "string"
+                                  },
+                                  "reference": {
+                                    "type": "string"
+                                  },
+                                  "status": {
+                                    "type": "string",
+                                    "enum": [
+                                      "awaiting_guardian",
+                                      "submitted",
+                                      "in_review",
+                                      "approved",
+                                      "rejected",
+                                      "resolved",
+                                      "withdrawn"
+                                    ]
+                                  },
+                                  "submitted_at": {
+                                    "type": "string",
+                                    "format": "date-time",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                                  },
+                                  "updated_at": {
+                                    "type": "string",
+                                    "format": "date-time",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                                  },
+                                  "timeline": {
+                                    "minItems": 1,
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "status": {
+                                          "type": "string",
+                                          "enum": [
+                                            "awaiting_guardian",
+                                            "submitted",
+                                            "in_review",
+                                            "approved",
+                                            "rejected",
+                                            "resolved",
+                                            "withdrawn"
+                                          ]
+                                        },
+                                        "at": {
+                                          "type": "string",
+                                          "format": "date-time",
+                                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                                        },
+                                        "by": {
+                                          "type": "string",
+                                          "enum": [
+                                            "student",
+                                            "guardian",
+                                            "transport_office",
+                                            "finance",
+                                            "safety"
+                                          ]
+                                        },
+                                        "note": {
+                                          "type": [
+                                            "string",
+                                            "null"
+                                          ]
+                                        }
+                                      },
+                                      "required": [
+                                        "status",
+                                        "at",
+                                        "by",
+                                        "note"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  },
+                                  "kind": {
+                                    "type": "string",
+                                    "const": "model_permit"
+                                  },
+                                  "details": {
+                                    "type": "object",
+                                    "properties": {
+                                      "student_name": {
+                                        "type": "string"
+                                      },
+                                      "university_id": {
+                                        "type": "string"
+                                      },
+                                      "faculty": {
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ]
+                                      },
+                                      "level": {
+                                        "anyOf": [
+                                          {
+                                            "type": "integer",
+                                            "minimum": -9007199254740991,
+                                            "maximum": 9007199254740991
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      },
+                                      "line": {
+                                        "type": "object",
+                                        "properties": {
+                                          "line_id": {
+                                            "type": "string"
+                                          },
+                                          "code": {
+                                            "type": "string"
+                                          },
+                                          "name": {
+                                            "type": "string"
+                                          }
+                                        },
+                                        "required": [
+                                          "line_id",
+                                          "code",
+                                          "name"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      "bus_type": {
+                                        "type": "string",
+                                        "enum": [
+                                          "minibus",
+                                          "coaster",
+                                          "midibus",
+                                          "large_bus"
+                                        ]
+                                      },
+                                      "driver_name": {
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ]
+                                      },
+                                      "driver_phone": {
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ]
+                                      },
+                                      "material": {
+                                        "type": "string"
+                                      },
+                                      "dimensions": {
+                                        "type": "string"
+                                      },
+                                      "purpose": {
+                                        "type": "string",
+                                        "enum": [
+                                          "display",
+                                          "transport",
+                                          "storage",
+                                          "other"
+                                        ]
+                                      },
+                                      "purpose_other": {
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ]
+                                      },
+                                      "destination": {
+                                        "type": "string"
+                                      },
+                                      "entry_date": {
+                                        "type": "string",
+                                        "format": "date",
+                                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                      },
+                                      "entry_time": {
+                                        "type": "string",
+                                        "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                                      },
+                                      "exit_date": {
+                                        "type": "string",
+                                        "format": "date",
+                                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                      },
+                                      "exit_time": {
+                                        "type": "string",
+                                        "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                                      },
+                                      "supervisor_name": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "student_name",
+                                      "university_id",
+                                      "faculty",
+                                      "level",
+                                      "line",
+                                      "bus_type",
+                                      "driver_name",
+                                      "driver_phone",
+                                      "material",
+                                      "dimensions",
+                                      "purpose",
+                                      "purpose_other",
+                                      "destination",
+                                      "entry_date",
+                                      "entry_time",
+                                      "exit_date",
+                                      "exit_time",
+                                      "supervisor_name"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                },
+                                "required": [
+                                  "request_id",
+                                  "reference",
+                                  "status",
+                                  "submitted_at",
+                                  "updated_at",
+                                  "timeline",
+                                  "kind",
+                                  "details"
+                                ],
+                                "additionalProperties": false
+                              }
+                            ]
+                          },
+                          "student": {
+                            "type": "object",
+                            "properties": {
+                              "name": {
+                                "type": "string"
+                              },
+                              "identifier": {
+                                "type": "string"
+                              },
+                              "phone": {
+                                "type": "string"
+                              },
+                              "faculty": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "level": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "name",
+                              "identifier",
+                              "phone",
+                              "faculty",
+                              "level"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "office_note": {
+                            "type": "string"
+                          },
+                          "forwarded_by": {
+                            "type": "string"
+                          },
+                          "forwarded_at": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                          },
+                          "reply": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "note": {
+                                    "type": "string"
+                                  },
+                                  "by_name": {
+                                    "type": "string"
+                                  },
+                                  "at": {
+                                    "type": "string",
+                                    "format": "date-time",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                                  }
+                                },
+                                "required": [
+                                  "note",
+                                  "by_name",
+                                  "at"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "forward_id",
+                          "to",
+                          "request",
+                          "student",
+                          "office_note",
+                          "forwarded_by",
+                          "forwarded_at",
+                          "reply"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/forwarded-complaints/{forward_id}": {
+      "get": {
+        "operationId": "requestDesk.getForwarded",
+        "summary": "One forwarded complaint. Errors: NOT_FOUND (404, also when it was forwarded to another office).",
+        "tags": [
+          "request-desk"
+        ],
+        "x-roles": [
+          "super_admin",
+          "hse",
+          "registration"
+        ],
+        "parameters": [
+          {
+            "name": "forward_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "forward_id": {
+                      "type": "string"
+                    },
+                    "to": {
+                      "type": "string",
+                      "enum": [
+                        "registration",
+                        "hse",
+                        "guardian"
+                      ]
+                    },
+                    "request": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "request_id": {
+                              "type": "string"
+                            },
+                            "reference": {
+                              "type": "string"
+                            },
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "awaiting_guardian",
+                                "submitted",
+                                "in_review",
+                                "approved",
+                                "rejected",
+                                "resolved",
+                                "withdrawn"
+                              ]
+                            },
+                            "submitted_at": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                            },
+                            "updated_at": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                            },
+                            "timeline": {
+                              "minItems": 1,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "status": {
+                                    "type": "string",
+                                    "enum": [
+                                      "awaiting_guardian",
+                                      "submitted",
+                                      "in_review",
+                                      "approved",
+                                      "rejected",
+                                      "resolved",
+                                      "withdrawn"
+                                    ]
+                                  },
+                                  "at": {
+                                    "type": "string",
+                                    "format": "date-time",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                                  },
+                                  "by": {
+                                    "type": "string",
+                                    "enum": [
+                                      "student",
+                                      "guardian",
+                                      "transport_office",
+                                      "finance",
+                                      "safety"
+                                    ]
+                                  },
+                                  "note": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "status",
+                                  "at",
+                                  "by",
+                                  "note"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "kind": {
+                              "type": "string",
+                              "const": "line_change"
+                            },
+                            "details": {
+                              "type": "object",
+                              "properties": {
+                                "from_line": {
+                                  "type": "object",
+                                  "properties": {
+                                    "line_id": {
+                                      "type": "string"
+                                    },
+                                    "code": {
+                                      "type": "string"
+                                    },
+                                    "name": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "line_id",
+                                    "code",
+                                    "name"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "to_line": {
+                                  "type": "object",
+                                  "properties": {
+                                    "line_id": {
+                                      "type": "string"
+                                    },
+                                    "code": {
+                                      "type": "string"
+                                    },
+                                    "name": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "line_id",
+                                    "code",
+                                    "name"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "to_stop": {
+                                  "type": "object",
+                                  "properties": {
+                                    "stop_id": {
+                                      "type": "string"
+                                    },
+                                    "name": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "stop_id",
+                                    "name"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "duration": {
+                                  "type": "string",
+                                  "enum": [
+                                    "permanent",
+                                    "temporary"
+                                  ]
+                                },
+                                "starts_on": {
+                                  "type": "string",
+                                  "format": "date",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                },
+                                "ends_on": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "format": "date",
+                                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "reason": {
+                                  "type": "string"
+                                },
+                                "student_phone": {
+                                  "type": "string"
+                                },
+                                "guardian_name": {
+                                  "type": "string"
+                                },
+                                "guardian_phone": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "from_line",
+                                "to_line",
+                                "to_stop",
+                                "duration",
+                                "starts_on",
+                                "ends_on",
+                                "reason",
+                                "student_phone",
+                                "guardian_name",
+                                "guardian_phone"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "required": [
+                            "request_id",
+                            "reference",
+                            "status",
+                            "submitted_at",
+                            "updated_at",
+                            "timeline",
+                            "kind",
+                            "details"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "request_id": {
+                              "type": "string"
+                            },
+                            "reference": {
+                              "type": "string"
+                            },
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "awaiting_guardian",
+                                "submitted",
+                                "in_review",
+                                "approved",
+                                "rejected",
+                                "resolved",
+                                "withdrawn"
+                              ]
+                            },
+                            "submitted_at": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                            },
+                            "updated_at": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                            },
+                            "timeline": {
+                              "minItems": 1,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "status": {
+                                    "type": "string",
+                                    "enum": [
+                                      "awaiting_guardian",
+                                      "submitted",
+                                      "in_review",
+                                      "approved",
+                                      "rejected",
+                                      "resolved",
+                                      "withdrawn"
+                                    ]
+                                  },
+                                  "at": {
+                                    "type": "string",
+                                    "format": "date-time",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                                  },
+                                  "by": {
+                                    "type": "string",
+                                    "enum": [
+                                      "student",
+                                      "guardian",
+                                      "transport_office",
+                                      "finance",
+                                      "safety"
+                                    ]
+                                  },
+                                  "note": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "status",
+                                  "at",
+                                  "by",
+                                  "note"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "kind": {
+                              "type": "string",
+                              "const": "refund"
+                            },
+                            "details": {
+                              "type": "object",
+                              "properties": {
+                                "subscription_id": {
+                                  "type": "string"
+                                },
+                                "reason": {
+                                  "type": "string",
+                                  "enum": [
+                                    "standard",
+                                    "medical",
+                                    "bereavement",
+                                    "transfer"
+                                  ]
+                                },
+                                "explanation": {
+                                  "type": "string"
+                                },
+                                "paid_piasters": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991
+                                },
+                                "deduction_percent": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 100
+                                },
+                                "estimated_refund_piasters": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 9007199254740991
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "approved_refund_piasters": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 9007199254740991
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "guardian_name": {
+                                  "type": "string"
+                                },
+                                "guardian_phone": {
+                                  "type": "string"
+                                },
+                                "attachments": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "attachment_id": {
+                                        "type": "string"
+                                      },
+                                      "file_name": {
+                                        "type": "string"
+                                      },
+                                      "content_type": {
+                                        "type": "string"
+                                      },
+                                      "size_bytes": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 9007199254740991
+                                      },
+                                      "url": {
+                                        "anyOf": [
+                                          {
+                                            "type": "string",
+                                            "format": "uri"
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "attachment_id",
+                                      "file_name",
+                                      "content_type",
+                                      "size_bytes",
+                                      "url"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                }
+                              },
+                              "required": [
+                                "subscription_id",
+                                "reason",
+                                "explanation",
+                                "paid_piasters",
+                                "deduction_percent",
+                                "estimated_refund_piasters",
+                                "approved_refund_piasters",
+                                "guardian_name",
+                                "guardian_phone",
+                                "attachments"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "required": [
+                            "request_id",
+                            "reference",
+                            "status",
+                            "submitted_at",
+                            "updated_at",
+                            "timeline",
+                            "kind",
+                            "details"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "request_id": {
+                              "type": "string"
+                            },
+                            "reference": {
+                              "type": "string"
+                            },
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "awaiting_guardian",
+                                "submitted",
+                                "in_review",
+                                "approved",
+                                "rejected",
+                                "resolved",
+                                "withdrawn"
+                              ]
+                            },
+                            "submitted_at": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                            },
+                            "updated_at": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                            },
+                            "timeline": {
+                              "minItems": 1,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "status": {
+                                    "type": "string",
+                                    "enum": [
+                                      "awaiting_guardian",
+                                      "submitted",
+                                      "in_review",
+                                      "approved",
+                                      "rejected",
+                                      "resolved",
+                                      "withdrawn"
+                                    ]
+                                  },
+                                  "at": {
+                                    "type": "string",
+                                    "format": "date-time",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                                  },
+                                  "by": {
+                                    "type": "string",
+                                    "enum": [
+                                      "student",
+                                      "guardian",
+                                      "transport_office",
+                                      "finance",
+                                      "safety"
+                                    ]
+                                  },
+                                  "note": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "status",
+                                  "at",
+                                  "by",
+                                  "note"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "kind": {
+                              "type": "string",
+                              "const": "complaint"
+                            },
+                            "details": {
+                              "type": "object",
+                              "properties": {
+                                "category": {
+                                  "type": "string",
+                                  "enum": [
+                                    "driver_behaviour",
+                                    "delay",
+                                    "bus_condition",
+                                    "crowding",
+                                    "safety",
+                                    "payment",
+                                    "other"
+                                  ]
+                                },
+                                "line": {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "line_id": {
+                                          "type": "string"
+                                        },
+                                        "code": {
+                                          "type": "string"
+                                        },
+                                        "name": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "line_id",
+                                        "code",
+                                        "name"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "happened_on": {
+                                  "type": "string",
+                                  "format": "date",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                },
+                                "description": {
+                                  "type": "string"
+                                },
+                                "attachments": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "attachment_id": {
+                                        "type": "string"
+                                      },
+                                      "file_name": {
+                                        "type": "string"
+                                      },
+                                      "content_type": {
+                                        "type": "string"
+                                      },
+                                      "size_bytes": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 9007199254740991
+                                      },
+                                      "url": {
+                                        "anyOf": [
+                                          {
+                                            "type": "string",
+                                            "format": "uri"
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "attachment_id",
+                                      "file_name",
+                                      "content_type",
+                                      "size_bytes",
+                                      "url"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                }
+                              },
+                              "required": [
+                                "category",
+                                "line",
+                                "happened_on",
+                                "description",
+                                "attachments"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "required": [
+                            "request_id",
+                            "reference",
+                            "status",
+                            "submitted_at",
+                            "updated_at",
+                            "timeline",
+                            "kind",
+                            "details"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "request_id": {
+                              "type": "string"
+                            },
+                            "reference": {
+                              "type": "string"
+                            },
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "awaiting_guardian",
+                                "submitted",
+                                "in_review",
+                                "approved",
+                                "rejected",
+                                "resolved",
+                                "withdrawn"
+                              ]
+                            },
+                            "submitted_at": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                            },
+                            "updated_at": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                            },
+                            "timeline": {
+                              "minItems": 1,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "status": {
+                                    "type": "string",
+                                    "enum": [
+                                      "awaiting_guardian",
+                                      "submitted",
+                                      "in_review",
+                                      "approved",
+                                      "rejected",
+                                      "resolved",
+                                      "withdrawn"
+                                    ]
+                                  },
+                                  "at": {
+                                    "type": "string",
+                                    "format": "date-time",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                                  },
+                                  "by": {
+                                    "type": "string",
+                                    "enum": [
+                                      "student",
+                                      "guardian",
+                                      "transport_office",
+                                      "finance",
+                                      "safety"
+                                    ]
+                                  },
+                                  "note": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "status",
+                                  "at",
+                                  "by",
+                                  "note"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "kind": {
+                              "type": "string",
+                              "const": "model_permit"
+                            },
+                            "details": {
+                              "type": "object",
+                              "properties": {
+                                "student_name": {
+                                  "type": "string"
+                                },
+                                "university_id": {
+                                  "type": "string"
+                                },
+                                "faculty": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "level": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "line": {
+                                  "type": "object",
+                                  "properties": {
+                                    "line_id": {
+                                      "type": "string"
+                                    },
+                                    "code": {
+                                      "type": "string"
+                                    },
+                                    "name": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "line_id",
+                                    "code",
+                                    "name"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "bus_type": {
+                                  "type": "string",
+                                  "enum": [
+                                    "minibus",
+                                    "coaster",
+                                    "midibus",
+                                    "large_bus"
+                                  ]
+                                },
+                                "driver_name": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "driver_phone": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "material": {
+                                  "type": "string"
+                                },
+                                "dimensions": {
+                                  "type": "string"
+                                },
+                                "purpose": {
+                                  "type": "string",
+                                  "enum": [
+                                    "display",
+                                    "transport",
+                                    "storage",
+                                    "other"
+                                  ]
+                                },
+                                "purpose_other": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "destination": {
+                                  "type": "string"
+                                },
+                                "entry_date": {
+                                  "type": "string",
+                                  "format": "date",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                },
+                                "entry_time": {
+                                  "type": "string",
+                                  "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                                },
+                                "exit_date": {
+                                  "type": "string",
+                                  "format": "date",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                },
+                                "exit_time": {
+                                  "type": "string",
+                                  "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                                },
+                                "supervisor_name": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "student_name",
+                                "university_id",
+                                "faculty",
+                                "level",
+                                "line",
+                                "bus_type",
+                                "driver_name",
+                                "driver_phone",
+                                "material",
+                                "dimensions",
+                                "purpose",
+                                "purpose_other",
+                                "destination",
+                                "entry_date",
+                                "entry_time",
+                                "exit_date",
+                                "exit_time",
+                                "supervisor_name"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "required": [
+                            "request_id",
+                            "reference",
+                            "status",
+                            "submitted_at",
+                            "updated_at",
+                            "timeline",
+                            "kind",
+                            "details"
+                          ],
+                          "additionalProperties": false
+                        }
+                      ]
+                    },
+                    "student": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "identifier": {
+                          "type": "string"
+                        },
+                        "phone": {
+                          "type": "string"
+                        },
+                        "faculty": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "level": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "identifier",
+                        "phone",
+                        "faculty",
+                        "level"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "office_note": {
+                      "type": "string"
+                    },
+                    "forwarded_by": {
+                      "type": "string"
+                    },
+                    "forwarded_at": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                    },
+                    "reply": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "note": {
+                              "type": "string"
+                            },
+                            "by_name": {
+                              "type": "string"
+                            },
+                            "at": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                            }
+                          },
+                          "required": [
+                            "note",
+                            "by_name",
+                            "at"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "forward_id",
+                    "to",
+                    "request",
+                    "student",
+                    "office_note",
+                    "forwarded_by",
+                    "forwarded_at",
+                    "reply"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/forwarded-complaints/{forward_id}/reply": {
+      "post": {
+        "operationId": "requestDesk.replyForwarded",
+        "summary": "HSE or Registration answers the Transportation office, once (what was checked or done). The Transportation office sees it on the complaint; the student doesn't. Logged in the audit log. Errors: ALREADY_REPLIED (409), NOT_FOUND (404), FORBIDDEN (403, super admin).",
+        "tags": [
+          "request-desk"
+        ],
+        "x-roles": [
+          "hse",
+          "registration"
+        ],
+        "parameters": [
+          {
+            "name": "forward_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "A unique key per action; a repeated request with the same key runs once.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "forward_id": {
+                      "type": "string"
+                    },
+                    "to": {
+                      "type": "string",
+                      "enum": [
+                        "registration",
+                        "hse",
+                        "guardian"
+                      ]
+                    },
+                    "request": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "request_id": {
+                              "type": "string"
+                            },
+                            "reference": {
+                              "type": "string"
+                            },
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "awaiting_guardian",
+                                "submitted",
+                                "in_review",
+                                "approved",
+                                "rejected",
+                                "resolved",
+                                "withdrawn"
+                              ]
+                            },
+                            "submitted_at": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                            },
+                            "updated_at": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                            },
+                            "timeline": {
+                              "minItems": 1,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "status": {
+                                    "type": "string",
+                                    "enum": [
+                                      "awaiting_guardian",
+                                      "submitted",
+                                      "in_review",
+                                      "approved",
+                                      "rejected",
+                                      "resolved",
+                                      "withdrawn"
+                                    ]
+                                  },
+                                  "at": {
+                                    "type": "string",
+                                    "format": "date-time",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                                  },
+                                  "by": {
+                                    "type": "string",
+                                    "enum": [
+                                      "student",
+                                      "guardian",
+                                      "transport_office",
+                                      "finance",
+                                      "safety"
+                                    ]
+                                  },
+                                  "note": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "status",
+                                  "at",
+                                  "by",
+                                  "note"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "kind": {
+                              "type": "string",
+                              "const": "line_change"
+                            },
+                            "details": {
+                              "type": "object",
+                              "properties": {
+                                "from_line": {
+                                  "type": "object",
+                                  "properties": {
+                                    "line_id": {
+                                      "type": "string"
+                                    },
+                                    "code": {
+                                      "type": "string"
+                                    },
+                                    "name": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "line_id",
+                                    "code",
+                                    "name"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "to_line": {
+                                  "type": "object",
+                                  "properties": {
+                                    "line_id": {
+                                      "type": "string"
+                                    },
+                                    "code": {
+                                      "type": "string"
+                                    },
+                                    "name": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "line_id",
+                                    "code",
+                                    "name"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "to_stop": {
+                                  "type": "object",
+                                  "properties": {
+                                    "stop_id": {
+                                      "type": "string"
+                                    },
+                                    "name": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "stop_id",
+                                    "name"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "duration": {
+                                  "type": "string",
+                                  "enum": [
+                                    "permanent",
+                                    "temporary"
+                                  ]
+                                },
+                                "starts_on": {
+                                  "type": "string",
+                                  "format": "date",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                },
+                                "ends_on": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "format": "date",
+                                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "reason": {
+                                  "type": "string"
+                                },
+                                "student_phone": {
+                                  "type": "string"
+                                },
+                                "guardian_name": {
+                                  "type": "string"
+                                },
+                                "guardian_phone": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "from_line",
+                                "to_line",
+                                "to_stop",
+                                "duration",
+                                "starts_on",
+                                "ends_on",
+                                "reason",
+                                "student_phone",
+                                "guardian_name",
+                                "guardian_phone"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "required": [
+                            "request_id",
+                            "reference",
+                            "status",
+                            "submitted_at",
+                            "updated_at",
+                            "timeline",
+                            "kind",
+                            "details"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "request_id": {
+                              "type": "string"
+                            },
+                            "reference": {
+                              "type": "string"
+                            },
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "awaiting_guardian",
+                                "submitted",
+                                "in_review",
+                                "approved",
+                                "rejected",
+                                "resolved",
+                                "withdrawn"
+                              ]
+                            },
+                            "submitted_at": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                            },
+                            "updated_at": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                            },
+                            "timeline": {
+                              "minItems": 1,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "status": {
+                                    "type": "string",
+                                    "enum": [
+                                      "awaiting_guardian",
+                                      "submitted",
+                                      "in_review",
+                                      "approved",
+                                      "rejected",
+                                      "resolved",
+                                      "withdrawn"
+                                    ]
+                                  },
+                                  "at": {
+                                    "type": "string",
+                                    "format": "date-time",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                                  },
+                                  "by": {
+                                    "type": "string",
+                                    "enum": [
+                                      "student",
+                                      "guardian",
+                                      "transport_office",
+                                      "finance",
+                                      "safety"
+                                    ]
+                                  },
+                                  "note": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "status",
+                                  "at",
+                                  "by",
+                                  "note"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "kind": {
+                              "type": "string",
+                              "const": "refund"
+                            },
+                            "details": {
+                              "type": "object",
+                              "properties": {
+                                "subscription_id": {
+                                  "type": "string"
+                                },
+                                "reason": {
+                                  "type": "string",
+                                  "enum": [
+                                    "standard",
+                                    "medical",
+                                    "bereavement",
+                                    "transfer"
+                                  ]
+                                },
+                                "explanation": {
+                                  "type": "string"
+                                },
+                                "paid_piasters": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991
+                                },
+                                "deduction_percent": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 100
+                                },
+                                "estimated_refund_piasters": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 9007199254740991
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "approved_refund_piasters": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 9007199254740991
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "guardian_name": {
+                                  "type": "string"
+                                },
+                                "guardian_phone": {
+                                  "type": "string"
+                                },
+                                "attachments": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "attachment_id": {
+                                        "type": "string"
+                                      },
+                                      "file_name": {
+                                        "type": "string"
+                                      },
+                                      "content_type": {
+                                        "type": "string"
+                                      },
+                                      "size_bytes": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 9007199254740991
+                                      },
+                                      "url": {
+                                        "anyOf": [
+                                          {
+                                            "type": "string",
+                                            "format": "uri"
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "attachment_id",
+                                      "file_name",
+                                      "content_type",
+                                      "size_bytes",
+                                      "url"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                }
+                              },
+                              "required": [
+                                "subscription_id",
+                                "reason",
+                                "explanation",
+                                "paid_piasters",
+                                "deduction_percent",
+                                "estimated_refund_piasters",
+                                "approved_refund_piasters",
+                                "guardian_name",
+                                "guardian_phone",
+                                "attachments"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "required": [
+                            "request_id",
+                            "reference",
+                            "status",
+                            "submitted_at",
+                            "updated_at",
+                            "timeline",
+                            "kind",
+                            "details"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "request_id": {
+                              "type": "string"
+                            },
+                            "reference": {
+                              "type": "string"
+                            },
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "awaiting_guardian",
+                                "submitted",
+                                "in_review",
+                                "approved",
+                                "rejected",
+                                "resolved",
+                                "withdrawn"
+                              ]
+                            },
+                            "submitted_at": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                            },
+                            "updated_at": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                            },
+                            "timeline": {
+                              "minItems": 1,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "status": {
+                                    "type": "string",
+                                    "enum": [
+                                      "awaiting_guardian",
+                                      "submitted",
+                                      "in_review",
+                                      "approved",
+                                      "rejected",
+                                      "resolved",
+                                      "withdrawn"
+                                    ]
+                                  },
+                                  "at": {
+                                    "type": "string",
+                                    "format": "date-time",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                                  },
+                                  "by": {
+                                    "type": "string",
+                                    "enum": [
+                                      "student",
+                                      "guardian",
+                                      "transport_office",
+                                      "finance",
+                                      "safety"
+                                    ]
+                                  },
+                                  "note": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "status",
+                                  "at",
+                                  "by",
+                                  "note"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "kind": {
+                              "type": "string",
+                              "const": "complaint"
+                            },
+                            "details": {
+                              "type": "object",
+                              "properties": {
+                                "category": {
+                                  "type": "string",
+                                  "enum": [
+                                    "driver_behaviour",
+                                    "delay",
+                                    "bus_condition",
+                                    "crowding",
+                                    "safety",
+                                    "payment",
+                                    "other"
+                                  ]
+                                },
+                                "line": {
+                                  "anyOf": [
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "line_id": {
+                                          "type": "string"
+                                        },
+                                        "code": {
+                                          "type": "string"
+                                        },
+                                        "name": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "line_id",
+                                        "code",
+                                        "name"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "happened_on": {
+                                  "type": "string",
+                                  "format": "date",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                },
+                                "description": {
+                                  "type": "string"
+                                },
+                                "attachments": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "attachment_id": {
+                                        "type": "string"
+                                      },
+                                      "file_name": {
+                                        "type": "string"
+                                      },
+                                      "content_type": {
+                                        "type": "string"
+                                      },
+                                      "size_bytes": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 9007199254740991
+                                      },
+                                      "url": {
+                                        "anyOf": [
+                                          {
+                                            "type": "string",
+                                            "format": "uri"
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "attachment_id",
+                                      "file_name",
+                                      "content_type",
+                                      "size_bytes",
+                                      "url"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                }
+                              },
+                              "required": [
+                                "category",
+                                "line",
+                                "happened_on",
+                                "description",
+                                "attachments"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "required": [
+                            "request_id",
+                            "reference",
+                            "status",
+                            "submitted_at",
+                            "updated_at",
+                            "timeline",
+                            "kind",
+                            "details"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "request_id": {
+                              "type": "string"
+                            },
+                            "reference": {
+                              "type": "string"
+                            },
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "awaiting_guardian",
+                                "submitted",
+                                "in_review",
+                                "approved",
+                                "rejected",
+                                "resolved",
+                                "withdrawn"
+                              ]
+                            },
+                            "submitted_at": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                            },
+                            "updated_at": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                            },
+                            "timeline": {
+                              "minItems": 1,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "status": {
+                                    "type": "string",
+                                    "enum": [
+                                      "awaiting_guardian",
+                                      "submitted",
+                                      "in_review",
+                                      "approved",
+                                      "rejected",
+                                      "resolved",
+                                      "withdrawn"
+                                    ]
+                                  },
+                                  "at": {
+                                    "type": "string",
+                                    "format": "date-time",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                                  },
+                                  "by": {
+                                    "type": "string",
+                                    "enum": [
+                                      "student",
+                                      "guardian",
+                                      "transport_office",
+                                      "finance",
+                                      "safety"
+                                    ]
+                                  },
+                                  "note": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "status",
+                                  "at",
+                                  "by",
+                                  "note"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "kind": {
+                              "type": "string",
+                              "const": "model_permit"
+                            },
+                            "details": {
+                              "type": "object",
+                              "properties": {
+                                "student_name": {
+                                  "type": "string"
+                                },
+                                "university_id": {
+                                  "type": "string"
+                                },
+                                "faculty": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "level": {
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": -9007199254740991,
+                                      "maximum": 9007199254740991
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "line": {
+                                  "type": "object",
+                                  "properties": {
+                                    "line_id": {
+                                      "type": "string"
+                                    },
+                                    "code": {
+                                      "type": "string"
+                                    },
+                                    "name": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "line_id",
+                                    "code",
+                                    "name"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "bus_type": {
+                                  "type": "string",
+                                  "enum": [
+                                    "minibus",
+                                    "coaster",
+                                    "midibus",
+                                    "large_bus"
+                                  ]
+                                },
+                                "driver_name": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "driver_phone": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "material": {
+                                  "type": "string"
+                                },
+                                "dimensions": {
+                                  "type": "string"
+                                },
+                                "purpose": {
+                                  "type": "string",
+                                  "enum": [
+                                    "display",
+                                    "transport",
+                                    "storage",
+                                    "other"
+                                  ]
+                                },
+                                "purpose_other": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "destination": {
+                                  "type": "string"
+                                },
+                                "entry_date": {
+                                  "type": "string",
+                                  "format": "date",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                },
+                                "entry_time": {
+                                  "type": "string",
+                                  "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                                },
+                                "exit_date": {
+                                  "type": "string",
+                                  "format": "date",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                },
+                                "exit_time": {
+                                  "type": "string",
+                                  "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                                },
+                                "supervisor_name": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "student_name",
+                                "university_id",
+                                "faculty",
+                                "level",
+                                "line",
+                                "bus_type",
+                                "driver_name",
+                                "driver_phone",
+                                "material",
+                                "dimensions",
+                                "purpose",
+                                "purpose_other",
+                                "destination",
+                                "entry_date",
+                                "entry_time",
+                                "exit_date",
+                                "exit_time",
+                                "supervisor_name"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "required": [
+                            "request_id",
+                            "reference",
+                            "status",
+                            "submitted_at",
+                            "updated_at",
+                            "timeline",
+                            "kind",
+                            "details"
+                          ],
+                          "additionalProperties": false
+                        }
+                      ]
+                    },
+                    "student": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "identifier": {
+                          "type": "string"
+                        },
+                        "phone": {
+                          "type": "string"
+                        },
+                        "faculty": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "level": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "identifier",
+                        "phone",
+                        "faculty",
+                        "level"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "office_note": {
+                      "type": "string"
+                    },
+                    "forwarded_by": {
+                      "type": "string"
+                    },
+                    "forwarded_at": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                    },
+                    "reply": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "note": {
+                              "type": "string"
+                            },
+                            "by_name": {
+                              "type": "string"
+                            },
+                            "at": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                            }
+                          },
+                          "required": [
+                            "note",
+                            "by_name",
+                            "at"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "forward_id",
+                    "to",
+                    "request",
+                    "student",
+                    "office_note",
+                    "forwarded_by",
+                    "forwarded_at",
+                    "reply"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "note": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 1000
+                  }
+                },
+                "required": [
+                  "note"
                 ]
               }
             }
@@ -30659,6 +33722,8 @@
                 "student_affairs",
                 "secretary_general",
                 "bus_company",
+                "hse",
+                "registration",
                 "super_admin"
               ]
             }
@@ -30696,6 +33761,8 @@
                               "student_affairs",
                               "secretary_general",
                               "bus_company",
+                              "hse",
+                              "registration",
                               "super_admin"
                             ]
                           },
@@ -30812,6 +33879,8 @@
                         "student_affairs",
                         "secretary_general",
                         "bus_company",
+                        "hse",
+                        "registration",
                         "super_admin"
                       ]
                     },
@@ -30898,6 +33967,8 @@
                       "student_affairs",
                       "secretary_general",
                       "bus_company",
+                      "hse",
+                      "registration",
                       "super_admin"
                     ]
                   }
@@ -30971,6 +34042,8 @@
                         "student_affairs",
                         "secretary_general",
                         "bus_company",
+                        "hse",
+                        "registration",
                         "super_admin"
                       ]
                     },
@@ -31040,6 +34113,8 @@
                       "student_affairs",
                       "secretary_general",
                       "bus_company",
+                      "hse",
+                      "registration",
                       "super_admin"
                     ]
                   }
@@ -31142,6 +34217,8 @@
                                   "student_affairs",
                                   "secretary_general",
                                   "bus_company",
+                                  "hse",
+                                  "registration",
                                   "driver",
                                   "supervisor",
                                   "student",
@@ -31168,6 +34245,7 @@
                               "request_rejected",
                               "request_resolved",
                               "complaint_forwarded",
+                              "forward_replied",
                               "violation_opened",
                               "violation_closed",
                               "announcement_posted",

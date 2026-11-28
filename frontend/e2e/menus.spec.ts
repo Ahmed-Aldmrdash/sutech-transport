@@ -17,6 +17,8 @@ const ACCOUNTS = [
   "CLN-1001",
   "SGO-1001",
   "BUS-1001",
+  "HSE-1001",
+  "REG-1001",
   "ADM-1001",
 ];
 

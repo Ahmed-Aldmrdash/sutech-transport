@@ -58,10 +58,14 @@ test.describe("finance", () => {
 });
 
 test.describe("requests and violations", () => {
-  test("transport approves a model permit and the student sees it", async ({ page }) => {
+  test("HSE approves a model permit; Transportation no longer sees permits", async ({ page }) => {
     const errors = watchForErrors(page);
     await landOn(page, "TRN-1001", /\/en\/admin$/);
     await page.goto("/en/admin/requests");
+    await expect(page.getByRole("heading", { name: "Requests", level: 1 })).toBeVisible();
+    await expect(page.getByRole("link", { name: /Salma Wael Ezzat/ })).toHaveCount(0);
+    await switchTo(page, "HSE-1001");
+    await page.waitForURL(/\/en\/admin\/model-permits$/);
     await page.getByRole("link", { name: /Salma Wael Ezzat/ }).click();
     await page.getByRole("button", { name: "Open", exact: true }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Open" }).click();
@@ -100,6 +104,24 @@ test.describe("requests and violations", () => {
     await dialog.getByRole("button", { name: "Forward" }).click();
     await expect(page.getByText("Forwarded. The student sees it was forwarded.")).toBeVisible();
     await expect(page.getByText("The guardian got a notification.")).toBeVisible();
+    await expectNoSidewaysScroll(page);
+
+    // Also to Registration, which replies from its own account.
+    await page.getByRole("button", { name: "Forward", exact: true }).click();
+    await page.getByRole("dialog").getByLabel("Registration").check();
+    await page
+      .getByRole("dialog")
+      .getByLabel("Note for them")
+      .fill("Please check the student's file.");
+    await page.getByRole("dialog").getByRole("button", { name: "Forward" }).click();
+    await expect(page.getByText("No reply yet.")).toBeVisible();
+    await switchTo(page, "REG-1001");
+    await page.waitForURL(/\/en\/admin\/forwarded-complaints$/);
+    await page.getByRole("link", { name: /Seif/ }).first().click();
+    await expect(page.getByText("The driver shouted at a student on the bus.")).toBeVisible();
+    await page.getByLabel("Reply").fill("The file was checked; nothing missing.");
+    await page.getByRole("button", { name: "Send reply" }).click();
+    await expect(page.getByText(/replied on/)).toBeVisible();
     await expectNoSidewaysScroll(page);
 
     await switchTo(page, "01000002001");

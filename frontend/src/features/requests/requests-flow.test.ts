@@ -566,7 +566,7 @@ describe("model permit (mock server)", () => {
     tokenStore.set(null);
   });
 
-  it("fills the student and bus from the account, and Safety approves it", async () => {
+  it("fills the student, bus and driver, and HSE (not Transportation) answers it", async () => {
     await signIn(MARIAM);
     const sent = await createModelPermit(modelPermit());
     expect(sent.kind).toBe(RequestKind.ModelPermit);
@@ -574,20 +574,30 @@ describe("model permit (mock server)", () => {
     expect(sent.details.university_id).toBe(MARIAM);
     expect(sent.details.student_name).toBe("سيف حسام لطفي");
     expect(sent.details.line.line_id).toBe("ln_07");
-    expect(sent.details.driver_name).toBeNull();
+    expect(sent.details.driver_name).toBeTruthy();
+    expect(sent.details.driver_phone).toMatch(/^01\d{9}$/);
     expect((await errorOf(createModelPermit(modelPermit()))).code).toBe(
       RequestErrorCode.RequestAlreadyOpen,
     );
 
     tokenStore.set(null);
     await signIn("TRN-1001");
+    expect((await errorOf(getDeskRequest(sent.request_id))).status).toBe(404);
+    tokenStore.set(null);
+    await signIn("HSE-1001");
     const desk = await getDeskRequest(sent.request_id);
     expect(desk.allowed_actions).toEqual(["open", "approve", "reject"]);
     expect(desk.suggested_replies.open).toContain("Dr. Nihal");
-    await officeActs(MARIAM, sent.request_id, "open", { note: desk.suggested_replies.open });
+    await officeActs(MARIAM, sent.request_id, "open", {
+      note: desk.suggested_replies.open,
+      office: "HSE-1001",
+    });
     expect((await getRequest(sent.request_id)).timeline.at(-1)?.note).toContain("Dr. Nihal");
 
-    await officeActs(MARIAM, sent.request_id, "approve", { note: "Safety signed." });
+    await officeActs(MARIAM, sent.request_id, "approve", {
+      note: "HSE signed.",
+      office: "HSE-1001",
+    });
     const decided = await getRequest(sent.request_id);
     expect(decided.status).toBe(RequestStatus.Approved);
     expect(decided.timeline.at(-1)?.by).toBe(RequestActor.Safety);
