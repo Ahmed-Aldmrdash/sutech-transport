@@ -7,7 +7,7 @@ import {
   localized,
   toLineSummary,
 } from "@/features/lines/mock-builders";
-import { MOCK_LINES } from "@/features/lines/mock-lines";
+import { allMockLines } from "@/features/lines/mock-lines-state";
 import {
   MOCK_DEFAULT_RETURN_TIME,
   mockReturnChange,
@@ -34,7 +34,7 @@ const HTTP_UNPROCESSABLE = 422;
 function timetable(language: string): Timetable {
   return {
     default_return_time: MOCK_DEFAULT_RETURN_TIME,
-    items: MOCK_LINES.map((line) => {
+    items: allMockLines().map((line) => {
       const change = mockReturnChange(line.lineId);
       return {
         line: toLineSummary(line, language),
@@ -65,7 +65,7 @@ registerMock(changeReturnTimeEndpoint, ({ body }, { token, language }) => {
   }
   const lines =
     body.line_ids.length === 0
-      ? MOCK_LINES
+      ? allMockLines()
       : body.line_ids.map((lineId) => {
           const line = findMockLine(lineId);
           if (!line) {

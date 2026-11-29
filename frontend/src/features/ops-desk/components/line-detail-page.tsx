@@ -18,6 +18,7 @@ import { useAsync } from "@/lib/hooks/use-async";
 import { getOpsLine } from "../api";
 import type { OpsLineDetail } from "../schema";
 import { ChangeCrewButton } from "./change-crew-button";
+import { DeleteLineButton } from "./delete-line-button";
 
 /** One line: its bus and driver, stops, and every subscriber by stop. */
 export function LineDetailPage({ lineId }: { lineId: string }) {
@@ -54,6 +55,7 @@ function LineDetail({ line, onChanged }: { line: OpsLineDetail; onChanged: () =>
             {line.today_trip_id ? (
               <ChangeCrewButton tripId={line.today_trip_id} onChanged={onChanged} />
             ) : null}
+            <DeleteLineButton line={line} />
           </>
         }
       />

@@ -1,4 +1,5 @@
 import { findMockLine, localized, mockStopId, toLineSummary } from "@/features/lines/mock-builders";
+import { findStoredMockLine } from "@/features/lines/mock-lines-state";
 import {
   hasMockGuardianAccount,
   requireMockGuardian,
@@ -163,7 +164,7 @@ function timelineOf(request: MockRequest, now: number, language: string): Reques
 }
 
 function lineSummary(lineId: string, language: string) {
-  const line = findMockLine(lineId);
+  const line = findStoredMockLine(lineId);
   if (!line) throw new Error(`Unknown mock line ${lineId}`);
   return toLineSummary(line, language);
 }
@@ -187,7 +188,7 @@ function detailsOf(request: MockRequest, language: string) {
   const { payload } = request;
   switch (payload.kind) {
     case RequestKind.LineChange: {
-      const line = findMockLine(payload.toLineId);
+      const line = findStoredMockLine(payload.toLineId);
       const [, nameAr = "", nameEn = ""] = line?.stops[payload.toStopOrder - 1] ?? [];
       return {
         kind: payload.kind,
@@ -239,7 +240,7 @@ function detailsOf(request: MockRequest, language: string) {
         },
       };
     case RequestKind.ModelPermit: {
-      const line = findMockLine(payload.lineId);
+      const line = findStoredMockLine(payload.lineId);
       if (!line) throw new Error(`Unknown mock line ${payload.lineId}`);
       const { student } = payload;
       return {

@@ -1,12 +1,12 @@
 import { MockStorage, StoredMap } from "@/lib/api/mock/stored-map";
 import { DESK_SEED_REQUESTS } from "./mock-desk-requests";
+import { RequestKind } from "./schema";
 import type {
   ComplaintCategory,
   ForwardTarget,
   LineChangeDuration,
   ModelPurpose,
   RefundReason,
-  RequestKind,
   RequestStatus,
 } from "./schema";
 
@@ -214,6 +214,28 @@ export function studentsWithRequests(): string[] {
 
 export function saveRequests(userId: string, list: MockRequest[]): void {
   requests.set(userId, list);
+}
+
+/**
+ * The office merged lines: a line change asking for a stop that moved now asks for it where
+ * it went. `newPlaceOf` answers null for stops that didn't move.
+ */
+export function moveRequestStops(
+  newPlaceOf: (lineId: string, order: number) => { lineId: string; stopOrder: number } | null,
+): void {
+  for (const userId of studentsWithRequests()) {
+    let changed = false;
+    const list = requestsOf(userId).map((request) => {
+      const { payload } = request;
+      if (payload.kind !== RequestKind.LineChange) return request;
+      const place = newPlaceOf(payload.toLineId, payload.toStopOrder);
+      if (!place) return request;
+      changed = true;
+      const moved = { toLineId: place.lineId, toStopOrder: place.stopOrder };
+      return { ...request, payload: { ...payload, ...moved } };
+    });
+    if (changed) saveRequests(userId, list);
+  }
 }
 
 /** Request numbers continue from the seeded ones, like a real counter. */

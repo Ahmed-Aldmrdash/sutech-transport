@@ -20,6 +20,7 @@ import {
   CalendarPlus,
   Play,
   Repeat,
+  Route,
 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useRouter } from "@/i18n/navigation";
@@ -54,6 +55,7 @@ const KIND_ICON: Record<NotificationKind, LucideIcon> = {
   [NotificationKind.ComplaintForwarded]: MessageSquareWarning,
   [NotificationKind.ComplaintAction]: MessageSquareWarning,
   [NotificationKind.EventRegistration]: CalendarPlus,
+  [NotificationKind.LineChanged]: Route,
 };
 
 const KIND_STYLE: Record<NotificationKind, string> = {
@@ -77,6 +79,7 @@ const KIND_STYLE: Record<NotificationKind, string> = {
   [NotificationKind.ComplaintForwarded]: "bg-brand-soft text-brand",
   [NotificationKind.ComplaintAction]: "bg-brand-soft text-brand",
   [NotificationKind.EventRegistration]: "bg-coral-soft text-coral-text",
+  [NotificationKind.LineChanged]: "bg-warning-soft text-warning-text",
 };
 
 export function NotificationRow({ item, onRead }: { item: AppNotification; onRead: () => void }) {

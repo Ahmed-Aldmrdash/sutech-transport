@@ -16,7 +16,8 @@ import {
   mockFleetDriver,
   type MockFleetBus,
 } from "@/features/lines/mock-fleet";
-import { MOCK_LINES, type MockLineSource } from "@/features/lines/mock-lines";
+import { type MockLineSource } from "@/features/lines/mock-lines";
+import { allMockLines } from "@/features/lines/mock-lines-state";
 import { ServerErrorCode } from "@/lib/api/errors";
 import { addDays, cairoNow } from "@/lib/api/mock/cairo-clock";
 import { MockHttpError, registerMock } from "@/lib/api/mock/mock-server";
@@ -82,7 +83,7 @@ interface FleetEntry {
 function fleet(): FleetEntry[] {
   const seen = new Set<string>();
   const entries: FleetEntry[] = [];
-  for (const line of MOCK_LINES) {
+  for (const line of allMockLines()) {
     const bus = mockFleetBus(lineBusId(line.lineId));
     // Two routes of one line can share a bus: list each plate once.
     if (!bus || seen.has(bus.plate)) continue;

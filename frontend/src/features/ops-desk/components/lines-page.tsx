@@ -1,14 +1,16 @@
 "use client";
 
-import { Armchair, Route, UserRound, UsersRound } from "lucide-react";
+import { Armchair, Merge, Plus, Route, UserRound, UsersRound } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
+import { ButtonLink } from "@/components/ui/button";
 import { TextField } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
 import { StatTile } from "@/components/ui/stat-tile";
 import { DataTable } from "@/components/ui/table";
 import { DeskListState } from "@/features/desk-kit/components/desk-list-state";
 import { CallLink } from "@/features/emergencies/components/sos-facts";
+import { useCanManageLines } from "@/features/emergencies/components/use-office-role";
 import { Link } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
 import { formatClockTime, formatNumber } from "@/lib/format";
@@ -24,10 +26,15 @@ export function LinesPage() {
   const [search, setSearch] = useState("");
   const number = (value: number) => formatNumber(value, locale);
   const needle = search.trim().toLowerCase();
+  const canManage = useCanManageLines();
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title={t("title")} description={t("lead")} />
+      <PageHeader
+        title={t("title")}
+        description={t("lead")}
+        actions={canManage ? <LineActions /> : null}
+      />
       <DeskListState state={state}>
         {(lines: OpsLines) => (
           <>
@@ -64,6 +71,20 @@ export function LinesPage() {
         )}
       </DeskListState>
     </div>
+  );
+}
+
+function LineActions() {
+  const t = useTranslations("desk.ops.lineAdmin");
+  return (
+    <>
+      <ButtonLink href="/admin/lines/new" iconStart={<Plus />}>
+        {t("new")}
+      </ButtonLink>
+      <ButtonLink href="/admin/lines/merge" variant="secondary" iconStart={<Merge />}>
+        {t("merge")}
+      </ButtonLink>
+    </>
   );
 }
 

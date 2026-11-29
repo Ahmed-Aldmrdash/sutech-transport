@@ -37,12 +37,16 @@ describe("contract rules from the agreement", () => {
     expect(operation("post", "/auth/otp")?.security).toBeUndefined();
   });
 
-  it("keeps the super admin view-only on SOS, replacement buses and Abu El Hol's portal", () => {
+  it("keeps the super admin view-only on SOS, replacement buses, lines and Abu El Hol's portal", () => {
     const actions = [
       ["post", "/admin/sos/{sos_id}/actions"],
       ["get", "/admin/trips/{trip_id}/replacement-options"],
       ["post", "/admin/trips/{trip_id}/replacement"],
       ["post", "/bus-company/requests/{event_id}/reply"],
+      ["post", "/admin/lines"],
+      ["delete", "/admin/lines/{line_id}"],
+      ["post", "/admin/lines/merge/preview"],
+      ["post", "/admin/lines/merge"],
     ] as const;
     for (const [method, path] of actions) {
       expect(operation(method, path)?.["x-roles"]).not.toContain("super_admin");

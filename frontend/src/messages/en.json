@@ -2739,6 +2739,99 @@
         },
         "timeHint": "From {from} to {to}. Most days the buses leave at {usual}.",
         "timeRange": "Pick a time from {from} to {to}."
+      },
+      "lineAdmin": {
+        "new": "New line",
+        "merge": "Merge two lines",
+        "viewOnly": "Only the Transportation office adds, deletes and merges lines.",
+        "delete": "Delete line",
+        "deleteTitle": "Delete line {code}?",
+        "deleteText": "The line leaves every list. A line with subscribers can't be deleted: merge it first.",
+        "typeCode": "Type the line code ({code}) to confirm",
+        "codeMismatch": "That isn't this line's code.",
+        "deleteConfirm": "Delete",
+        "deleted": "Line {code} deleted",
+        "goMerge": "Merge it",
+        "errors": {
+          "DATE_INVALID": "Pick a valid day.",
+          "LINE_NOT_FOUND": "This line no longer exists.",
+          "STUDENT_NOT_FOUND": "Student not found.",
+          "LINE_CODE_TAKEN": "Another line already has this code.",
+          "LINE_HAS_SUBSCRIBERS": "This line has subscribers. Merge them into another line first.",
+          "SAME_LINE": "Pick two different lines.",
+          "STOPS_NOT_IN_ORDER": "Each stop's time must be later than the one before, and before 8:30.",
+          "NO_STOPS_CHOSEN": "Pick at least one stop.",
+          "NOT_ENOUGH_SEATS": "The other line doesn't have enough seats.",
+          "network": "No connection. Try again.",
+          "invalid": "Some details aren't right. Check them and try again.",
+          "generic": "Something went wrong. Try again."
+        }
+      },
+      "lineForm": {
+        "title": "New line",
+        "lead": "Its code and name, its bus and driver, and its stops in order.",
+        "code": "Line code",
+        "busType": "Bus type",
+        "nameAr": "Line name (Arabic)",
+        "nameEn": "Line name (English)",
+        "plate": "Plate",
+        "phone": "Driver's mobile",
+        "driverAr": "Driver's name (Arabic)",
+        "driverEn": "Driver's name (English)",
+        "stopsTitle": "Stops",
+        "stopsHint": "In the order the bus passes them. At least two, all before 8:30.",
+        "stopNumber": "Stop {number}",
+        "time": "Pick-up time",
+        "stopNameAr": "Stop name (Arabic)",
+        "stopNameEn": "Stop name (English)",
+        "moveUp": "Move stop {number} up",
+        "moveDown": "Move stop {number} down",
+        "removeStop": "Remove stop {number}",
+        "addStop": "Add a stop",
+        "save": "Save line",
+        "saved": "Line {code} added",
+        "errors": {
+          "required": "Fill this in.",
+          "phoneInvalid": "Write an 11-digit mobile number (010, 011, 012 or 015).",
+          "timeOrder": "Must be later than the stop before.",
+          "timeLate": "Must be before 8:30."
+        }
+      },
+      "merge": {
+        "title": "Merge two lines",
+        "lead": "Move one line's stops and students into another. You see what changes before it happens.",
+        "stepLines": "1. The two lines",
+        "from": "Move from",
+        "fromHint": "This line loses the stops",
+        "into": "Into",
+        "intoHint": "This line receives them",
+        "choose": "Choose a line",
+        "ridersOfSeats": "{riders}/{seats} seats",
+        "stepStops": "2. What moves",
+        "modes": {
+          "full": "The whole line",
+          "partial": "Some stops only"
+        },
+        "modeHints": {
+          "full": "Every stop and student moves, and the first line is deleted.",
+          "partial": "The chosen stops and their students move. The line keeps the rest."
+        },
+        "pickFromFirst": "Choose the first line to see its stops.",
+        "stopsToMove": "Stops to move",
+        "stopChoice": "{name} · {time}",
+        "stopRiders": "Students at this stop: {count}",
+        "preview": "Preview",
+        "stepPreview": "3. Check, then merge",
+        "moving": "Students moving",
+        "intoSeats": "Seats on the other line",
+        "intoAfter": "Its subscribers after",
+        "movingStop": "{name} · {time} · students: {count}",
+        "noRoom": "The other line doesn't have enough seats for this merge.",
+        "merge": "Merge",
+        "confirmTitle": "Merge line {from} into line {into}?",
+        "confirmText": "Students moving: {count}. They and their guardians are notified. This can't be undone.",
+        "done": "Lines merged. Students moved: {count}",
+        "countsNote": "These counts include seats booked and still waiting for payment."
       }
     },
     "system": {
@@ -2816,7 +2909,8 @@
           "users": "Accounts",
           "timetable": "Timetable",
           "booking": "Booking",
-          "discipline": "Discipline"
+          "discipline": "Discipline",
+          "lines": "Lines"
         },
         "actions": {
           "payment_approved": "Approved a receipt",
@@ -2850,7 +2944,10 @@
           "student_warned": "warned a student",
           "student_suspended": "suspended a student",
           "student_banned": "banned a student",
-          "discipline_lifted": "lifted a penalty"
+          "discipline_lifted": "lifted a penalty",
+          "line_created": "added a line",
+          "line_deleted": "deleted a line",
+          "lines_merged": "merged lines"
         }
       }
     },

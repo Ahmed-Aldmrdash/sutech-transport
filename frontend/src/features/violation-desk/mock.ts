@@ -2,7 +2,8 @@ import { both, recordAudit, studentTarget } from "@/features/admin-system/mock-l
 import { AuditAction } from "@/features/admin-system/schema";
 import { mockNameOf, requireMockOffice } from "@/features/auth/mock-token";
 import { findMockAccountById } from "@/features/auth/mock-accounts";
-import { findMockLine, localized, toLineSummary } from "@/features/lines/mock-builders";
+import { localized, toLineSummary } from "@/features/lines/mock-builders";
+import { findStoredMockLine } from "@/features/lines/mock-lines-state";
 import {
   crewWithViolations,
   saveViolations,
@@ -60,7 +61,7 @@ function allowedActions(role: Role, item: MockViolation): DeskViolation["allowed
 
 function toDeskViolation({ crewId, item }: Owned, role: Role, language: string): DeskViolation {
   const reporter = findMockAccountById(crewId)?.user;
-  const line = item.lineId ? findMockLine(item.lineId) : undefined;
+  const line = item.lineId ? findStoredMockLine(item.lineId) : undefined;
   const name = (value: { ar: string; en: string } | null | undefined) =>
     value ? localized(language, value.ar, value.en) : null;
   const office = item.office;

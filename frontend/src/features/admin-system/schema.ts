@@ -116,6 +116,7 @@ export const AuditArea = {
   Timetable: "timetable",
   Booking: "booking",
   Discipline: "discipline",
+  Lines: "lines",
 } as const;
 export type AuditArea = (typeof AuditArea)[keyof typeof AuditArea];
 export const AUDIT_AREAS = Object.values(AuditArea) as [AuditArea, ...AuditArea[]];
@@ -153,6 +154,9 @@ export const AuditAction = {
   StudentSuspended: "student_suspended",
   StudentBanned: "student_banned",
   DisciplineLifted: "discipline_lifted",
+  LineCreated: "line_created",
+  LineDeleted: "line_deleted",
+  LinesMerged: "lines_merged",
 } as const;
 export type AuditAction = (typeof AuditAction)[keyof typeof AuditAction];
 const AUDIT_ACTIONS = Object.values(AuditAction) as [AuditAction, ...AuditAction[]];
@@ -190,6 +194,9 @@ export const AUDIT_AREA_OF: Record<AuditAction, AuditArea> = {
   [AuditAction.StudentSuspended]: AuditArea.Discipline,
   [AuditAction.StudentBanned]: AuditArea.Discipline,
   [AuditAction.DisciplineLifted]: AuditArea.Discipline,
+  [AuditAction.LineCreated]: AuditArea.Lines,
+  [AuditAction.LineDeleted]: AuditArea.Lines,
+  [AuditAction.LinesMerged]: AuditArea.Lines,
 };
 
 export const auditQuerySchema = z.object({

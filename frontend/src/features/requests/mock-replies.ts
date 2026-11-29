@@ -1,4 +1,5 @@
-import { findMockLine, localized } from "@/features/lines/mock-builders";
+import { localized } from "@/features/lines/mock-builders";
+import { findStoredMockLine } from "@/features/lines/mock-lines-state";
 import { formatCalendarDate, formatClockTime, formatMoney } from "@/lib/format";
 import type { MockRequestPayload, MockText } from "./mock-state";
 import { ComplaintCategory, RequestKind } from "./schema";
@@ -77,7 +78,7 @@ export function refundApprovedReply(piasters: number): MockText {
 export function suggestedReplies(payload: MockRequestPayload): MockReplies {
   switch (payload.kind) {
     case RequestKind.LineChange: {
-      const line = findMockLine(payload.toLineId);
+      const line = findStoredMockLine(payload.toLineId);
       if (!line) return NONE;
       const [, stopAr = "", stopEn = ""] = line.stops[payload.toStopOrder - 1] ?? [];
       const period = changePeriod(payload.startsOn, payload.endsOn);

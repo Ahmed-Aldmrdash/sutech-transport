@@ -49,6 +49,8 @@ export const NotificationKind = {
    * students registered for it, when the event is cancelled.
    */
   EventRegistration: "event_registration",
+  /** To the student and guardians: the office merged lines and moved the student's stop. */
+  LineChanged: "line_changed",
 } as const;
 export type NotificationKind = (typeof NotificationKind)[keyof typeof NotificationKind];
 const NOTIFICATION_KINDS = Object.values(NotificationKind) as [
