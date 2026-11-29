@@ -3,8 +3,6 @@ from __future__ import annotations
 import html
 from typing import Any, Literal
 
-from weasyprint import HTML
-
 from app.modules.reports.generators.formatting import (
     format_cairo_timestamp,
     format_cell_for_export,
@@ -34,6 +32,11 @@ def generate_pdf_report(
     """
     if len(rows) > MAX_PDF_ROWS:
         raise ValueError(f"REPORT_TOO_LARGE_FOR_PDF: row count ({len(rows)}) exceeds {MAX_PDF_ROWS}.")
+
+    # weasyprint needs system libraries on some machines. Import it only when a PDF
+    # is requested so a missing install breaks PDF export, not the whole reports module.
+    # An ImportError here is raised to the caller, never swallowed.
+    from weasyprint import HTML
 
     direction = "rtl" if lang == "ar" else "ltr"
     text_align = "right" if lang == "ar" else "left"

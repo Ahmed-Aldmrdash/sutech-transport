@@ -4,13 +4,13 @@ from datetime import date
 from typing import Any, Literal
 from uuid import UUID
 
-import jwt
-from fastapi import APIRouter, Cookie, Depends, Header, Query, Request
+from fastapi import APIRouter, Depends, Header, Query, Request
 from fastapi.responses import JSONResponse, Response
 from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.config import settings
+from app.modules.auth.dependencies import get_current_account, require_operation
+from app.modules.auth.models import Account
 from app.db.session import get_db_session
 from app.modules.reports.repository import ReportsRepository
 from app.modules.reports.schemas import (
@@ -50,82 +50,29 @@ def _extract_actor_identity(current_user: Any) -> tuple[UUID, str]:
     return UUID(str(user_id)), str(role)
 
 
-async def get_current_user(
-    request: Request,
-    sut_session: str | None = Cookie(default=None, alias="sut_session"),
-    authorization: str | None = Header(default=None, alias="Authorization"),
-) -> dict[str, Any]:
-    """
-    استخراج بيانات المستخدم الحالي ودوره من الجلسة:
-    1. إذا كان Auth Middleware قد حقن المستخدم في request.state.user نستخدمه مباشرة.
-    2. وإلا نفك توكن الجلسة من كوكي sut_session (المعتمد في العقد) أو Bearer Header.
-    """
-    state_user = getattr(request.state, "user", None)
-    if state_user is not None:
-        if isinstance(state_user, dict):
-            return state_user
-        return {
-            "id": getattr(state_user, "id", None),
-            "role": getattr(state_user, "role", ""),
-        }
-
-    token = sut_session
-    if not token and authorization and authorization.lower().startswith("bearer "):
-        token = authorization.split(" ", 1)[1].strip()
-
-    if not token:
-        raise ReportsDomainError(
-            status_code=401,
-            code="UNAUTHORIZED",
-            message="Authentication credentials were not provided.",
-        )
-
-    secret = getattr(settings, "jwt_secret_key", None) or getattr(settings, "secret_key", "")
-    algorithm = getattr(settings, "jwt_algorithm", "HS256")
-
-    try:
-        payload = jwt.decode(token, secret, algorithms=[algorithm])
-        return {
-            "id": payload.get("sub") or payload.get("id"),
-            "role": payload.get("role", ""),
-        }
-    except Exception as exc:
-        raise ReportsDomainError(
-            status_code=401,
-            code="UNAUTHORIZED",
-            message="Invalid or expired session token.",
-        ) from exc
+def _actor_from_account(account: Account) -> tuple[UUID, str]:
+    return _extract_actor_identity({"id": account.id, "role": account.role})
 
 
-async def require_reports_actor(
-    current_user: dict[str, Any] = Depends(get_current_user),
+async def require_reports_list_actor(
+    account: Account = Depends(require_operation("reports.list")),
 ) -> tuple[UUID, str]:
-    """
-    Dependency تُنفّذ أولاً قبل فحص Query params لضمان ترتيب العقد:
-    401 Unauthorized -> 403 RBAC -> 404 Not Found -> 422 Validation.
-    """
-    actor_id, actor_role = _extract_actor_identity(current_user)
-    if actor_role not in ROLE_REPORT_PERMISSIONS:
-        raise ReportsDomainError(
-            status_code=403,
-            code="FORBIDDEN",
-            message="You do not have permission to access administrative reports.",
-        )
-    return actor_id, actor_role
+    """الدخول المشترك ثم صلاحية reports.list من سياسة الأدوار المشتركة (401 ثم 403)."""
+    return _actor_from_account(account)
+
+
+async def require_reports_get_actor(
+    account: Account = Depends(require_operation("reports.get")),
+) -> tuple[UUID, str]:
+    """الدخول المشترك ثم صلاحية reports.get؛ صلاحية نوع التقرير بالتحديد في الخدمة."""
+    return _actor_from_account(account)
 
 
 async def require_super_admin_actor(
-    current_user: dict[str, Any] = Depends(get_current_user),
+    account: Account = Depends(require_operation("admin.audit.list")),
 ) -> tuple[UUID, str]:
-    """Dependency تضمن أن مسار /admin/audit متاح لـ super_admin فقط قبل فحص Query params."""
-    actor_id, actor_role = _extract_actor_identity(current_user)
-    if actor_role != "super_admin":
-        raise ReportsDomainError(
-            status_code=403,
-            code="FORBIDDEN",
-            message="Only super_admin can access the audit log.",
-        )
-    return actor_id, actor_role
+    """مسار /admin/audit لـ super_admin فقط حسب سياسة الأدوار المشتركة."""
+    return _actor_from_account(account)
 
 
 def _resolve_lang(accept_language: str | None) -> Literal["ar", "en"]:
@@ -187,7 +134,7 @@ def get_reports_service(db: AsyncSession = Depends(get_db_session)) -> ReportsSe
     summary="قائمة التقارير المسموحة لدور المستخدم الحالي",
 )
 async def list_available_reports(
-    actor: tuple[UUID, str] = Depends(require_reports_actor),
+    actor: tuple[UUID, str] = Depends(require_reports_list_actor),
     accept_language: str | None = Header(default="ar", alias="Accept-Language"),
     service: ReportsService = Depends(get_reports_service),
 ) -> Any:
@@ -207,7 +154,7 @@ async def list_available_reports(
 async def get_or_export_report(
     report_type: str,
     request: Request,
-    actor: tuple[UUID, str] = Depends(require_reports_actor),
+    actor: tuple[UUID, str] = Depends(require_reports_get_actor),
     format: ReportFormat = Query(default="json"),
     line: str | None = Query(default=None),
     from_date: date | None = Query(default=None, alias="from"),

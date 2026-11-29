@@ -131,6 +131,16 @@ def generate_excel_report(
         )
         ws.column_dimensions[col_letter].width = min(max(max_len + 6, 14), 40)
 
+    # The merged filter line must not be cut off: wrap it and give the row enough height.
+    merged_width = sum(
+        ws.column_dimensions[get_column_letter(i)].width for i in range(1, total_cols + 1)
+    ) if columns else 14
+    meta_lines = max(1, -(-len(str(ws["A2"].value)) // max(int(merged_width), 1)))
+    ws["A2"].alignment = Alignment(
+        horizontal="right" if lang == "ar" else "left", vertical="center", wrap_text=True
+    )
+    ws.row_dimensions[2].height = max(22, 14 * meta_lines + 8)
+
     buffer = BytesIO()
     wb.save(buffer)
     return buffer.getvalue()
