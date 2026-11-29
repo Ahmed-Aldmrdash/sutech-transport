@@ -15,7 +15,7 @@ class ChatRequest(BaseModel):
     question: str = Field(
         ...,
         min_length=1,
-        max_length=2000,
+        max_length=500,
         description="نص سؤال الطالب بالعربية أو الإنجليزية",
     )
 
