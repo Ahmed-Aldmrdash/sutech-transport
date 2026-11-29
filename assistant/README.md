@@ -33,7 +33,8 @@ pip install -r requirements.txt
 cp .env.example .env             # put your GEMINI_API_KEY in .env
 python build_index.py            # once, and again whenever the knowledge changes
 python search.py                 # chat in the terminal (--debug shows the pieces found)
-uvicorn app:app --reload         # or run the server: open http://127.0.0.1:8000 for the chat page
+uvicorn app:app --reload --port 8001   # the server (port 8000 is the main backend). For the local chat page at
+                                 # http://127.0.0.1:8001 set ALLOW_NO_KEY=1 in .env, otherwise /chat needs X-Internal-API-Key
 ```
 
 `python search.py --models` lists the Gemini models your key can use. `python test_bot.py` runs

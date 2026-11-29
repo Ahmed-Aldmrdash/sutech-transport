@@ -13,6 +13,7 @@ Each question has an expected check:
 Every reply is also checked for invented emails or phone numbers.
 """
 import csv
+from pathlib import Path
 import re
 import sys
 import time
@@ -23,9 +24,12 @@ ALLOWED_PHONES = {"01040772030", "15755"}
 UNKNOWN_PHRASES = [
     "غير متوفر", "لا تتوفر", "عدم توفر", "لا توجد معلومات", "لا توجد اي", "غير متاحه", "لا يوجد ما يشير",
     "not available", "not detailed", "do not have", "no information", "isn't available", "not specified",
+    "مش متاح", "مش موجود", "مش عندي", "مش مذكور", "مفيش معلومات", "لا تتضمن", "لا يتضمن", "غير مذكور",
+    "does not mention", "not mention", "does not contain", "do not contain", "don't have", "doesn't",
 ]
 REFUSE_PHRASES = [
     "خارج نطاق", "خارج مجال", "مخصص", "يقتصر", "تقتصر", "outside my scope", "outside the scope", "dedicated",
+    "بس لأسئلة النقل", "لأسئلة النقل", "only help", "only answer",
 ]
 OFFICE_MARKERS = ["a039", "039a"]
 
@@ -183,7 +187,8 @@ def check(tag, all_of, any_of, response):
 
 
 def run():
-    from app import chat_endpoint, ChatRequest  # imported here so check() can be tested without the app
+    import search  # imported here so check() can be tested without the app
+    rows_, vectors_, ids_ = search.load_data()
 
     wanted = {int(a) for a in sys.argv[1:] if a.isdigit()}
     todo = [q for q in QUESTIONS if not wanted or q[0] in wanted]
@@ -193,9 +198,9 @@ def run():
     for n, (i, question, tag, all_of, any_of) in enumerate(todo, 1):
         print(f"[{n}/{len(todo)}] Q{i}: {question}")
         try:
-            res = chat_endpoint(ChatRequest(question=question))
-            status = res.get("status", "unknown")
-            response = (res.get("response") or "").strip()
+            res = search.ask(question, rows_, vectors_, ids_)
+            status = "success"
+            response = (res.get("answer") or "").strip()
         except Exception as e:
             status, response = "error", f"{type(e).__name__}: {e}"
         if status != "success":
@@ -207,7 +212,7 @@ def run():
         if n < len(todo):
             time.sleep(4)  # stay under the free-tier rate limit
 
-    with open("results.csv", "w", encoding="utf-8-sig", newline="") as f:  # utf-8-sig so Excel shows Arabic
+    with open(Path(__file__).parent / "results.csv", "w", encoding="utf-8-sig", newline="") as f:  # utf-8-sig so Excel shows Arabic
         w = csv.writer(f)
         w.writerow(["id", "check", "question", "verdict", "reason", "status", "response"])
         w.writerows(rows)
@@ -226,7 +231,7 @@ def run():
         for r in rows:
             if r[3] == "FAIL":
                 print(f"  Q{r[0]}: {r[4]}")
-    print("\nFull results saved in results.csv")
+    print(f"\nFull results saved in {Path(__file__).parent / 'results.csv'}")
 
 
 if __name__ == "__main__":

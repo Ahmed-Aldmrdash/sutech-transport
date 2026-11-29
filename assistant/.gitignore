@@ -1,4 +1,6 @@
 .env
 .venv/
-data/index.npz__pycache__/
+data/index.npz
+__pycache__/
 *.pyc
+results.csv

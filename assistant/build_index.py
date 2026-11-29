@@ -1,5 +1,6 @@
 """Turn data/chunks.jsonl into data/index.npz (run once, and again whenever chunks change)."""
 import json
+import sys
 
 import numpy as np
 
@@ -26,4 +27,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except RuntimeError as e:
+        sys.exit(str(e))

@@ -1,6 +1,5 @@
 """Shared helpers: load the API key, call Gemini embeddings."""
 import os
-import sys
 import time
 from pathlib import Path
 
@@ -20,10 +19,18 @@ API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
 MODEL = os.getenv("EMBED_MODEL", "gemini-embedding-001").strip() or "gemini-embedding-001"
 DIM = 768  # smaller vectors, plenty for ~50 chunks
 
-if not API_KEY:
-    sys.exit("GEMINI_API_KEY is missing. Put it in assistant/.env (see .env.example).")
+_client = None
 
-_client = genai.Client(api_key=API_KEY)
+
+def get_client():
+    """The Gemini client, created on first use. A missing key must NOT stop the server from starting
+    (/health reports it and /chat answers 503); it only fails when a Gemini call is really needed."""
+    global _client
+    if not API_KEY:
+        raise RuntimeError("GEMINI_API_KEY is missing. Put it in assistant/.env (see .env.example).")
+    if _client is None:
+        _client = genai.Client(api_key=API_KEY)
+    return _client
 
 
 def embed(texts, task):
@@ -31,10 +38,11 @@ def embed(texts, task):
 
     task: "RETRIEVAL_DOCUMENT" for chunks, "RETRIEVAL_QUERY" for questions.
     """
+    get_client()  # fail fast and clearly when the key is missing (no pointless retries)
     last_error = None
     for attempt in range(5):
         try:
-            res = _client.models.embed_content(
+            res = get_client().models.embed_content(
                 model=MODEL,
                 contents=texts,
                 config=types.EmbedContentConfig(task_type=task, output_dimensionality=DIM),
@@ -48,4 +56,4 @@ def embed(texts, task):
             wait = 5 * (attempt + 1)
             print(f"  embed failed ({type(e).__name__}); retrying in {wait}s...")
             time.sleep(wait)
-    sys.exit(f"Embedding failed after 5 tries. Last error:\n{last_error}")
+    raise RuntimeError(f"Embedding failed after 5 tries. Last error: {last_error}")

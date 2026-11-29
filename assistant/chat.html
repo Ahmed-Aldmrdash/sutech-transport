@@ -191,10 +191,10 @@
         body: JSON.stringify({ question }),
         signal: controller.signal
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       typing.remove();
-      if (data.status === 'success') addMsg(data.response, 'bot');
-      else addMsg(data.response || 'حصلت مشكلة، حاول تاني.', 'bot', 'error');
+      if (res.ok && data.answer) addMsg(data.answer, 'bot');
+      else addMsg('حصلت مشكلة، حاول تاني بعد شوية.', 'bot', 'error');
     } catch (e) {
       typing.remove();
       addMsg('مش قادر أوصل للسيرفر. اتأكد إنه شغال وحاول تاني.', 'bot', 'error');
