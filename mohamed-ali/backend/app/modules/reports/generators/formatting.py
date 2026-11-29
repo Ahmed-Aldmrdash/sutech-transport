@@ -63,6 +63,7 @@ def format_cell_for_export(
     value: Any,
     column: ReportColumnSchema,
     for_pdf: bool = False,
+    lang: str = "ar",
 ) -> Any:
     """تنسيق قيمة الخلية حسب نوع العمود (money / percent / date / time / text)."""
     if value is None:
@@ -70,7 +71,9 @@ def format_cell_for_export(
 
     if column.kind == "money":
         egp = piasters_to_egp(value)
-        return f"{egp:,.2f} ج.م" if for_pdf else egp
+        if for_pdf:
+            return f"{egp:,.2f} " + ("ج.م" if lang == "ar" else "EGP")
+        return egp
 
     if column.kind == "percent":
         num = round(float(value), 1)

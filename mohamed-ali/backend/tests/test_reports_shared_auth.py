@@ -21,7 +21,7 @@ class FakeService:
 
     async def list_audit_logs(self, *, actor_role, params):
         self.catalog_roles.append("audit:" + actor_role)
-        return {"items": [], "total": 0}
+        return {"items": [], "total": 0, "page": params.page, "page_size": params.page_size}
 
 
 def build_app(account=None, auth_error=None):

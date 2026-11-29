@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import Literal
 from uuid import UUID
 
-from pydantic import AwareDatetime, BaseModel, Field, field_validator
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator
 
 
 ASSISTANT_DISCLAIMER = "المساعد الذكي قد يخطئ، المرجع النهائي هو إدارة النقل."
@@ -26,6 +26,38 @@ class ChatRequest(BaseModel):
         if not cleaned:
             raise ValueError("Question must not be empty.")
         return cleaned
+
+
+class HistoryTurn(BaseModel):
+    """دور سابق في المحادثة كما يرسله التطبيق (agreement :730، openapi assistant.ask)."""
+
+    role: Literal["user", "assistant"]
+    text: str = Field(..., max_length=4000)
+
+
+class AskRequest(BaseModel):
+    """POST /assistant/ask: السؤال وآخر 6 أدوار على الأكثر، والتاريخ يأتي من جسم الطلب."""
+
+    question: str = Field(..., min_length=1, max_length=500)
+    history: list[HistoryTurn] = Field(..., max_length=6)
+
+    @field_validator("question")
+    @classmethod
+    def strip_and_validate_question(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("Question must not be empty.")
+        return cleaned
+
+
+class AskResponse(BaseModel):
+    """استجابة assistant.ask بالضبط: لا حقول إضافية."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    answer: str
+    sources: list[str]
+    needs_office: bool
 
 
 class ChatResponse(BaseModel):

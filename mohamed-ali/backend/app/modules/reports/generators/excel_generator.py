@@ -17,6 +17,10 @@ from app.modules.reports.schemas import (
 )
 
 
+# openpyxl turns a string that starts with one of these into a formula.
+FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+
+
 def generate_excel_report(
     *,
     title: str,
@@ -92,6 +96,8 @@ def generate_excel_report(
             raw_val = row_data.get(col.key)
             formatted_val = format_cell_for_export(raw_val, col, for_pdf=False)
             cell = ws.cell(row=current_row, column=col_idx, value=formatted_val)
+            if isinstance(formatted_val, str) and formatted_val[:1] in FORMULA_PREFIXES:
+                cell.data_type = "s"  # text from users must stay literal, never a formula
             cell.font = body_font
             cell.border = cell_border
             if row_offset % 2 == 1:

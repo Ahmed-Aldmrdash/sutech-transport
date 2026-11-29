@@ -216,6 +216,7 @@ async def get_or_export_report(
 async def get_audit_logs(
     actor: tuple[UUID, str] = Depends(require_super_admin_actor),
     area: AuditArea | None = Query(default=None),
+    q: str | None = Query(default=None, max_length=60),
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=25, ge=1, le=200),
     service: ReportsService = Depends(get_reports_service),
@@ -224,6 +225,7 @@ async def get_audit_logs(
         _, actor_role = actor
         params = AuditQueryParams(
             area=area,
+            q=q,
             page=page,
             page_size=page_size,
         )
