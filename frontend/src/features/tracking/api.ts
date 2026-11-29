@@ -7,9 +7,12 @@ import { trackingSchema, type Tracking } from "./schema";
 const TAG = "tracking";
 
 const LIVE_NOTE =
-  "Positions come from the GPS device installed in the bus. After the first read, follow " +
-  "the `bus.location` WebSocket event for that trip_id (the app re-reads this every 5 s " +
-  "until the WebSocket is in place).";
+  "Positions come from the GPS device installed in the bus, which sends one every 5-10 " +
+  "seconds. After the first read, follow the `bus.location` WebSocket event for that " +
+  "trip_id { trip_id, lat, lng, heading, speed_kmh, recorded_at } (the app re-reads this " +
+  "every 5 s until the WebSocket is in place). The app works out live (under 2 min), stale " +
+  "(2 to 5 min) or offline (over 5 min) from `recorded_at`; the server keeps answering the " +
+  "last fix when the device goes quiet.";
 
 export const getMyTrackingEndpoint = defineEndpoint({
   id: "tracking.getMine",

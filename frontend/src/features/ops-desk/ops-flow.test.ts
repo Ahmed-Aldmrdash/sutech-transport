@@ -236,8 +236,14 @@ describe("adding, deleting and merging lines (mock server)", () => {
     const times = result.into_line.stops_list.map((stop) => stop.pickup_time);
     expect(times).toEqual([...times].sort());
     await signIn("ADM-1001");
-    expect((await listAudit({ area: "lines" })).items.map((item) => item.action)).toContain(
-      "lines_merged",
+    const merges = (await listAudit({ area: "lines" })).items.filter(
+      (item) => item.action === "lines_merged",
+    );
+    // One entry, naming both lines, then how many stops and students moved.
+    expect(merges).toHaveLength(1);
+    expect(merges[0]?.target).toMatch(/\b7\b.*\b99\b/);
+    expect(merges[0]?.detail).toMatch(
+      new RegExp(`${preview.stops_moving.length}\\b\\D+\\b${result.moved_students}\\b`),
     );
 
     await signIn("240100102");

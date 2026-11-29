@@ -1144,9 +1144,9 @@
       "badge": {
         "live": "الـ GPS شغال",
         "stale": "الـ GPS متأخر · {minutes} د",
-        "offline": "الجهاز فاصل · {minutes} د"
+        "offline": "الجهاز فاصل من {minutes} د"
       },
-      "updatedAgo": "{minutes, plural, =0 {الموقع اتحدث دلوقتي} one {الموقع اتحدث من دقيقة} two {الموقع اتحدث من دقيقتين} few {الموقع اتحدث من # دقايق} other {الموقع اتحدث من # دقيقة}}",
+      "updatedAgo": "{minutes, plural, =0 {آخر تحديث من ثواني} one {آخر تحديث من دقيقة} two {آخر تحديث من دقيقتين} few {آخر تحديث من # دقايق} other {آخر تحديث من # دقيقة}}",
       "offlineTitle": "موقع الباص مش بيتحدث دلوقتي",
       "offlineBody": "ده آخر مكان جهاز الـ GPS بعته من {minutes} د. هيتحدث تاني أول ما الجهاز يرجع يتصل."
     }
@@ -2430,8 +2430,8 @@
         "driver": "السواق",
         "license": "الرخصة",
         "licenseValue": "{number} · لحد {date}",
-        "licenseExpiring": "الرخصة هتخلص {date}",
-        "licenseExpired": "الرخصة خلصت {date}",
+        "licenseExpiring": "الرخصة هتخلص قريب · {date}",
+        "licenseExpired": "الرخصة منتهية · {date}",
         "editedByCompany": "اتعدّل من أبو الهول · {at}",
         "sparesTitle": "السواقين الاحتياطي",
         "sparesLead": "سواقين ملهمش باص. مكتب النقل يقدر يبعتهم ليوم، وانت تقدر تحط حد فيهم على باص.",

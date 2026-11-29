@@ -256,7 +256,7 @@ export type FleetDriver = z.infer<typeof fleetDriverSchema>;
 export const DriverErrorCode = {
   /** Another driver already has this mobile. */
   PhoneTaken: "PHONE_TAKEN",
-  /** The driver drives another bus today (a replacement), so can't move now. */
+  /** The driver is on another bus today (their line, or a replacement), so can't move now. */
   DriverBusy: "DRIVER_BUSY",
   DriverNotFound: "DRIVER_NOT_FOUND",
   BusNotFound: "BUS_NOT_FOUND",
