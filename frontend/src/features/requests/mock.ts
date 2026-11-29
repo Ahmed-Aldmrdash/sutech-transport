@@ -52,6 +52,7 @@ import { deductionOn, isRefundWindowOpen, refundAmount } from "./refund-policy";
 import {
   ComplaintCategory,
   EXCEPTIONAL_REFUND_REASONS,
+  ForwardTarget,
   LineChangeDuration,
   OPEN_REQUEST_STATUSES,
   RequestActor,
@@ -86,13 +87,26 @@ export function officeActorOf(payload: MockRequestPayload): RequestEvent["by"] {
   const isFinance =
     payload.kind === RequestKind.Refund ||
     (payload.kind === RequestKind.Complaint && payload.category === ComplaintCategory.Payment);
+  // Model permits go to HSE (meeting 2026-11-22), which opens and decides them.
+  if (payload.kind === RequestKind.ModelPermit) return RequestActor.Safety;
   return isFinance ? RequestActor.Finance : RequestActor.TransportOffice;
 }
 
-/** Who gives the final answer: the handling office, or Safety for a model permit. */
-function deciderOf(payload: MockRequestPayload): RequestEvent["by"] {
-  return payload.kind === RequestKind.ModelPermit ? RequestActor.Safety : officeActorOf(payload);
-}
+/** What the student reads when the office forwards their complaint (not the office's note). */
+const FORWARD_TIMELINE_NOTE: Record<ForwardTarget, MockText> = {
+  [ForwardTarget.Registration]: {
+    ar: "شكواك اتحولت لإدارة التسجيل (Registration).",
+    en: "Your complaint was forwarded to Registration.",
+  },
+  [ForwardTarget.Hse]: {
+    ar: "شكواك اتحولت لإدارة السلامة والصحة المهنية (HSE).",
+    en: "Your complaint was forwarded to HSE (Health, Safety and Environment).",
+  },
+  [ForwardTarget.Guardian]: {
+    ar: "مكتب النقل بلّغ ولي الأمر.",
+    en: "The Transportation office told your guardian.",
+  },
+};
 
 function timelineOf(request: MockRequest, now: number, language: string): RequestEvent[] {
   const note = (text: MockText | null) => (text ? localized(language, text.ar, text.en) : null);
@@ -130,11 +144,19 @@ function timelineOf(request: MockRequest, now: number, language: string): Reques
     by: officeActorOf(request.payload),
     note: note(step.openNote),
   });
+  for (const forward of step.forwards ?? []) {
+    events.push({
+      status: RequestStatus.InReview,
+      at: iso(forward.at),
+      by: RequestActor.TransportOffice,
+      note: note(FORWARD_TIMELINE_NOTE[forward.to]),
+    });
+  }
   if (step.decision && step.decidedAt !== null) {
     events.push({
       status: step.decision,
       at: iso(step.decidedAt),
-      by: deciderOf(request.payload),
+      by: officeActorOf(request.payload),
       note: note(step.note),
     });
   }
@@ -232,9 +254,9 @@ function detailsOf(request: MockRequest, language: string) {
           level: student.level,
           line: toLineSummary(line, language),
           bus_type: line.busType,
-          // Driver names and phones are not in the mock on purpose (see mock-lines.ts).
-          driver_name: null,
-          driver_phone: null,
+          // Filled by the server from the bus on the student's line, for HSE and the gate.
+          driver_name: localized(language, line.driver.nameAr, line.driver.nameEn),
+          driver_phone: line.driver.phone,
           material: payload.material,
           dimensions: payload.dimensions,
           purpose: payload.purpose,
@@ -483,6 +505,13 @@ registerMock(createRefundEndpoint, ({ body }, { token, language }) => {
     language: mockLanguageOf(language),
     withdrawnAt: null,
     appliedAt: null,
+    // The guardian has the final word on money, like on a line change (meeting 2026-11-22).
+    guardian: {
+      hasAccount: hasMockGuardianAccount(user.id),
+      decidedAt: null,
+      approved: false,
+      note: null,
+    },
     payload: {
       kind: RequestKind.Refund,
       subscriptionId: booking.subscriptionId,
@@ -617,17 +646,20 @@ registerMock(getRefundPolicyEndpoint, (_input, { token, language }) => {
   };
 });
 
-/** A child's line changes, the ones a guardian answers. */
-function lineChangesOf(studentId: string, now: number): MockRequest[] {
+/** The request kinds a guardian answers: line changes and refunds. */
+const GUARDIAN_KINDS: readonly RequestKind[] = [RequestKind.LineChange, RequestKind.Refund];
+
+/** A child's requests that wait on the guardian's answer. */
+function guardianRequestsOf(studentId: string, now: number): MockRequest[] {
   return currentRequestsOf(studentId, now).filter(
-    (request) => request.payload.kind === RequestKind.LineChange && guardianStepOf(request),
+    (request) => GUARDIAN_KINDS.includes(request.payload.kind) && guardianStepOf(request),
   );
 }
 
-/** Mock only: the line changes waiting for this guardian (for the notifications mock). */
+/** Mock only: the requests waiting for this guardian (for the notifications mock). */
 export function awaitingGuardianOf(guardianId: string, now = Date.now()) {
   return mockChildrenOf(guardianId).flatMap((child) =>
-    lineChangesOf(child.user.id, now)
+    guardianRequestsOf(child.user.id, now)
       .filter((request) => statusAt(request, now) === RequestStatus.AwaitingGuardian)
       .map((request) => ({ child, request })),
   );
@@ -648,7 +680,7 @@ function changeableUntil(userId: string, request: MockRequest, now: number): num
   const replaced = currentRequestsOf(userId, now).some(
     (other) =>
       other.requestId !== request.requestId &&
-      other.payload.kind === RequestKind.LineChange &&
+      other.payload.kind === request.payload.kind &&
       other.submittedAt > request.submittedAt,
   );
   return status === RequestStatus.Rejected && !replaced ? until : null;
@@ -659,7 +691,7 @@ registerMock(listGuardianApprovalsEndpoint, (_input, { token, language }) => {
   const now = Date.now();
   const approvals: GuardianApproval[] = mockChildrenOf(guardian.user.id)
     .flatMap((child) =>
-      lineChangesOf(child.user.id, now).map((request) => {
+      guardianRequestsOf(child.user.id, now).map((request) => {
         const until = changeableUntil(child.user.id, request, now);
         return {
           student_id: child.user.id,

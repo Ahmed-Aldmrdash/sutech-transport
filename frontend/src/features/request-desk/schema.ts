@@ -1,7 +1,12 @@
 import { z } from "zod";
 import { isoDateTime } from "@/lib/api/iso-datetime";
 import { lineSummarySchema } from "@/features/lines/schema";
-import { RequestKind, requestStatusSchema, studentRequestSchema } from "@/features/requests/schema";
+import {
+  FORWARD_TARGETS,
+  RequestKind,
+  requestStatusSchema,
+  studentRequestSchema,
+} from "@/features/requests/schema";
 import { SubscriptionStatus } from "@/features/subscriptions/schema";
 
 /**
@@ -20,6 +25,11 @@ export const DeskAction = {
   Reject: "reject",
   /** Complaints: answered, not approved. */
   Resolve: "resolve",
+  /**
+   * Complaints, Transportation office only, once opened: send it on to Registration, HSE or the
+   * guardian (`forward_to`) with a note saying what's needed. Once per target.
+   */
+  Forward: "forward",
 } as const;
 export type DeskAction = (typeof DeskAction)[keyof typeof DeskAction];
 const DESK_ACTIONS = [
@@ -27,6 +37,7 @@ const DESK_ACTIONS = [
   DeskAction.Approve,
   DeskAction.Reject,
   DeskAction.Resolve,
+  DeskAction.Forward,
 ] as const;
 
 /** Which part of the queue: not opened yet, being worked on, or answered. */
@@ -49,6 +60,10 @@ export const DeskErrorCode = {
   SeatUnavailable: "SEAT_UNAVAILABLE",
   /** The refund must be between 0 and what the student paid. */
   RefundAmountInvalid: "REFUND_AMOUNT_INVALID",
+  /** Forward needs `forward_to`. */
+  ForwardTargetRequired: "FORWARD_TARGET_REQUIRED",
+  /** The complaint was already forwarded to that target. */
+  AlreadyForwarded: "ALREADY_FORWARDED",
 } as const;
 export type DeskErrorCode = (typeof DeskErrorCode)[keyof typeof DeskErrorCode];
 
@@ -136,6 +151,19 @@ const suggestedRepliesSchema = z.object({
   resolve: z.string().nullable(),
 });
 
+/** A complaint forwarded by the Transportation office, and the reply that came back. */
+export const complaintForwardSchema = z.object({
+  forward_id: z.string(),
+  to: z.enum(FORWARD_TARGETS),
+  /** What the office asked the target to do. */
+  note: z.string(),
+  by_name: z.string(),
+  at: isoDateTime(),
+  /** Registration's or HSE's answer; always null for the guardian (they get a notification). */
+  reply: z.object({ note: z.string(), by_name: z.string(), at: isoDateTime() }).nullable(),
+});
+export type ComplaintForward = z.infer<typeof complaintForwardSchema>;
+
 /** One request with everything the office needs to decide it. */
 export const deskRequestSchema = z.object({
   request: studentRequestSchema,
@@ -153,6 +181,10 @@ export const deskRequestSchema = z.object({
   /** A line change: free seats on the new line now. Null for other kinds. */
   target_seats_available: z.number().int().nonnegative().nullable(),
   handled_by_name: z.string().nullable(),
+  /** A complaint: where the office forwarded it, oldest first. Empty for other kinds. */
+  forwards: z.array(complaintForwardSchema),
+  /** A resolved complaint the office acted on (the guardian was told). */
+  action_taken: z.boolean(),
 });
 export type DeskRequest = z.infer<typeof deskRequestSchema>;
 
@@ -167,5 +199,12 @@ export const deskActionBodySchema = z.object({
    * ordinary refund (send the estimate); decided by the university for an exceptional one.
    */
   refund_piasters: z.number().int().nonnegative().nullable(),
+  /** Forward: where to. Required with `forward`, ignored otherwise. */
+  forward_to: z.enum(FORWARD_TARGETS).nullable().optional(),
+  /**
+   * Resolve a complaint: the office took an action because of it. The guardian is then told
+   * what was done (the note), without the student's own words. Needs a note.
+   */
+  action_taken: z.boolean().optional(),
 });
 export type DeskActionBody = z.infer<typeof deskActionBodySchema>;

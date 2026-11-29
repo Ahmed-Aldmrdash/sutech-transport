@@ -16,6 +16,8 @@ export const ReportType = {
   Payments: "payments",
   Attendance: "attendance",
   SeatOccupancy: "seat_occupancy",
+  /** Finance's report (meeting 2026-11-22): collected, late payers and refunds per line. */
+  FinanceSummary: "finance_summary",
 } as const;
 export type ReportType = (typeof ReportType)[keyof typeof ReportType];
 export const REPORT_TYPES = [
@@ -23,6 +25,7 @@ export const REPORT_TYPES = [
   ReportType.Payments,
   ReportType.Attendance,
   ReportType.SeatOccupancy,
+  ReportType.FinanceSummary,
 ] as const;
 
 /** Who may open each report (the super admin may open all). Checked by the server too. */
@@ -31,6 +34,7 @@ const REPORT_ACCESS: Record<ReportType, readonly Role[]> = {
   [ReportType.Payments]: [Role.Finance, Role.SecretaryGeneral],
   [ReportType.Attendance]: [Role.Transport, Role.SecretaryGeneral],
   [ReportType.SeatOccupancy]: [Role.Transport, Role.Finance, Role.SecretaryGeneral],
+  [ReportType.FinanceSummary]: [Role.Finance, Role.SecretaryGeneral],
 };
 
 export function canSeeReport(role: Role, type: ReportType): boolean {

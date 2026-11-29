@@ -1,6 +1,6 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { BackLink } from "@/components/ui/back-link";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { ErrorState } from "@/components/ui/error-state";
@@ -11,6 +11,16 @@ import { RequestDetails, RequestViewer } from "@/features/requests/components/re
 import { useRequestTitle } from "@/features/requests/components/request-list";
 import { RequestStatusBadge } from "@/features/requests/components/request-status-badge";
 import { Timeline } from "@/features/requests/components/request-timeline";
+import { Alert } from "@/components/ui/alert";
+import { Tone } from "@/components/ui/tone";
+import {
+  ForwardTarget,
+  RequestActor,
+  RequestKind,
+  RequestStatus,
+} from "@/features/requests/schema";
+import type { Locale } from "@/i18n/routing";
+import { formatDateTime } from "@/lib/format";
 import { AsyncStatus, useAsync } from "@/lib/hooks/use-async";
 import { getDeskRequest } from "../api";
 import type { DeskRequest } from "../schema";
@@ -64,12 +74,14 @@ export function DeskRequestPage({
             title={t("detail.asked")}
             viewer={RequestViewer.Office}
           />
+          {desk.forwards.length > 0 ? <ForwardsCard desk={desk} /> : null}
           <Timeline events={request.timeline} viewer={RequestViewer.Office} />
         </div>
         <div className="flex flex-col gap-5">
           {desk.allowed_actions.length > 0 ? (
             <DeskActionsCard desk={desk} onDone={state.refresh} />
           ) : null}
+          <GuardianCard desk={desk} />
           <StudentCard desk={desk} />
         </div>
       </div>
@@ -111,6 +123,74 @@ function StudentCard({ desk }: { desk: DeskRequest }) {
           ) : null}
           {desk.handled_by_name ? <Fact label={t("handledBy")}>{desk.handled_by_name}</Fact> : null}
         </dl>
+      </CardBody>
+    </Card>
+  );
+}
+
+/**
+ * The guardian's word on a line change or refund, which is final: the office only ever sees
+ * one the guardian approved, or one whose guardian has no account (then the office calls them,
+ * as the actions card says).
+ */
+function GuardianCard({ desk }: { desk: DeskRequest }) {
+  const t = useTranslations("desk.requests.detail.guardian");
+  const locale = useLocale() as Locale;
+  const { request } = desk;
+  if (request.kind !== RequestKind.LineChange && request.kind !== RequestKind.Refund) return null;
+  const name = request.details.guardian_name;
+  const approval = request.timeline.find(
+    (event) => event.by === RequestActor.Guardian && event.status === RequestStatus.Submitted,
+  );
+  // No guardian answer: they have no account, and the actions card asks the office to call.
+  if (!approval) return null;
+  return (
+    <Alert
+      tone={Tone.Success}
+      title={t("approved", { name, date: formatDateTime(approval.at, locale) })}
+    >
+      {approval.note ?? null}
+    </Alert>
+  );
+}
+
+/** Where the Transportation office forwarded a complaint, and what came back. */
+function ForwardsCard({ desk }: { desk: DeskRequest }) {
+  const t = useTranslations("desk.requests.forwards");
+  const tTargets = useTranslations("desk.requests.act.forward.targets");
+  const locale = useLocale() as Locale;
+  return (
+    <Card>
+      <CardHeader title={t("title")} headingLevel={2} />
+      <CardBody>
+        <ul className="flex flex-col divide-y divide-line">
+          {desk.forwards.map((forward) => (
+            <li key={forward.forward_id} className="flex flex-col gap-1 py-3 first:pt-0 last:pb-0">
+              <p className="text-body-sm font-bold text-ink-strong">
+                {tTargets(`${forward.to}.label`)}
+              </p>
+              <p className="text-caption text-ink-muted">
+                {t("meta", { name: forward.by_name, date: formatDateTime(forward.at, locale) })}
+              </p>
+              <p className="text-body-sm break-words text-ink">{forward.note}</p>
+              {forward.to === ForwardTarget.Guardian ? (
+                <p className="text-body-sm text-ink-muted">{t("guardianNotified")}</p>
+              ) : forward.reply ? (
+                <Alert
+                  tone={Tone.Success}
+                  title={t("reply", {
+                    name: forward.reply.by_name,
+                    date: formatDateTime(forward.reply.at, locale),
+                  })}
+                >
+                  {forward.reply.note}
+                </Alert>
+              ) : (
+                <p className="text-body-sm text-ink-muted">{t("noReply")}</p>
+              )}
+            </li>
+          ))}
+        </ul>
       </CardBody>
     </Card>
   );

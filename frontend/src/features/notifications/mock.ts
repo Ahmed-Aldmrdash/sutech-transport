@@ -32,6 +32,8 @@ import {
   markAllNotificationsReadEndpoint,
   markNotificationReadEndpoint,
 } from "./api";
+import { guardianComplaintNotifications } from "./mock-complaints";
+import { studentEventNotifications } from "./mock-event-registration";
 import { guardianViolationNotifications, studentViolationNotifications } from "./mock-violations";
 import {
   bookingWindowNotifications,
@@ -386,29 +388,62 @@ function daysOffNotifications(guardianId: string, language: string, now: number)
 }
 
 /** To guardians: a child's line change waiting for their answer. */
+/** A guardian who hasn't answered for this long gets a reminder (meeting 2026-11-22, task 7). */
+const APPROVAL_REMINDER_MS = 24 * 60 * 60 * 1000;
+
 function approvalNotifications(guardianId: string, language: string, now: number): Draft[] {
-  return awaitingGuardianOf(guardianId, now).map(({ child, request }): Draft => {
+  return awaitingGuardianOf(guardianId, now).flatMap(({ child, request }): Draft[] => {
     const name = localized(
       language,
       firstNameOf(child.user.name_ar ?? child.user.name),
       firstNameOf(child.user.name),
     );
-    return {
-      notification_id: `ntf_approve_${request.requestId}`,
-      kind: NotificationKind.ApprovalNeeded,
-      title: localized(
-        language,
-        `${name} طالب تغيير خط ومستني موافقتك`,
-        `${name} asked to change line and needs your approval`,
-      ),
-      body: localized(
-        language,
-        "الطلب مش هيروح لمكتب النقل غير لما توافق. افتحه عشان توافق أو ترفض.",
-        "It won't reach the Transportation office until you approve. Open it to approve or refuse.",
-      ),
-      created_at: new Date(request.submittedAt).toISOString(),
-      link: { target: NotificationTarget.Approvals, id: null },
-    };
+    const isRefund = request.payload.kind === RequestKind.Refund;
+    const asked = isRefund
+      ? localized(
+          language,
+          `${name} طالب استرداد فلوس الاشتراك ومستني موافقتك`,
+          `${name} asked for a subscription refund and needs your approval`,
+        )
+      : localized(
+          language,
+          `${name} طالب تغيير خط ومستني موافقتك`,
+          `${name} asked to change line and needs your approval`,
+        );
+    const office = isRefund
+      ? localized(language, "المالية", "Finance")
+      : localized(language, "مكتب النقل", "the Transportation office");
+    const link = { target: NotificationTarget.Approvals, id: null };
+    const drafts: Draft[] = [
+      {
+        notification_id: `ntf_approve_${request.requestId}`,
+        kind: NotificationKind.ApprovalNeeded,
+        title: asked,
+        body: localized(
+          language,
+          `الطلب مش هيروح لـ${office} غير لما توافق. افتحه عشان توافق أو ترفض.`,
+          `It won't reach ${office} until you approve. Open it to approve or refuse.`,
+        ),
+        created_at: new Date(request.submittedAt).toISOString(),
+        link,
+      },
+    ];
+    const remindAt = request.submittedAt + APPROVAL_REMINDER_MS;
+    if (now >= remindAt) {
+      drafts.push({
+        notification_id: `ntf_approve_reminder_${request.requestId}`,
+        kind: NotificationKind.ApprovalNeeded,
+        title: localized(language, `تذكير: ${asked}`, `Reminder: ${asked}`),
+        body: localized(
+          language,
+          `الطلب مستني ردك من أكتر من يوم. ${name} مش هيقدر يكمّل غير لما توافق أو ترفض.`,
+          `It has waited for your answer for over a day. ${name} can't go on until you approve or refuse.`,
+        ),
+        created_at: new Date(remindAt).toISOString(),
+        link,
+      });
+    }
+    return drafts;
   });
 }
 
@@ -424,6 +459,7 @@ function notificationsFor(userId: string, role: Role, language: string): AppNoti
           ...studentViolationNotifications(userId, language),
           ...studentDisciplineNotifications(userId, language),
           ...bookingWindowNotifications(userId, language),
+          ...studentEventNotifications(userId, language),
           ...studentLineMoves(userId, language),
         ]
       : []),
@@ -443,6 +479,7 @@ function notificationsFor(userId: string, role: Role, language: string): AppNoti
           ...daysOffNotifications(userId, language, now),
           ...approvalNotifications(userId, language, now),
           ...guardianViolationNotifications(userId, language),
+          ...guardianComplaintNotifications(userId, language),
           ...guardianDisciplineNotifications(userId, language),
           ...guardianLineMoves(userId, language),
         ]

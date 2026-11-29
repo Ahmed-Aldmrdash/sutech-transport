@@ -124,6 +124,8 @@ const ROLE_WORD: Record<StaffRole, { ar: string; en: string }> = {
   [Role.StudentAffairs]: { ar: "شؤون الطلاب / الأمن", en: "Student affairs / Security" },
   [Role.SecretaryGeneral]: { ar: "الأمين العام", en: "Secretary General" },
   [Role.BusCompany]: { ar: "شركة أبو الهول", en: "Abu El Hol" },
+  [Role.Hse]: { ar: "السلامة والصحة المهنية (HSE)", en: "HSE" },
+  [Role.Registration]: { ar: "إدارة التسجيل", en: "Registration" },
   [Role.SuperAdmin]: { ar: "سوبر أدمن", en: "Super admin" },
 };
 

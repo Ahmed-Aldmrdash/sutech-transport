@@ -73,7 +73,10 @@ export const createRefundEndpoint = defineEndpoint({
   path: "/requests/refund",
   summary:
     "Cancels the paid subscription and asks for a refund under the term's refund policy, with " +
-    "the guardian's approval. An ordinary refund is refused once the deduction reaches 100%; " +
+    "the guardian's approval. It starts as awaiting_guardian when the student's guardian has an " +
+    "account, and reaches Finance only once the guardian approves it in the app; a refusal " +
+    "closes it for good (rejected) and no office can overrule it. With no guardian account it " +
+    "goes straight to Finance, which calls the guardian. An ordinary refund is refused once the deduction reaches 100%; " +
     "medical, bereavement and transfer cases are decided by the university and need documents. " +
     "Errors: NO_ACTIVE_SUBSCRIPTION (409), REQUEST_ALREADY_OPEN (409), " +
     "REFUND_WINDOW_CLOSED (422), DOCUMENTS_REQUIRED (422), RECEIPT_TOO_LARGE (413).",
@@ -150,7 +153,7 @@ export const listGuardianApprovalsEndpoint = defineEndpoint({
   method: HttpMethod.Get,
   path: "/parent/approvals",
   summary:
-    "The line change requests of this guardian's children this term, newest first: the ones " +
+    "The line change and refund requests of this guardian's children this term, newest first: the ones " +
     "waiting for the guardian (awaiting_guardian) and the ones already answered. A new one " +
     "arrives as a notification. Names and notes follow Accept-Language.",
   tag: "parent",
@@ -163,8 +166,8 @@ export const approveAsGuardianEndpoint = defineEndpoint({
   method: HttpMethod.Post,
   path: "/parent/approvals/{request_id}/approve",
   summary:
-    "The guardian agrees to the child's line change: awaiting_guardian → submitted, and it goes " +
-    "to the Transportation office. The student is notified. Errors: NOT_YOUR_CHILD (403), " +
+    "The guardian agrees to the child's line change or refund: awaiting_guardian → submitted, " +
+    "and it goes to the Transportation office (line change) or Finance (refund). The student is notified. Errors: NOT_YOUR_CHILD (403), " +
     "NOT_AWAITING_GUARDIAN (409).",
   tag: "parent",
   access: [Role.Parent],

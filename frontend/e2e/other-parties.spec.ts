@@ -100,6 +100,47 @@ test("the super admin sees Abu El Hol's requests but can't answer them", async (
   await expectNoSidewaysScroll(page);
 });
 
+test("transport opens event registration, a student registers, transport downloads the list", async ({
+  page,
+}) => {
+  const errors = watchForErrors(page);
+  await landOn(page, "TRN-1001", /\/en\/admin$/);
+  await page.goto("/en/admin/events/evt_seed_1");
+  await expect(page.getByRole("heading", { name: "Student registration" })).toBeVisible();
+  await page.getByRole("button", { name: "Open registration" }).click();
+  const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  await page.getByLabel("Deadline").fill(`${tomorrow}T20:00`);
+  await page.getByLabel("Places").fill("40");
+  await page.getByRole("dialog").getByRole("button", { name: "Open registration" }).click();
+  await expect(page.getByText("Registration is open. Students were notified.")).toBeVisible();
+  await expect(page.getByText("0 of 40 registered")).toBeVisible();
+  await expectNoSidewaysScroll(page);
+
+  await switchTo(page, "240100101");
+  await page.waitForURL(/\/en\/student$/);
+  await page.goto("/en/student/events");
+  await expect(page.getByRole("heading", { level: 1, name: "Events" })).toBeVisible();
+  const card = page.locator("section, article, div").filter({
+    has: page.getByRole("heading", { name: "Military education - first group" }),
+  });
+  await card.getByRole("button", { name: "Register" }).first().click();
+  await expect(page.getByLabel("Mobile")).toHaveValue("01000001001");
+  await page.getByRole("dialog").getByRole("button", { name: "Register" }).click();
+  await expect(page.getByText("You're registered.")).toBeVisible();
+  await expect(page.getByText("You're registered", { exact: true })).toBeVisible();
+  await expectNoSidewaysScroll(page);
+
+  await switchTo(page, "TRN-1001");
+  await page.waitForURL(/\/en\/admin$/);
+  await page.goto("/en/admin/events/evt_seed_1");
+  await expect(page.getByText("1 of 40 registered")).toBeVisible();
+  await expect(page.getByRole("cell", { name: /Ziad Tamer Nour/ })).toBeVisible();
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download Excel" }).click();
+  expect((await download).suggestedFilename()).toMatch(/^sutech_event_.+\.xlsx$/);
+  expect(errors).toEqual([]);
+});
+
 test("Abu El Hol edits a driver and the office sees who changed it", async ({ page }) => {
   const errors = watchForErrors(page);
   await landOn(page, "BUS-1001", /\/en\/admin\/bus-company$/);

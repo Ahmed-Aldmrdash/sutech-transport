@@ -384,7 +384,7 @@ registerMock(getOpsStudentEndpoint, ({ params }, { token, language }) => {
         status: statusAt(request, now),
         received_at: iso(request.submittedAt),
         handled_here:
-          viewerHandlesRequests && officeActorOf(request.payload) !== RequestActor.Finance,
+          viewerHandlesRequests && officeActorOf(request.payload) === RequestActor.TransportOffice,
       })),
   };
   return detail;

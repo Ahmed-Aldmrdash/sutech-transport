@@ -8,7 +8,7 @@ import {
 } from "@/features/notifications/api";
 import { resetNotificationsMock } from "@/features/notifications/mock";
 import { NotificationKind, NotificationTarget } from "@/features/notifications/schema";
-import { actOnDeskRequest, getDeskRequest } from "@/features/request-desk/api";
+import { actOnDeskRequest, getDeskRequest, listDeskRequests } from "@/features/request-desk/api";
 import { DeskErrorCode, type DeskAction } from "@/features/request-desk/schema";
 import { getMySubscription } from "@/features/subscriptions/api";
 import { resetStudentMock } from "@/features/subscriptions/mock-state";
@@ -383,6 +383,9 @@ describe("student requests (mock server)", () => {
     if (sent.kind !== RequestKind.Refund) return;
     expect(sent.details.estimated_refund_piasters).toBeNull();
     expect(sent.details.attachments[0]?.file_name).toBe("report.pdf");
+    // Seif's father has an account: the refund waits for him before Finance sees it.
+    expect(sent.status).toBe(RequestStatus.AwaitingGuardian);
+    await seifsFatherApproves(sent.request_id);
 
     // The university decides exceptional cases; finance records the amount it set.
     tokenStore.set(null);
@@ -420,6 +423,7 @@ describe("student requests (mock server)", () => {
     const sent = await createRefund(refund(policy.subscription_id ?? ""));
     if (sent.kind !== RequestKind.Refund) throw new Error("expected a refund");
     expect(sent.details.estimated_refund_piasters).toBe(1_125_000);
+    await seifsFatherApproves(sent.request_id);
 
     await officeActs(MARIAM, sent.request_id, "approve", { office: "FIN-1001" });
     const approved = await getRequest(sent.request_id);
@@ -427,6 +431,69 @@ describe("student requests (mock server)", () => {
     if (approved.kind !== RequestKind.Refund) throw new Error("expected a refund");
     expect(approved.details.approved_refund_piasters).toBe(1_125_000);
     expect((await getMySubscription()).subscription?.status).toBe(SubscriptionStatus.Cancelled);
+  });
+
+  it("a refund waits for the guardian: approved it reaches Finance, refused it never does", async () => {
+    at(OCT_1);
+    await signIn(MARIAM);
+    const subscriptionId = (await getRefundPolicy()).subscription_id ?? "";
+    const first = await createRefund(refund(subscriptionId));
+    expect(first.status).toBe(RequestStatus.AwaitingGuardian);
+
+    // Finance can't see it, open it or act on it while the guardian hasn't answered.
+    tokenStore.set(null);
+    await signIn("FIN-1001");
+    expect((await listDeskRequests({})).items.map((item) => item.request_id)).not.toContain(
+      first.request_id,
+    );
+    expect((await errorOf(getDeskRequest(first.request_id))).status).toBe(404);
+    expect(
+      (
+        await errorOf(
+          actOnDeskRequest(first.request_id, { action: "open", note: null, refund_piasters: null }),
+        )
+      ).status,
+    ).toBe(404);
+
+    // The guardian sees the refund on the approvals page and refuses: closed for good.
+    tokenStore.set(null);
+    await signIn(SEIF_GUARDIAN);
+    const { approvals } = await listGuardianApprovals();
+    expect(approvals.map((item) => item.request.kind)).toEqual([RequestKind.Refund]);
+    await refuseAsGuardian(first.request_id, { note: "We'll talk at home." });
+    at(OCT_1 + 11 * 60 * 1000);
+    tokenStore.set(null);
+    await signIn("FIN-1001");
+    expect((await errorOf(getDeskRequest(first.request_id))).status).toBe(404);
+    tokenStore.set(null);
+    await signIn("ADM-1001");
+    expect((await errorOf(getDeskRequest(first.request_id))).status).toBe(404);
+
+    // A new refund the guardian approves reaches Finance.
+    tokenStore.set(null);
+    await signIn(MARIAM);
+    expect((await getRequest(first.request_id)).status).toBe(RequestStatus.Rejected);
+    const second = await createRefund(refund(subscriptionId));
+    await seifsFatherApproves(second.request_id);
+    expect((await getRequest(second.request_id)).status).toBe(RequestStatus.Submitted);
+    tokenStore.set(null);
+    await signIn("FIN-1001");
+    const desk = await getDeskRequest(second.request_id);
+    expect(desk.request.timeline.some((event) => event.by === RequestActor.Guardian)).toBe(true);
+  });
+
+  it("the guardian gets a reminder after 24 hours without an answer", async () => {
+    await signIn(YOUSSEF);
+    await createLineChange(lineChange({ to_line_id: "ln_05", to_stop_id: "ln_05_s1" }));
+    tokenStore.set(null);
+    await signIn(GUARDIAN);
+    const reminders = async () =>
+      (await listNotifications({})).items.filter((item) =>
+        item.notification_id.startsWith("ntf_approve_reminder_"),
+      );
+    expect(await reminders()).toHaveLength(0);
+    at(NOV_2 + 25 * 60 * 60 * 1000);
+    expect(await reminders()).toHaveLength(1);
   });
 
   it("a complaint is answered, and a new one can be withdrawn until the office opens it", async () => {
@@ -499,7 +566,7 @@ describe("model permit (mock server)", () => {
     tokenStore.set(null);
   });
 
-  it("fills the student and bus from the account, and Safety approves it", async () => {
+  it("fills the student, bus and driver, and HSE (not Transportation) answers it", async () => {
     await signIn(MARIAM);
     const sent = await createModelPermit(modelPermit());
     expect(sent.kind).toBe(RequestKind.ModelPermit);
@@ -507,20 +574,30 @@ describe("model permit (mock server)", () => {
     expect(sent.details.university_id).toBe(MARIAM);
     expect(sent.details.student_name).toBe("سيف حسام لطفي");
     expect(sent.details.line.line_id).toBe("ln_07");
-    expect(sent.details.driver_name).toBeNull();
+    expect(sent.details.driver_name).toBeTruthy();
+    expect(sent.details.driver_phone).toMatch(/^01\d{9}$/);
     expect((await errorOf(createModelPermit(modelPermit()))).code).toBe(
       RequestErrorCode.RequestAlreadyOpen,
     );
 
     tokenStore.set(null);
     await signIn("TRN-1001");
+    expect((await errorOf(getDeskRequest(sent.request_id))).status).toBe(404);
+    tokenStore.set(null);
+    await signIn("HSE-1001");
     const desk = await getDeskRequest(sent.request_id);
     expect(desk.allowed_actions).toEqual(["open", "approve", "reject"]);
     expect(desk.suggested_replies.open).toContain("Dr. Nihal");
-    await officeActs(MARIAM, sent.request_id, "open", { note: desk.suggested_replies.open });
+    await officeActs(MARIAM, sent.request_id, "open", {
+      note: desk.suggested_replies.open,
+      office: "HSE-1001",
+    });
     expect((await getRequest(sent.request_id)).timeline.at(-1)?.note).toContain("Dr. Nihal");
 
-    await officeActs(MARIAM, sent.request_id, "approve", { note: "Safety signed." });
+    await officeActs(MARIAM, sent.request_id, "approve", {
+      note: "HSE signed.",
+      office: "HSE-1001",
+    });
     const decided = await getRequest(sent.request_id);
     expect(decided.status).toBe(RequestStatus.Approved);
     expect(decided.timeline.at(-1)?.by).toBe(RequestActor.Safety);

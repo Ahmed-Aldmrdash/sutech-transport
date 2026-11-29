@@ -3,20 +3,45 @@
 import { useLocale, useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import type { Locale } from "@/i18n/routing";
-import { formatCalendarDate } from "@/lib/format";
-import type { LineChangeRequest } from "../schema";
+import { formatCalendarDate, formatMoney } from "@/lib/format";
+import { RequestKind, type GuardianRequest } from "../schema";
 
-/** What the student asked for: from which line to which, for how long, and why. */
-export function ApprovalDetails({
-  details,
-  name,
-}: {
-  details: LineChangeRequest["details"];
-  name: string;
-}) {
+/**
+ * What the student asked for. A line change: from which line to which, for how long, and why.
+ * A refund: the reason, what was paid, the deduction and what should come back.
+ */
+export function ApprovalDetails({ request, name }: { request: GuardianRequest; name: string }) {
   const t = useTranslations("parent.approvals");
   const tStudent = useTranslations("student");
   const locale = useLocale() as Locale;
+
+  if (request.kind === RequestKind.Refund) {
+    const details = request.details;
+    return (
+      <dl className="flex flex-col divide-y divide-line">
+        <Row label={tStudent("requests.refund.reason")}>
+          {tStudent(`requests.refund.reasons.${details.reason}.label`)}
+        </Row>
+        <Row label={t("reason", { name })}>{details.explanation}</Row>
+        <Row label={t("refund.paid")}>{formatMoney(details.paid_piasters, locale)}</Row>
+        <Row label={tStudent("requests.refund.deduction")}>
+          {tStudent("requests.refund.percent", { percent: details.deduction_percent })}
+        </Row>
+        <Row label={tStudent("requests.refund.estimate")}>
+          {details.estimated_refund_piasters === null
+            ? tStudent("requests.refund.decidedByUniversity")
+            : formatMoney(details.estimated_refund_piasters, locale)}
+        </Row>
+        {details.attachments.length > 0 ? (
+          <Row label={tStudent("requests.refund.documents")}>
+            {t("refund.documents", { count: details.attachments.length })}
+          </Row>
+        ) : null}
+      </dl>
+    );
+  }
+
+  const details = request.details;
   const lineLabel = (line: { code: string; name: string }) =>
     `${tStudent("lineCode", { code: line.code })} · ${line.name}`;
   const day = (value: string) => formatCalendarDate(value, locale);

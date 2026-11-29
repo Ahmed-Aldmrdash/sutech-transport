@@ -67,7 +67,8 @@ test.describe("student requests, notifications and settings", () => {
     await page.waitForURL(/\/en\/student\/requests\/req_/);
     await expect(page.getByText("Waiting for the office")).toBeVisible();
     await expect(page.getByText("Wood and acrylic", { exact: true })).toBeVisible();
-    await expect(page.getByText("The office will add it")).toBeVisible();
+    // The driver comes from the bus on the student's line, not from the office.
+    await expect(page.getByText("The office will add it")).toHaveCount(0);
     await expectNoSidewaysScroll(page);
     expect(errors).toEqual([]);
   });

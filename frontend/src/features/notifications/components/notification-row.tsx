@@ -7,6 +7,7 @@ import {
   CircleX,
   ClipboardList,
   ListChecks,
+  MessageSquareWarning,
   LogOut,
   Megaphone,
   School,
@@ -16,6 +17,7 @@ import {
   type LucideIcon,
   Ban,
   CalendarClock,
+  CalendarPlus,
   Play,
   Repeat,
   Route,
@@ -50,6 +52,9 @@ const KIND_ICON: Record<NotificationKind, LucideIcon> = {
   [NotificationKind.TripStarted]: Play,
   [NotificationKind.Discipline]: Ban,
   [NotificationKind.BookingWindow]: CalendarClock,
+  [NotificationKind.ComplaintForwarded]: MessageSquareWarning,
+  [NotificationKind.ComplaintAction]: MessageSquareWarning,
+  [NotificationKind.EventRegistration]: CalendarPlus,
   [NotificationKind.LineChanged]: Route,
 };
 
@@ -71,6 +76,9 @@ const KIND_STYLE: Record<NotificationKind, string> = {
   [NotificationKind.TripStarted]: "bg-teal-soft text-teal-text",
   [NotificationKind.Discipline]: "bg-danger-soft text-danger-text",
   [NotificationKind.BookingWindow]: "bg-teal-soft text-teal-text",
+  [NotificationKind.ComplaintForwarded]: "bg-brand-soft text-brand",
+  [NotificationKind.ComplaintAction]: "bg-brand-soft text-brand",
+  [NotificationKind.EventRegistration]: "bg-coral-soft text-coral-text",
   [NotificationKind.LineChanged]: "bg-warning-soft text-warning-text",
 };
 

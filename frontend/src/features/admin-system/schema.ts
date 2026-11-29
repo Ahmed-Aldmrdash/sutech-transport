@@ -16,6 +16,8 @@ export const STAFF_ROLES = [
   Role.StudentAffairs,
   Role.SecretaryGeneral,
   Role.BusCompany,
+  Role.Hse,
+  Role.Registration,
   Role.SuperAdmin,
 ] as const;
 export type StaffRole = (typeof STAFF_ROLES)[number];
@@ -28,6 +30,8 @@ export const STAFF_ID_PREFIX: Record<StaffRole, string> = {
   [Role.StudentAffairs]: "STA",
   [Role.SecretaryGeneral]: "SGO",
   [Role.BusCompany]: "BUS",
+  [Role.Hse]: "HSE",
+  [Role.Registration]: "REG",
   [Role.SuperAdmin]: "ADM",
 };
 
@@ -126,6 +130,8 @@ export const AuditAction = {
   RequestApproved: "request_approved",
   RequestRejected: "request_rejected",
   RequestResolved: "request_resolved",
+  ComplaintForwarded: "complaint_forwarded",
+  ForwardReplied: "forward_replied",
   ViolationOpened: "violation_opened",
   ViolationClosed: "violation_closed",
   AnnouncementPosted: "announcement_posted",
@@ -135,6 +141,8 @@ export const AuditAction = {
   EventCancelled: "event_cancelled",
   EventConfirmed: "event_confirmed",
   EventDeclined: "event_declined",
+  EventRegistrationOpened: "event_registration_opened",
+  EventRegistrationClosed: "event_registration_closed",
   UserAdded: "user_added",
   UserStopped: "user_stopped",
   UserActivated: "user_activated",
@@ -165,6 +173,8 @@ export const AUDIT_AREA_OF: Record<AuditAction, AuditArea> = {
   [AuditAction.RequestApproved]: AuditArea.Requests,
   [AuditAction.RequestRejected]: AuditArea.Requests,
   [AuditAction.RequestResolved]: AuditArea.Requests,
+  [AuditAction.ComplaintForwarded]: AuditArea.Requests,
+  [AuditAction.ForwardReplied]: AuditArea.Requests,
   [AuditAction.ViolationOpened]: AuditArea.Violations,
   [AuditAction.ViolationClosed]: AuditArea.Violations,
   [AuditAction.AnnouncementPosted]: AuditArea.Announcements,
@@ -174,6 +184,8 @@ export const AUDIT_AREA_OF: Record<AuditAction, AuditArea> = {
   [AuditAction.EventCancelled]: AuditArea.Events,
   [AuditAction.EventConfirmed]: AuditArea.Events,
   [AuditAction.EventDeclined]: AuditArea.Events,
+  [AuditAction.EventRegistrationOpened]: AuditArea.Events,
+  [AuditAction.EventRegistrationClosed]: AuditArea.Events,
   [AuditAction.UserAdded]: AuditArea.Users,
   [AuditAction.UserStopped]: AuditArea.Users,
   [AuditAction.UserActivated]: AuditArea.Users,

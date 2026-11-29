@@ -147,7 +147,11 @@ function Requests({ student }: { student: OpsStudentDetail }) {
             [
               request.reference,
               formatDateTime(request.received_at, locale),
-              request.handled_here ? null : t("desk.ops.students.financeHandles"),
+              request.handled_here
+                ? null
+                : request.kind === RequestKind.ModelPermit
+                  ? t("desk.ops.students.hseHandles")
+                  : t("desk.ops.students.financeHandles"),
             ]
               .filter(Boolean)
               .join(" · "),

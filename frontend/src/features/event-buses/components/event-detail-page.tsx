@@ -15,6 +15,7 @@ import { getEvent } from "../api";
 import { EventAction, EventStatus, type BusEvent } from "../schema";
 import { CancelEventCard } from "./cancel-event-card";
 import { EventBusesTable, EventFacts, EventStatusBadge } from "./event-parts";
+import { EventRegistrationCard } from "./registration/event-registration-card";
 
 /** One request: what was asked, Abu El Hol's answer, and calling it off. */
 export function EventDetailPage({ eventId }: { eventId: string }) {
@@ -63,6 +64,7 @@ export function EventDetailPage({ eventId }: { eventId: string }) {
               </CardBody>
             </Card>
           ) : null}
+          <EventRegistrationCard event={event} />
         </div>
         {event.allowed_actions.includes(EventAction.Cancel) ? (
           <CancelEventCard event={event} onDone={state.refresh} />

@@ -21,11 +21,16 @@ import {
   RequestActor,
   RequestErrorCode,
   RequestStatus,
+  RequestKind,
   type GuardianApproval,
-  type LineChangeRequest,
+  type GuardianRequest,
 } from "../schema";
 import { RequestStatusBadge } from "./request-status-badge";
 import { Decision } from "./guardian-approvals-page";
+
+/** The texts that differ between a line change and a refund. */
+type KindKey =
+  "cardTitle" | "explain" | "approvedToastBody" | "approveTitle" | "refuseTitle" | "approveNote";
 
 const DECISION_ERRORS = [RequestErrorCode.NotAwaitingGuardian] as const;
 
@@ -37,7 +42,7 @@ export function ApprovalCard({
   item,
   onAnswered,
 }: {
-  item: GuardianApproval & { request: LineChangeRequest };
+  item: GuardianApproval & { request: GuardianRequest };
   onAnswered: () => void;
 }) {
   const t = useTranslations("parent.approvals");
@@ -46,7 +51,9 @@ export function ApprovalCard({
   const locale = useLocale() as Locale;
   const toast = useToast();
   const { request } = item;
-  const details = request.details;
+  const isRefund = request.kind === RequestKind.Refund;
+  /** Refund texts live under `refund.*`, line change texts at the top level. */
+  const k = <K extends KindKey>(key: K): K | `refund.${K}` => (isRefund ? `refund.${key}` : key);
   const name = firstNameOf(item.student_name);
   const isWaiting = request.status === RequestStatus.AwaitingGuardian;
   const guardianEvent = request.timeline.find((event) => event.by === RequestActor.Guardian);
@@ -77,7 +84,8 @@ export function ApprovalCard({
     if (done) {
       toast.show({
         title: decision === Decision.Approve ? t("approvedToast") : t("refusedToast"),
-        description: decision === Decision.Approve ? t("approvedToastBody", { name }) : undefined,
+        description:
+          decision === Decision.Approve ? t(k("approvedToastBody"), { name }) : undefined,
         tone: decision === Decision.Approve ? Tone.Success : Tone.Info,
       });
       close();
@@ -88,7 +96,7 @@ export function ApprovalCard({
   return (
     <Card elevation={isWaiting ? "raised" : undefined}>
       <CardHeader
-        title={t("cardTitle", { name: item.student_name })}
+        title={t(k("cardTitle"), { name: item.student_name })}
         description={t("cardMeta", {
           reference: request.reference,
           date: formatDateTime(request.submitted_at, locale),
@@ -96,11 +104,11 @@ export function ApprovalCard({
         actions={<RequestStatusBadge status={request.status} />}
       />
       <CardBody className="flex flex-col gap-4">
-        <ApprovalDetails details={details} name={name} />
+        <ApprovalDetails request={request} name={name} />
 
         {isWaiting ? (
           <div className="flex flex-col gap-3">
-            <p className="text-body-sm text-ink">{t("explain", { name })}</p>
+            <p className="text-body-sm text-ink">{t(k("explain"), { name })}</p>
             <div className="flex flex-wrap gap-2">
               <Button
                 iconStart={<Check className="size-4" />}
@@ -152,10 +160,12 @@ export function ApprovalCard({
       <Dialog
         open={decision !== null}
         onClose={close}
-        title={decision === Decision.Approve ? t("approveTitle") : t("refuseTitle")}
+        title={decision === Decision.Approve ? t(k("approveTitle")) : t(k("refuseTitle"))}
         description={
           decision === Decision.Approve
-            ? t("approveBody", { name, line: lineLabel(details.to_line) })
+            ? request.kind === RequestKind.Refund
+              ? t("refund.approveBody", { name })
+              : t("approveBody", { name, line: lineLabel(request.details.to_line) })
             : t("refuseBody", { name })
         }
         footer={
@@ -175,7 +185,7 @@ export function ApprovalCard({
       >
         <div className="flex flex-col gap-3">
           <TextAreaField
-            label={decision === Decision.Refuse ? t("refuseNote", { name }) : t("approveNote")}
+            label={decision === Decision.Refuse ? t("refuseNote", { name }) : t(k("approveNote"))}
             optionalText={tCommon("optional")}
             rows={3}
             maxLength={NOTE_MAX_LENGTH}

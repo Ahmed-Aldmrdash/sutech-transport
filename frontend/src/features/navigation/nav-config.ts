@@ -11,6 +11,7 @@ import {
   CreditCard,
   FileBarChart,
   FileClock,
+  Forward,
   HeartPulse,
   House,
   IdCard,
@@ -19,6 +20,7 @@ import {
   ListChecks,
   MapPinned,
   Megaphone,
+  Package,
   MessageSquareWarning,
   Receipt,
   Route,
@@ -26,6 +28,7 @@ import {
   Settings,
   ShieldAlert,
   Siren,
+  Ticket,
   Timer,
   UserCheck,
   Users,
@@ -74,7 +77,9 @@ export type NavItemKey =
   | "events"
   | "busCompany"
   | "users"
-  | "bookingWindow";
+  | "bookingWindow"
+  | "modelPermits"
+  | "forwardedComplaints";
 
 /** Keys under `nav.groups`. */
 type NavGroupKey =
@@ -155,6 +160,7 @@ const STUDENT_NAV: RoleNavigation = {
         { key: "sos", icon: Siren, segment: "sos" },
         { key: "notifications", icon: Bell, segment: "notifications", primary: true },
         { key: "announcements", icon: Megaphone, segment: "announcements" },
+        { key: "events", icon: Ticket, segment: "events" },
         { key: "notGoingToday", icon: CalendarDays, segment: "not-going-today" },
         { key: "attendanceHistory", icon: CalendarCheck, segment: "attendance" },
       ],
@@ -246,7 +252,16 @@ interface OfficeNavGroup {
   items: readonly OfficeNavItem[];
 }
 
-const { Transport, Finance, Clinic, StudentAffairs, SecretaryGeneral, BusCompany } = Role;
+const {
+  Transport,
+  Finance,
+  Clinic,
+  StudentAffairs,
+  SecretaryGeneral,
+  BusCompany,
+  Hse,
+  Registration,
+} = Role;
 
 /** Office pages that are built. Every other office page shows as "coming soon". */
 const READY_OFFICE_PAGES: ReadonlySet<NavItemKey> = new Set([
@@ -272,12 +287,16 @@ const READY_OFFICE_PAGES: ReadonlySet<NavItemKey> = new Set([
   "events",
   "busCompany",
   "bookingWindow",
+  "modelPermits",
+  "forwardedComplaints",
 ]);
 
 /** Offices whose own page isn't the first in their menu: they land on it after sign-in. */
 const OFFICE_LANDING: Partial<Record<Role, NavItemKey>> = {
   [SecretaryGeneral]: "secretaryGeneral",
   [Finance]: "payments",
+  [Hse]: "modelPermits",
+  [Registration]: "forwardedComplaints",
 };
 
 /** For an office with no built page yet: its home, which lists what is coming. */
@@ -369,6 +388,20 @@ const OFFICE_GROUPS: readonly OfficeNavGroup[] = [
         icon: Building2,
         segment: "bus-company",
         roles: [BusCompany],
+        primary: true,
+      },
+      {
+        key: "modelPermits",
+        icon: Package,
+        segment: "model-permits",
+        roles: [Hse],
+        primary: true,
+      },
+      {
+        key: "forwardedComplaints",
+        icon: Forward,
+        segment: "forwarded-complaints",
+        roles: [Hse, Registration],
         primary: true,
       },
     ],

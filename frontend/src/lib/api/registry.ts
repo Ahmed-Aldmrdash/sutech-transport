@@ -15,6 +15,7 @@ import { paymentsEndpoints } from "@/features/payments/api";
 import { requestsEndpoints } from "@/features/requests/api";
 import { emergenciesEndpoints } from "@/features/emergencies/api";
 import { eventBusesEndpoints } from "@/features/event-buses/api";
+import { eventRegistrationEndpoints } from "@/features/event-buses/registration-api";
 import { financeDeskEndpoints } from "@/features/finance-desk/api";
 import { opsDeskEndpoints } from "@/features/ops-desk/api";
 import { timetableEndpoints } from "@/features/timetable/api";
@@ -58,6 +59,7 @@ export const allEndpoints: readonly Endpoint[] = [
   ...violationDeskEndpoints,
   ...reportsEndpoints,
   ...eventBusesEndpoints,
+  ...eventRegistrationEndpoints,
   ...sgOfficeEndpoints,
   ...opsDeskEndpoints,
   ...timetableEndpoints,

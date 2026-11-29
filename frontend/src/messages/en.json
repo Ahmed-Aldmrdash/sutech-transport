@@ -51,6 +51,8 @@
     "student_affairs": "Student affairs / Security",
     "secretary_general": "Secretary General",
     "bus_company": "Abu El Hol bus company",
+    "hse": "HSE (Health, Safety and Environment)",
+    "registration": "Registration",
     "driver": "Driver",
     "supervisor": "Bus supervisor",
     "student": "Student",
@@ -106,7 +108,9 @@
       "users": "Users & permissions",
       "payment": "Payment",
       "sos": "SOS",
-      "bookingWindow": "Booking window"
+      "bookingWindow": "Booking window",
+      "modelPermits": "Model permits",
+      "forwardedComplaints": "Forwarded complaints"
     },
     "short": {
       "notifications": "Inbox",
@@ -879,7 +883,7 @@
           "student": "You",
           "transport_office": "Transportation office",
           "finance": "Finance",
-          "safety": "Safety department",
+          "safety": "HSE",
           "guardian": "Your guardian"
         },
         "detailsTitle": "What you sent",
@@ -898,9 +902,10 @@
           "generic": "Couldn't withdraw it. Try again."
         },
         "guardianWaitingTitle": "Waiting for your guardian's approval",
-        "guardianWaitingBody": "Your guardian has it in the app. Once they approve, it goes to the Transportation office. You can withdraw it until the office opens it.",
-        "guardianApproved": "Your guardian approved; sent to the Transportation office",
-        "guardianRefused": "Your guardian didn't approve"
+        "guardianWaitingBody": "Your guardian has it in the app. Once they approve, it goes to the office; if they refuse, it's closed. You can withdraw it until the office opens it.",
+        "guardianApproved": "Your guardian approved; sent to the office",
+        "guardianRefused": "Your guardian didn't approve",
+        "guardianWaitingSince": "Waiting for your guardian for {days, plural, one {# day} other {# days}}."
       },
       "modelPermit": {
         "new": "Bring a project model",
@@ -1215,11 +1220,11 @@
     },
     "approvals": {
       "title": "Approvals",
-      "lead": "Your children's line change requests. A request reaches the Transportation office only after you approve it.",
+      "lead": "Your children's line change and refund requests. A request reaches the Transportation office or Finance only after you approve it, and your answer is final.",
       "waitingTitle": "Waiting for you",
       "answeredTitle": "Answered",
       "emptyTitle": "Nothing waiting for you",
-      "emptyBody": "When one of your children asks to change line, it shows here and you get a notification.",
+      "emptyBody": "When one of your children asks to change line or for a refund, it shows here and you get a notification.",
       "cardTitle": "Line change · {name}",
       "cardMeta": "{reference} · sent {date}",
       "from": "From line",
@@ -1252,6 +1257,17 @@
         "network": "No connection. Try again.",
         "invalid": "Some details aren't right. Check the form and try again.",
         "generic": "Something went wrong. Try again."
+      },
+      "refund": {
+        "cardTitle": "Subscription refund · {name}",
+        "paid": "Paid",
+        "documents": "{count, plural, one {# document} other {# documents}} attached",
+        "explain": "If you approve, it goes to Finance to review. If the refund is approved, the subscription ends and the money comes back as a cheque in your name. If you refuse, it's closed and {name} is told.",
+        "approveTitle": "Approve the refund?",
+        "approveBody": "{name}'s request goes to Finance. If it's approved, the subscription ends and the card stops working.",
+        "refuseTitle": "Refuse the refund?",
+        "approveNote": "A note for Finance",
+        "approvedToastBody": "{name}'s request went to Finance."
       }
     },
     "daysOff": {
@@ -1876,7 +1892,7 @@
       "sections": {
         "requests": {
           "title": "Requests",
-          "lead": "Line changes (after the guardian approved) and model entry permits. Open a request, then approve or reject it with a note the student reads.",
+          "lead": "Line changes (after the guardian approved). Open a request, then approve or reject it with a note the student reads.",
           "back": "All requests"
         },
         "refunds": {
@@ -1888,6 +1904,11 @@
           "title": "Complaints",
           "lead": "Complaints from students. Open one while you look into it, then answer it with what was done.",
           "back": "All complaints"
+        },
+        "model-permits": {
+          "title": "Model permits",
+          "lead": "Requests to bring a project model on the bus. Open a permit, then approve or reject it with a note the student reads. The driver's name and phone come from the bus on the student's line.",
+          "back": "All permits"
         }
       },
       "searchHint": "University ID, name or request number",
@@ -1953,8 +1974,11 @@
         "history": {
           "byStudent": "The student",
           "byGuardian": "The guardian",
-          "guardianApproved": "The guardian approved; sent to the Transportation office",
+          "guardianApproved": "The guardian approved; sent to the office",
           "guardianRefused": "The guardian didn't approve"
+        },
+        "guardian": {
+          "approved": "The guardian ({name}) approved on {date}"
         }
       },
       "act": {
@@ -1962,7 +1986,7 @@
         "lead": {
           "line_change": "The guardian already approved. Approving moves the student's seat on the date they asked for.",
           "refund": "Approving tells the student the amount; finance then pays it back.",
-          "complaint": "Open it while you look into it, then answer with what was done.",
+          "complaint": "Open it while you look into it. You can forward it to Registration, HSE or the guardian, then answer with what was done. A complaint is not a violation.",
           "model_permit": "Approving sends the student the permit to show at the gate on that day."
         },
         "seatsFree": "{count} free seats on the new line now.",
@@ -1971,13 +1995,15 @@
           "open": "Open",
           "approve": "Approve",
           "reject": "Reject",
-          "resolve": "Answer and close"
+          "resolve": "Answer and close",
+          "forward": "Forward"
         },
         "done": {
           "open": "Opened. The student sees it's being handled.",
           "approve": "Approved. The student was told.",
           "reject": "Rejected. The student was told why.",
-          "resolve": "Answered. The student was told."
+          "resolve": "Answered. The student was told.",
+          "forward": "Forwarded. The student sees it was forwarded."
         },
         "dialog": {
           "open": {
@@ -1995,6 +2021,10 @@
           "resolve": {
             "title": "Answer and close?",
             "body": "Tell the student what was done about their complaint."
+          },
+          "forward": {
+            "title": "Forward the complaint",
+            "body": "Choose where and tell them what's needed. The student sees it was forwarded, not your note."
           }
         },
         "noteLabel": "Note to the student",
@@ -2013,6 +2043,32 @@
         "callGuardian": {
           "title": "The guardian hasn't approved in the app",
           "body": "They have no account. Call {name} on <phone>{number}</phone> to confirm before you approve."
+        },
+        "forward": {
+          "targetLabel": "Forward to",
+          "targets": {
+            "registration": {
+              "label": "Registration",
+              "hint": "They see the whole complaint and reply to you."
+            },
+            "hse": {
+              "label": "HSE (Health, Safety and Environment)",
+              "hint": "They see the whole complaint and reply to you."
+            },
+            "guardian": {
+              "label": "The guardian",
+              "hint": "They get a notification with the category and your note only, not the student's words."
+            }
+          },
+          "alreadyForwarded": "Already forwarded there.",
+          "targetRequired": "Choose where to forward it.",
+          "noteLabel": "Note for them",
+          "noteHint": "Required. Say what you need from them.",
+          "noteRequired": "Write a note for them (at least 5 letters)."
+        },
+        "actionTaken": {
+          "label": "We took an action because of this complaint",
+          "hint": "The guardian is told about the action (your note to the student), not the student's words."
         }
       },
       "errors": {
@@ -2023,7 +2079,16 @@
         "REFUND_AMOUNT_INVALID": "The amount must be between 0 and what the student paid.",
         "network": "No connection. Try again.",
         "invalid": "Some details aren't right. Check them and try again.",
-        "generic": "Something went wrong. Try again."
+        "generic": "Something went wrong. Try again.",
+        "FORWARD_TARGET_REQUIRED": "Choose where to forward it.",
+        "ALREADY_FORWARDED": "The complaint was already forwarded there."
+      },
+      "forwards": {
+        "title": "Forwarded",
+        "meta": "Forwarded by {name} on {date}",
+        "reply": "{name} replied on {date}",
+        "noReply": "No reply yet.",
+        "guardianNotified": "The guardian got a notification."
       }
     },
     "violations": {
@@ -2695,6 +2760,7 @@
         "requestsTitle": "Requests and complaints",
         "noRequests": "No requests yet.",
         "financeHandles": "Finance handles it",
+        "hseHandles": "HSE handles it",
         "standing": "Standing",
         "allStandings": "Any standing"
       },
@@ -2921,6 +2987,8 @@
           "request_approved": "Approved a request",
           "request_rejected": "Rejected a request",
           "request_resolved": "Answered a complaint",
+          "complaint_forwarded": "Forwarded a complaint",
+          "forward_replied": "Replied to a forwarded complaint",
           "violation_opened": "Opened a violation",
           "violation_closed": "Closed a violation",
           "announcement_posted": "Posted an announcement",
@@ -2930,6 +2998,8 @@
           "event_cancelled": "Cancelled an event request",
           "event_confirmed": "Confirmed event buses",
           "event_declined": "Declined an event request",
+          "event_registration_opened": "Opened student registration for an event",
+          "event_registration_closed": "Closed student registration for an event",
           "user_added": "Added an account",
           "user_stopped": "Stopped an account",
           "user_activated": "Allowed an account again",
@@ -2949,6 +3019,50 @@
           "driver_added": "Added a driver",
           "bus_driver_changed": "Changed a bus's driver"
         }
+      }
+    },
+    "forwarded": {
+      "title": "Forwarded complaints",
+      "lead": "Complaints the Transportation office forwarded to you. Read the complaint and the office's note, then reply with what was checked or done. Your reply goes back to the Transportation office.",
+      "back": "All forwarded complaints",
+      "filters": {
+        "label": "Show",
+        "waiting": "Waiting for a reply",
+        "replied": "Replied",
+        "all": "All"
+      },
+      "empty": {
+        "waiting": "Nothing waiting for your reply",
+        "replied": "No replies yet",
+        "all": "No complaints forwarded to you"
+      },
+      "badge": {
+        "waiting": "Waiting for a reply",
+        "replied": "Replied"
+      },
+      "row": {
+        "forwarded": "forwarded {time}"
+      },
+      "targets": {
+        "registration": "Registration",
+        "hse": "HSE",
+        "guardian": "Guardian"
+      },
+      "complaintTitle": "The complaint as the student sent it",
+      "officeNoteTitle": "The Transportation office ({name}) forwarded it on {date}",
+      "replyTitle": "Your reply to the Transportation office",
+      "replyLabel": "Reply",
+      "replyHint": "Required. Say what was checked or done. The student doesn't see this reply.",
+      "replyRequired": "Write the reply (at least 5 letters).",
+      "send": "Send reply",
+      "sentToast": "The reply reached the Transportation office.",
+      "repliedTitle": "{name} replied on {date}",
+      "waitingReply": "No reply yet.",
+      "errors": {
+        "ALREADY_REPLIED": "This complaint was already answered.",
+        "network": "No connection. Try again.",
+        "invalid": "Some details aren't right. Check them and try again.",
+        "generic": "Something went wrong. Try again."
       }
     }
   },
@@ -3132,6 +3246,96 @@
         "invalid": "Some details aren't right. Check the form and try again.",
         "generic": "Something went wrong. Try again."
       }
+    }
+  },
+  "eventRegistration": {
+    "status": {
+      "open": "Open",
+      "closed": "Closed",
+      "full": "Full"
+    },
+    "errors": {
+      "REGISTRATION_CLOSED": "Registration is closed.",
+      "EVENT_FULL": "Every place is taken.",
+      "ALREADY_REGISTERED": "You're already registered.",
+      "NOT_REGISTERED": "You aren't registered for this event.",
+      "PLACES_INVALID": "Places must be from 1 up to the seats you asked for ({max}).",
+      "CLOSES_AT_INVALID": "Pick a deadline from now until the bus leaves.",
+      "REGISTRATION_ALREADY_OPEN": "Registration for this event was already opened.",
+      "EVENT_NOT_OPENABLE": "Only an upcoming event that isn't cancelled or declined takes students.",
+      "network": "No connection. Try again.",
+      "invalid": "Some details aren't right. Check them and try again.",
+      "generic": "Something went wrong. Try again."
+    },
+    "office": {
+      "title": "Student registration",
+      "notOpened": "Students can't register for this event yet. Open registration and every student gets a notification.",
+      "cantOpen": "Registration can only open for an upcoming event that isn't cancelled or declined.",
+      "open": "Open registration",
+      "close": "Close registration",
+      "closesAt": "Deadline",
+      "places": "Places",
+      "registered": "{count} of {places} registered",
+      "export": "Download Excel",
+      "exported": "The list is downloading.",
+      "empty": "No one has registered yet.",
+      "opened": "Registration is open. Students were notified.",
+      "closed": "Registration is closed.",
+      "table": {
+        "name": "Student",
+        "identifier": "University ID",
+        "faculty": "Faculty",
+        "level": "Level",
+        "phone": "Mobile",
+        "note": "Note",
+        "registeredAt": "Registered at"
+      },
+      "dialog": {
+        "title": "Open registration",
+        "body": "Every student gets a notification and can register in the app until the deadline or until the places are taken.",
+        "closesLabel": "Deadline",
+        "closesHint": "Before the bus leaves.",
+        "placesLabel": "Places",
+        "placesHint": "Up to {max}: the seats you asked Abu El Hol for.",
+        "confirm": "Open registration"
+      },
+      "closeDialog": {
+        "title": "Close registration now?",
+        "body": "Students can't register or give their place back after this. The list stays.",
+        "keep": "Keep open"
+      },
+      "sheet": "Registrations"
+    },
+    "student": {
+      "title": "Events",
+      "lead": "University trips and events with buses. Register to get a seat.",
+      "emptyTitle": "No events open now",
+      "emptyBody": "You'll get a notification when the Transportation office opens registration for an event.",
+      "when": "{date} · leaves {time}",
+      "whenReturn": "{date} · leaves {time}, back {back}",
+      "route": "{from} → {to}",
+      "closesAt": "Register by {time}",
+      "placesLeft": "{count} places left",
+      "registered": "You're registered",
+      "registeredAt": "Registered {time} · mobile {phone}",
+      "register": "Register",
+      "cancel": "Give my place back",
+      "dialog": {
+        "title": "Register for {title}",
+        "body": "The Transportation office will reach you on this mobile about the trip.",
+        "phoneLabel": "Mobile",
+        "phoneInvalid": "Write an Egyptian mobile, 11 digits starting with 01.",
+        "noteLabel": "Note for the office",
+        "noteHint": "For example, if you need help getting on the bus.",
+        "confirm": "Register"
+      },
+      "cancelDialog": {
+        "title": "Give your place back?",
+        "body": "Another student can take it. You can register again while registration is open.",
+        "keep": "Keep my place"
+      },
+      "done": "You're registered.",
+      "cancelled": "Your place was given back."
     }
   }
 }

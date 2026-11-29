@@ -37,6 +37,18 @@ export const NotificationKind = {
   Discipline: "discipline",
   /** To students without a seat: booking opened or was extended. */
   BookingWindow: "booking_window",
+  /**
+   * To guardians: the Transportation office forwarded a complaint of their child's to them
+   * (the category and the office's note, never the student's own words).
+   */
+  ComplaintForwarded: "complaint_forwarded",
+  /** To guardians: the office took an action because of their child's complaint. */
+  ComplaintAction: "complaint_action",
+  /**
+   * To students: the Transportation office opened registration for an event's buses; and to the
+   * students registered for it, when the event is cancelled.
+   */
+  EventRegistration: "event_registration",
   /** To the student and guardians: the office merged lines and moved the student's stop. */
   LineChanged: "line_changed",
 } as const;
@@ -64,6 +76,8 @@ export const NotificationTarget = {
   Approvals: "approvals",
   /** The student's lines & booking page. */
   Lines: "lines",
+  /** The student's events page. */
+  Events: "events",
 } as const;
 export type NotificationTarget = (typeof NotificationTarget)[keyof typeof NotificationTarget];
 
