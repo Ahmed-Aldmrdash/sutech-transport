@@ -1145,9 +1145,9 @@
       "badge": {
         "live": "GPS يعمل",
         "stale": "GPS متأخر · {minutes} د",
-        "offline": "الجهاز غير متصل · {minutes} د"
+        "offline": "الجهاز غير متصل منذ {minutes} د"
       },
-      "updatedAgo": "{minutes, plural, =0 {حُدِّث الموقع الآن} one {حُدِّث الموقع منذ دقيقة} two {حُدِّث الموقع منذ دقيقتين} few {حُدِّث الموقع منذ # دقائق} other {حُدِّث الموقع منذ # دقيقة}}",
+      "updatedAgo": "{minutes, plural, =0 {آخر تحديث منذ ثوانٍ} one {آخر تحديث منذ دقيقة} two {آخر تحديث منذ دقيقتين} few {آخر تحديث منذ # دقائق} other {آخر تحديث منذ # دقيقة}}",
       "offlineTitle": "موقع الحافلة لا يتحدّث الآن",
       "offlineBody": "هذا آخر موقع أرسله جهاز GPS منذ {minutes} د. سيتحدّث مجددًا فور عودة اتصال الجهاز."
     }
@@ -2431,8 +2431,8 @@
         "driver": "السائق",
         "license": "الرخصة",
         "licenseValue": "{number} · حتى {date}",
-        "licenseExpiring": "تنتهي الرخصة {date}",
-        "licenseExpired": "انتهت الرخصة {date}",
+        "licenseExpiring": "تنتهي الرخصة قريبًا · {date}",
+        "licenseExpired": "الرخصة منتهية · {date}",
         "editedByCompany": "عُدّل من شركة أبو الهول · {at}",
         "sparesTitle": "السائقون الاحتياطيون",
         "sparesLead": "سائقون غير مكلّفين بحافلة. يمكن لمكتب النقل إرسالهم ليوم، ويمكنك تكليف أحدهم بحافلة.",
