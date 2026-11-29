@@ -95,7 +95,14 @@ class AssistantService:
                     "استجابة غير صالحة من خدمة المساعد الذكي.",
                 ),
             ) from exc
-
+        if data.get("status") == "error":
+            raise HTTPException(
+                status_code=503,
+                detail=error_payload(
+                    "AI_SERVICE_UNAVAILABLE",
+                    "خدمة المساعد الذكي غير متاحة حالياً، يرجى المحاولة لاحقاً.",
+                ),
+            )
         ai_answer = str(data.get("response") or "").strip()
         if not ai_answer:
             raise HTTPException(
