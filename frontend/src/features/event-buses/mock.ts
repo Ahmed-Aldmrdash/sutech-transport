@@ -32,6 +32,7 @@ import {
   listEventsEndpoint,
   replyToRequestEndpoint,
 } from "./api";
+import { spareFleetDrivers, toFleetDriver } from "./mock-drivers";
 import {
   allMockEvents,
   findMockEvent,
@@ -404,6 +405,7 @@ export function fleetToday(now: number, language: string): Fleet {
     const event = eventsToday.find((item) => item.reply?.busIds.includes(bus.busId));
     return {
       ...toEventBus(bus, language),
+      driver: toFleetDriver(bus.driverId, now, language),
       line: line ? toLineSummary(line, language) : null,
       today: line
         ? FleetBusState.OnLine
@@ -418,6 +420,7 @@ export function fleetToday(now: number, language: string): Fleet {
   });
   return {
     items,
+    spare_drivers: spareFleetDrivers(now, language),
     counts: {
       total: items.length,
       on_line: items.filter((item) => item.today === FleetBusState.OnLine).length,

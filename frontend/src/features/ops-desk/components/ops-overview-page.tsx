@@ -6,6 +6,7 @@ import {
   MessageSquareWarning,
   Siren,
   type LucideIcon,
+  SatelliteDish,
 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
@@ -54,6 +55,7 @@ interface Queue {
 
 const QUEUES: readonly Queue[] = [
   { key: "emergencies_open", href: "/admin/emergencies", icon: Siren, urgent: true },
+  { key: "gps_offline", href: "/admin/tracking", icon: SatelliteDish, urgent: true },
   { key: "requests_new", href: "/admin/requests", icon: ClipboardList },
   { key: "complaints_new", href: "/admin/complaints", icon: MessageSquareWarning },
   { key: "events_waiting", href: "/admin/events", icon: CalendarDays },
@@ -68,7 +70,7 @@ function Queues({ queues }: { queues: OpsOverview["queues"] }) {
       <h2 id="ops-queues" className="text-h3 text-ink-strong">
         {t("title")}
       </h2>
-      <ul className="grid grid-cols-2 gap-3 desktop:grid-cols-4">
+      <ul className="grid grid-cols-2 gap-3 desktop:grid-cols-5">
         {QUEUES.map(({ key, href, icon: Icon, urgent }) => {
           const value = queues[key];
           const alarm = urgent && value > 0;

@@ -23,9 +23,9 @@ import {
 import { findStoredMockLine } from "@/features/lines/mock-lines-state";
 import {
   MOCK_SPARE_BUSES,
-  MOCK_SPARE_DRIVER_IDS,
   mockFleetBus,
   mockFleetDriver,
+  spareDriverIds,
   type MockFleetBus,
   type MockFleetDriver,
 } from "@/features/lines/mock-fleet";
@@ -234,7 +234,7 @@ function busyFleet(date: string, exceptTripId: string) {
  * their own line today (e.g. DRV-1001 moved to another line's bus).
  */
 function freeDriverIds(date: string): string[] {
-  return [...MOCK_SPARE_DRIVER_IDS, ...relievedLineDriverIds(date)];
+  return [...spareDriverIds(), ...relievedLineDriverIds(date)];
 }
 
 function requireTodayTrip(tripId: string, now: number) {

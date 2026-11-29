@@ -2,6 +2,14 @@ import { callEndpoint, type RequestOptions } from "@/lib/api/client";
 import { HttpMethod, defineEndpoint } from "@/lib/api/endpoint";
 import { Role } from "@/lib/auth/roles";
 import {
+  busDriverBodySchema,
+  busParamsSchema,
+  driverBodySchema,
+  driverParamsSchema,
+  fleetDriverSchema,
+  type BusDriverBody,
+  type DriverBody,
+  type FleetDriver,
   busEventSchema,
   cancelEventBodySchema,
   companyReplyBodySchema,
@@ -185,7 +193,83 @@ export function getFleet(options?: RequestOptions): Promise<Fleet> {
   return callEndpoint(getFleetEndpoint, {}, options);
 }
 
+const DRIVER_RULES =
+  "Mobile: 11 digits starting 010/011/012/015, not used by another driver (PHONE_TAKEN, 409). " +
+  "`license_state` is computed: expired after `license_expires_on`, expiring within 30 days. " +
+  "The Transportation office sees the change on /admin/buses (`updated_by_company_at`); no " +
+  "notification. Abu El Hol only (the super admin watches).";
+
+export const updateDriverEndpoint = defineEndpoint({
+  id: "busCompany.updateDriver",
+  method: HttpMethod.Patch,
+  path: "/bus-company/drivers/{driver_id}",
+  summary:
+    "Abu El Hol edits a driver: names, mobile, licence number and expiry. A line's driver " +
+    "keeps their line (the line itself never changes here); students on that line see the new " +
+    `name and mobile. ${DRIVER_RULES} Logged as driver_updated. Errors: DRIVER_NOT_FOUND (404).`,
+  tag: TAG,
+  access: COMPANY_ACTOR,
+  idempotent: true,
+  params: driverParamsSchema,
+  body: driverBodySchema,
+  response: fleetDriverSchema,
+});
+
+export const addDriverEndpoint = defineEndpoint({
+  id: "busCompany.addDriver",
+  method: HttpMethod.Post,
+  path: "/bus-company/drivers",
+  summary:
+    "Abu El Hol adds a spare driver (no bus yet): the office can send them as a replacement " +
+    `and Abu El Hol can put them on a bus. ${DRIVER_RULES} Logged as driver_added.`,
+  tag: TAG,
+  access: COMPANY_ACTOR,
+  idempotent: true,
+  body: driverBodySchema,
+  response: fleetDriverSchema,
+});
+
+export const changeBusDriverEndpoint = defineEndpoint({
+  id: "busCompany.changeBusDriver",
+  method: HttpMethod.Put,
+  path: "/bus-company/buses/{bus_id}/driver",
+  summary:
+    "Abu El Hol makes a spare driver (no bus) the regular driver of a bus; the bus's driver " +
+    "becomes a spare. The bus keeps its line. Refused while either driver drives a " +
+    "replacement today (DRIVER_BUSY, 409). Logged as bus_driver_changed. Answers the fleet. " +
+    "Errors: BUS_NOT_FOUND, DRIVER_NOT_FOUND (404), DRIVER_NOT_SPARE (422).",
+  tag: TAG,
+  access: COMPANY_ACTOR,
+  idempotent: true,
+  params: busParamsSchema,
+  body: busDriverBodySchema,
+  response: fleetSchema,
+});
+
+export function updateDriver(
+  driverId: string,
+  body: DriverBody,
+  options?: RequestOptions,
+): Promise<FleetDriver> {
+  return callEndpoint(updateDriverEndpoint, { params: { driver_id: driverId }, body }, options);
+}
+
+export function addDriver(body: DriverBody, options?: RequestOptions): Promise<FleetDriver> {
+  return callEndpoint(addDriverEndpoint, { body }, options);
+}
+
+export function changeBusDriver(
+  busId: string,
+  body: BusDriverBody,
+  options?: RequestOptions,
+): Promise<Fleet> {
+  return callEndpoint(changeBusDriverEndpoint, { params: { bus_id: busId }, body }, options);
+}
+
 export const eventBusesEndpoints = [
+  updateDriverEndpoint,
+  addDriverEndpoint,
+  changeBusDriverEndpoint,
   listEventsEndpoint,
   getEventEndpoint,
   createEventEndpoint,

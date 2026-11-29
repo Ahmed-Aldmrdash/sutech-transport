@@ -34,7 +34,8 @@ import {
 } from "@/features/subscriptions/mock-desk-students";
 import { MOCK_TERM } from "@/features/subscriptions/mock-state";
 import { SubscriptionStatus } from "@/features/subscriptions/schema";
-import { MOCK_CAMPUS, mockPathOf } from "@/features/tracking/mock-geo";
+import { MOCK_CAMPUS, mockGpsLagMs, mockPathOf } from "@/features/tracking/mock-geo";
+import { GPS_OFFLINE_MS } from "@/features/tracking/gps-state";
 import { pointAlong } from "@/features/tracking/geo";
 import { addDays, cairoNow, toMinutes } from "@/lib/api/mock/cairo-clock";
 import { MockHttpError, registerMock } from "@/lib/api/mock/mock-server";
@@ -63,7 +64,6 @@ import {
 const HTTP_NOT_FOUND = 404;
 const TRANSPORT = [Role.Transport];
 const STUDENT_DESKS = [Role.Transport, Role.StudentAffairs];
-const GPS_LAG_MS = 3000;
 
 const iso = (time: number) => new Date(time).toISOString();
 const dateOf = (time: number) => cairoNow(new Date(time)).date;
@@ -80,6 +80,11 @@ registerMock(getOpsOverviewEndpoint, ({ query }, { token, language }) => {
     ...overviewOf(dayOf(query.date, now), now, language),
     queues: {
       emergencies_open: allSos().filter((sos) => sosStatusOf(sos) !== SosStatus.Closed).length,
+      gps_offline: allMockLines().filter(
+        (line) =>
+          mockGpsLagMs(line.lineId) > GPS_OFFLINE_MS &&
+          liveBusOf(line, now, language).status === LiveBusStatus.OnTheRoad,
+      ).length,
       requests_new: desk.requests,
       complaints_new: desk.complaints,
       events_waiting: allMockEvents(now).filter(
@@ -115,8 +120,10 @@ function liveBusOf(line: MockLineSource, now: number, language: string): LiveBus
   const { trip } = officeOutboundTrip(line, today, now);
   const running = lineSourceOn(line, today);
   const onTheRoad = morning.status === LineDayStatus.InProgress;
+  // A device that stopped reporting leaves the bus where it last was.
+  const lag = mockGpsLagMs(line.lineId);
   const progress = onTheRoad
-    ? crewProgress(trip, line, now)
+    ? crewProgress(trip, line, now - lag)
     : morning.status === LineDayStatus.Ended
       ? 1
       : 0;
@@ -140,7 +147,7 @@ function liveBusOf(line: MockLineSource, now: number, language: string): LiveBus
           ...point,
           heading: Math.round(heading),
           speed_kmh: 40 + Math.round(Math.abs(Math.sin(now / 9000 + line.code.length)) * 20),
-          recorded_at: iso(now - GPS_LAG_MS),
+          recorded_at: iso(now - lag),
         }
       : null,
     near_stop: onTheRoad ? nearStop(line, progress, language) : null,
