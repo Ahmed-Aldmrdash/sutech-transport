@@ -95,6 +95,14 @@ class AssistantService:
                     "استجابة غير صالحة من خدمة المساعد الذكي.",
                 ),
             ) from exc
+        if not isinstance(data, dict):
+            raise HTTPException(
+                status_code=502,
+                detail=error_payload(
+                    "AI_INVALID_RESPONSE",
+                    "استجابة غير صالحة من خدمة المساعد الذكي.",
+                ),
+            )
         if data.get("status") == "error":
             raise HTTPException(
                 status_code=503,
