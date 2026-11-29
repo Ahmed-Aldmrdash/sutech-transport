@@ -14,6 +14,11 @@ export function useCanSendReplacement(): boolean {
   return useRole() === Role.Transport;
 }
 
+/** Whether the signed-in office member may add, delete and merge lines (Transportation only). */
+export function useCanManageLines(): boolean {
+  return useRole() === Role.Transport;
+}
+
 /**
  * The super admin watches the SOS and clinic desk and the bus company's portal, but acts on
  * neither: the offices that own the work do.

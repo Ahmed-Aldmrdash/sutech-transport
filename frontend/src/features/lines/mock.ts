@@ -4,14 +4,14 @@ import { requireMockAccount } from "@/features/auth/mock-token";
 import { mayCallDriverOf } from "@/features/children/mock-links";
 import { getLineEndpoint, listLinesEndpoint } from "./api";
 import { findMockLine, toLine, toLineDetail } from "./mock-builders";
-import { MOCK_LINES } from "./mock-lines";
+import { allMockLines } from "./mock-lines-state";
 import { LineErrorCode } from "./schema";
 
 const HTTP_NOT_FOUND = 404;
 
 registerMock(listLinesEndpoint, (_input, { token, language }) => {
   requireMockAccount(token);
-  return MOCK_LINES.map((line) => toLine(line, language, seatsHeldOn(line.lineId)));
+  return allMockLines().map((line) => toLine(line, language, seatsHeldOn(line.lineId)));
 });
 
 registerMock(getLineEndpoint, ({ params }, { token, language }) => {

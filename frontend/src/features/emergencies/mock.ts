@@ -20,6 +20,7 @@ import {
   localized,
   toLineSummary,
 } from "@/features/lines/mock-builders";
+import { findStoredMockLine } from "@/features/lines/mock-lines-state";
 import {
   MOCK_SPARE_BUSES,
   MOCK_SPARE_DRIVER_IDS,
@@ -119,7 +120,7 @@ function toReplacement(replacement: MockReplacement, language: string): TripRepl
 }
 
 function lineAndTripOf(sos: MockSos): { line: MockLineSource; trip: MockCrewTrip } {
-  const line = findMockLine(sos.lineId);
+  const line = findStoredMockLine(sos.lineId);
   const trip = findCrewTrip(sos.tripId);
   if (!line || !trip) throw new Error(`Broken SOS ${sos.id}`);
   return { line, trip };
@@ -183,7 +184,7 @@ const SOS_ACTION_WORD: Record<SosAction, { ar: string; en: string }> = {
 
 /** "Line 7 · SOS · took the alert", for the activity log. */
 function sosTarget(lineId: string, word: { ar: string; en: string }) {
-  const code = findMockLine(lineId)?.code ?? lineId;
+  const code = findStoredMockLine(lineId)?.code ?? lineId;
   return { ar: `خط ${code} · استغاثة · ${word.ar}`, en: `Line ${code} · SOS · ${word.en}` };
 }
 

@@ -12,11 +12,12 @@ import { disciplineOf } from "@/features/discipline/mock-state";
 import { DisciplineAction } from "@/features/discipline/schema";
 import { findMockLine, localized } from "@/features/lines/mock-builders";
 import { lineDriverId, mockFleetBus } from "@/features/lines/mock-fleet";
+import { lineMovesOf } from "@/features/lines/mock-lines-state";
 import { bookingOf } from "@/features/subscriptions/mock-state";
 import { SubscriptionStatus } from "@/features/subscriptions/schema";
 import { TripDirection } from "@/features/trips/schema";
 import { cairoNow } from "@/lib/api/mock/cairo-clock";
-import { formatCalendarDate, formatDateTime } from "@/lib/format";
+import { formatCalendarDate, formatClockTime, formatDateTime } from "@/lib/format";
 import { NotificationKind, NotificationTarget, type AppNotification } from "./schema";
 
 /**
@@ -137,6 +138,52 @@ function crewPresses(userId: string, language: string, now: number): Draft[] {
 
 export function crewNotifications(userId: string, language: string, now: number): Draft[] {
   return [...driverMoves(userId, language, now), ...crewPresses(userId, language, now)];
+}
+
+// ---------------------------------------------------------------------------------------------
+// Merged lines
+
+/** To a student: the office merged lines, and their stop is on another line now. */
+export function studentLineMoves(userId: string, language: string): Draft[] {
+  return lineMovesOf(userId).map((move) => ({
+    notification_id: `ntf_line_${move.moveId}`,
+    kind: NotificationKind.LineChanged,
+    title: localized(
+      language,
+      `خطك اتغير لخط ${move.lineCode}`,
+      `You're on line ${move.lineCode} now`,
+    ),
+    body: localized(
+      language,
+      `محطتك ${move.stop.nameAr}، ميعادها ${formatClockTime(move.stop.time, "ar")}.`,
+      `Your stop is ${move.stop.nameEn}, at ${formatClockTime(move.stop.time, "en")}.`,
+    ),
+    created_at: new Date(move.at).toISOString(),
+    link: { target: NotificationTarget.Lines, id: null },
+  }));
+}
+
+/** To a guardian: a child's stop moved to another line. */
+export function guardianLineMoves(guardianId: string, language: string): Draft[] {
+  return mockChildrenOf(guardianId).flatMap(({ user }) => {
+    const name = { ar: firstNameOf(user.name_ar ?? user.name), en: firstNameOf(user.name) };
+    return lineMovesOf(user.id).map((move) => ({
+      notification_id: `ntf_line_${move.moveId}_guardian`,
+      kind: NotificationKind.LineChanged,
+      title: localized(
+        language,
+        `خط ${name.ar} اتغير لخط ${move.lineCode}`,
+        `${name.en} is on line ${move.lineCode} now`,
+      ),
+      body: localized(
+        language,
+        `المحطة ${move.stop.nameAr}، ميعادها ${formatClockTime(move.stop.time, "ar")}.`,
+        `The stop is ${move.stop.nameEn}, at ${formatClockTime(move.stop.time, "en")}.`,
+      ),
+      created_at: new Date(move.at).toISOString(),
+      link: { target: NotificationTarget.ChildDay, id: user.id },
+    }));
+  });
 }
 
 // ---------------------------------------------------------------------------------------------

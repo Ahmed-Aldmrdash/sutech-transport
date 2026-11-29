@@ -4,7 +4,7 @@ import { findMockAccountById } from "@/features/auth/mock-accounts";
 import { requireMockOffice } from "@/features/auth/mock-token";
 import { mockRidersOf } from "@/features/crew/mock-state";
 import { localized } from "@/features/lines/mock-builders";
-import { MOCK_LINES } from "@/features/lines/mock-lines";
+import { allMockLines } from "@/features/lines/mock-lines-state";
 import { requireMockStudent } from "@/features/subscriptions/mock";
 import { mockStudentRecords } from "@/features/subscriptions/mock-desk-students";
 import { newMockId } from "@/features/subscriptions/mock-state";
@@ -46,7 +46,7 @@ const AUDIT_OF = {
 export function findMockStudent(studentId: string) {
   const known = mockStudentRecords().find((record) => record.id === studentId);
   if (known) return known;
-  for (const line of MOCK_LINES) {
+  for (const line of allMockLines()) {
     const rider = mockRidersOf(line).find((item) => item.studentId === studentId);
     if (rider)
       return {

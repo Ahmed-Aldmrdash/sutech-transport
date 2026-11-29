@@ -1,4 +1,5 @@
-import { MOCK_LINES, type MockDriverSource, type MockLineSource } from "./mock-lines";
+import { type MockDriverSource, type MockLineSource } from "./mock-lines";
+import { findStoredMockLine } from "./mock-lines-state";
 import { BusType } from "./schema";
 
 /**
@@ -44,10 +45,16 @@ export const MOCK_SPARE_DRIVER_IDS: readonly string[] = ["drv_spare_4", "drv_spa
 export const lineBusId = (lineId: string) => `bus_${lineId}`;
 export const lineDriverId = (lineId: string) => `drv_${lineId}`;
 
+/** The line a fleet ID like "bus_ln_07" or "drv_ln_07" belongs to, deleted or not. */
+function lineOfFleetId(id: string, idOf: (lineId: string) => string) {
+  const line = findStoredMockLine(id.slice(idOf("").length));
+  return line && idOf(line.lineId) === id ? line : undefined;
+}
+
 export function mockFleetBus(busId: string): MockFleetBus | undefined {
   const spare = MOCK_SPARE_BUSES.find((bus) => bus.busId === busId);
   if (spare) return spare;
-  const line = MOCK_LINES.find((item) => lineBusId(item.lineId) === busId);
+  const line = lineOfFleetId(busId, lineBusId);
   return line
     ? { busId, busType: line.busType, plate: line.plate, driverId: lineDriverId(line.lineId) }
     : undefined;
@@ -56,7 +63,7 @@ export function mockFleetBus(busId: string): MockFleetBus | undefined {
 export function mockFleetDriver(driverId: string): MockFleetDriver | undefined {
   const spare = SPARE_DRIVERS.find((driver) => driver.driverId === driverId);
   if (spare) return spare;
-  const line = MOCK_LINES.find((item) => lineDriverId(item.lineId) === driverId);
+  const line = lineOfFleetId(driverId, lineDriverId);
   return line ? { driverId, ...line.driver } : undefined;
 }
 

@@ -15,8 +15,9 @@ import { standingOn } from "@/features/discipline/mock-state";
 import { fleetToday } from "@/features/event-buses/mock";
 import { allMockEvents } from "@/features/event-buses/mock-state";
 import { EventStatus } from "@/features/event-buses/schema";
-import { MOCK_SEATS_BY_BUS, localized, toLineSummary } from "@/features/lines/mock-builders";
-import { MOCK_LINES, type MockLineSource } from "@/features/lines/mock-lines";
+import { localized, toLineSummary } from "@/features/lines/mock-builders";
+import { type MockLineSource } from "@/features/lines/mock-lines";
+import { allMockLines } from "@/features/lines/mock-lines-state";
 import { newDeskCounts } from "@/features/request-desk/mock";
 import { currentRequestsOf, officeActorOf } from "@/features/requests/mock";
 import { statusAt } from "@/features/requests/mock-status";
@@ -31,7 +32,7 @@ import {
   MOCK_DESK_STUDENTS,
   mockStudentRecords,
 } from "@/features/subscriptions/mock-desk-students";
-import { MOCK_TERM, seatsHeldOn } from "@/features/subscriptions/mock-state";
+import { MOCK_TERM } from "@/features/subscriptions/mock-state";
 import { SubscriptionStatus } from "@/features/subscriptions/schema";
 import { MOCK_CAMPUS, mockPathOf } from "@/features/tracking/mock-geo";
 import { pointAlong } from "@/features/tracking/geo";
@@ -48,12 +49,13 @@ import {
   listOpsLinesEndpoint,
   listOpsStudentsEndpoint,
 } from "./api";
+import "./mock-lines-admin";
+import { opsLineDetail, opsLines, requireLine, todayTripId } from "./mock-line-views";
 import {
   LiveBusStatus,
   OpsErrorCode,
   STUDENTS_PAGE_SIZE,
   type LiveBus,
-  type OpsLine,
   type OpsStudent,
   type OpsStudentDetail,
 } from "./schema";
@@ -66,19 +68,6 @@ const GPS_LAG_MS = 3000;
 const iso = (time: number) => new Date(time).toISOString();
 const dateOf = (time: number) => cairoNow(new Date(time)).date;
 const weekdayOf = (date: string) => new Date(`${date}T12:00:00Z`).getUTCDay();
-
-function requireLine(lineId: string): MockLineSource {
-  const line = MOCK_LINES.find((item) => item.lineId === lineId);
-  if (!line) throw new MockHttpError(HTTP_NOT_FOUND, OpsErrorCode.LineNotFound, "No such line.");
-  return line;
-}
-
-/** Today's outbound trip id of a line, or null on a day without buses. */
-function todayTripId(line: MockLineSource, now: number): string | null {
-  const today = dateOf(now);
-  if (!isMockServiceDay(today, weekdayOf(today))) return null;
-  return officeOutboundTrip(line, today, now).trip.tripId;
-}
 
 // ---------------------------------------------------------------------------------------------
 // Overview
@@ -172,77 +161,21 @@ registerMock(getLiveBusesEndpoint, (_input, { token, language }) => {
   return {
     generated_at: iso(now),
     campus_location: MOCK_CAMPUS,
-    items: MOCK_LINES.map((line) => liveBusOf(line, now, language)),
+    items: allMockLines().map((line) => liveBusOf(line, now, language)),
   };
 });
 
 // ---------------------------------------------------------------------------------------------
 // Lines
 
-function toOpsLine(line: MockLineSource, language: string): OpsLine {
-  const seats = MOCK_SEATS_BY_BUS[line.busType];
-  const reserved = seatsHeldOn(line.lineId);
-  const subscribers = mockRidersOf(line).length;
-  return {
-    line: toLineSummary(line, language),
-    bus: {
-      plate: line.plate,
-      bus_type: line.busType,
-      seats,
-      driver_name: localized(language, line.driver.nameAr, line.driver.nameEn),
-      driver_phone: line.driver.phone,
-    },
-    stops: line.stops.length,
-    first_pickup: line.stops[0]?.[0] ?? null,
-    subscribers,
-    reserved,
-    seats_free: Math.max(0, seats - subscribers - reserved),
-  };
-}
-
 registerMock(listOpsLinesEndpoint, (_input, { token, language }) => {
   requireMockOffice(token, TRANSPORT);
-  const items = MOCK_LINES.map((line) => toOpsLine(line, language));
-  const sum = (pick: (line: OpsLine) => number) => items.reduce((total, l) => total + pick(l), 0);
-  return {
-    items,
-    totals: {
-      lines: items.length,
-      seats: sum((line) => line.bus.seats),
-      subscribers: sum((line) => line.subscribers),
-      seats_free: sum((line) => line.seats_free),
-    },
-  };
+  return opsLines(language);
 });
 
 registerMock(getOpsLineEndpoint, ({ params }, { token, language }) => {
   requireMockOffice(token, TRANSPORT);
-  const now = Date.now();
-  const line = requireLine(params.line_id);
-  const riders = mockRidersOf(line);
-  const stopOf = (order: number) => line.stops[order - 1];
-  return {
-    ...toOpsLine(line, language),
-    stops_list: line.stops.map(([time, nameAr, nameEn], index) => ({
-      order: index + 1,
-      name: localized(language, nameAr, nameEn),
-      pickup_time: time,
-      subscribers: riders.filter((rider) => rider.stopOrder === index + 1).length,
-    })),
-    students: riders.map((rider) => ({
-      student_id: rider.studentId,
-      identifier: rider.identifier,
-      name: localized(language, rider.nameAr, rider.nameEn),
-      stop_order: rider.stopOrder,
-      stop_name: localized(
-        language,
-        stopOf(rider.stopOrder)?.[1] ?? "",
-        stopOf(rider.stopOrder)?.[2] ?? "",
-      ),
-      pickup_time: stopOf(rider.stopOrder)?.[0] ?? null,
-    })),
-    today_trip_id: todayTripId(line, now),
-  };
+  return opsLineDetail(requireLine(params.line_id), language, Date.now());
 });
 
 // ---------------------------------------------------------------------------------------------
@@ -290,7 +223,7 @@ interface Seat {
 /** Every student riding a line today, by id. */
 function seatsToday(): Map<string, Seat> {
   const seats = new Map<string, Seat>();
-  for (const line of MOCK_LINES) {
+  for (const line of allMockLines()) {
     for (const rider of mockRidersOf(line)) seats.set(rider.studentId, { rider, line });
   }
   return seats;
@@ -458,7 +391,7 @@ registerMock(getOpsFleetEndpoint, (_input, { token, language }) => {
   const now = Date.now();
   return {
     ...fleetToday(now, language),
-    trips: MOCK_LINES.flatMap((line) => {
+    trips: allMockLines().flatMap((line) => {
       const tripId = todayTripId(line, now);
       return tripId ? [{ line_id: line.lineId, trip_id: tripId }] : [];
     }),
