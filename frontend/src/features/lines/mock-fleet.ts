@@ -1,5 +1,11 @@
 import { type MockDriverSource, type MockLineSource } from "./mock-lines";
-import { findStoredMockLine } from "./mock-lines-state";
+import {
+  addedDriverIds,
+  allMockLines,
+  driverRecordOf,
+  findStoredMockLine,
+  lineDriverId,
+} from "./mock-lines-state";
 import { BusType } from "./schema";
 
 /**
@@ -39,11 +45,16 @@ export const MOCK_SPARE_BUSES: readonly MockFleetBus[] = [
   { busId: "bus_spare_3", busType: BusType.Minibus, plate: "ب ع ر 3385", driverId: "drv_spare_3" },
 ];
 
+/** Spare drivers with no bus of their own at the start of the demo. */
+const STARTING_SPARE_DRIVER_IDS: readonly string[] = ["drv_spare_4", "drv_spare_5"];
+
 /** Spare drivers with no bus of their own, for when only the driver has to change. */
-export const MOCK_SPARE_DRIVER_IDS: readonly string[] = ["drv_spare_4", "drv_spare_5"];
+export function spareDriverIds(): string[] {
+  return [...STARTING_SPARE_DRIVER_IDS, ...addedDriverIds()];
+}
 
 export const lineBusId = (lineId: string) => `bus_${lineId}`;
-export const lineDriverId = (lineId: string) => `drv_${lineId}`;
+export { lineDriverId };
 
 /** The line a fleet ID like "bus_ln_07" or "drv_ln_07" belongs to, deleted or not. */
 function lineOfFleetId(id: string, idOf: (lineId: string) => string) {
@@ -61,10 +72,22 @@ export function mockFleetBus(busId: string): MockFleetBus | undefined {
 }
 
 export function mockFleetDriver(driverId: string): MockFleetDriver | undefined {
-  const spare = SPARE_DRIVERS.find((driver) => driver.driverId === driverId);
-  if (spare) return spare;
+  // A line's driver already carries Abu El Hol's edits (see mock-lines-state).
   const line = lineOfFleetId(driverId, lineDriverId);
-  return line ? { driverId, ...line.driver } : undefined;
+  if (line) return { driverId, ...line.driver };
+  const record = driverRecordOf(driverId);
+  if (record)
+    return { driverId, nameAr: record.nameAr, nameEn: record.nameEn, phone: record.phone };
+  return SPARE_DRIVERS.find((driver) => driver.driverId === driverId);
+}
+
+/** Every driver Abu El Hol has: each line's, the spare buses', and the spares without a bus. */
+export function allMockDriverIds(): string[] {
+  return [
+    ...allMockLines().map((line) => lineDriverId(line.lineId)),
+    ...MOCK_SPARE_BUSES.map((bus) => bus.driverId),
+    ...spareDriverIds(),
+  ];
 }
 
 /** The line as it runs with another bus or driver: what students and guardians are shown. */

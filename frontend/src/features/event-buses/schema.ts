@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { isoDateTime } from "@/lib/api/iso-datetime";
 import {
-  BusType,
+  type BusType,
+  SEATS_BY_BUS_TYPE,
   busTypeSchema,
   clockTimeSchema,
   lineSummarySchema,
@@ -87,12 +88,7 @@ const PAGE_SIZE_MAX = 50;
  * Seats per bus type, as the server counts them for NOT_ENOUGH_SEATS. Estimates until Abu El
  * Hol sends the exact count of each bus.
  */
-export const EVENT_SEATS_BY_BUS: Readonly<Record<BusType, number>> = {
-  [BusType.Minibus]: 14,
-  [BusType.Coaster]: 28,
-  [BusType.Midibus]: 33,
-  [BusType.LargeBus]: 50,
-};
+export const EVENT_SEATS_BY_BUS: Readonly<Record<BusType, number>> = SEATS_BY_BUS_TYPE;
 
 const dateSchema = z.iso.date();
 
@@ -234,7 +230,62 @@ export const FleetBusState = {
 } as const;
 export type FleetBusState = (typeof FleetBusState)[keyof typeof FleetBusState];
 
+// ---------------------------------------------------------------------------------------------
+// Drivers (Abu El Hol edits them: meeting of 2026-11-22)
+
+export const LicenseState = { Ok: "ok", Expiring: "expiring", Expired: "expired" } as const;
+export type LicenseState = (typeof LicenseState)[keyof typeof LicenseState];
+/** A licence ending within this many days shows "expires soon". */
+export const LICENSE_WARNING_DAYS = 30;
+
+export const fleetDriverSchema = z.object({
+  driver_id: z.string(),
+  /** In the request's language. */
+  name: z.string(),
+  name_ar: z.string(),
+  name_en: z.string(),
+  phone: z.string(),
+  license_number: z.string(),
+  license_expires_on: z.iso.date(),
+  license_state: z.enum([LicenseState.Ok, LicenseState.Expiring, LicenseState.Expired]),
+  /** When Abu El Hol last changed this driver's details; null if never. */
+  updated_by_company_at: isoDateTime().nullable(),
+});
+export type FleetDriver = z.infer<typeof fleetDriverSchema>;
+
+export const DriverErrorCode = {
+  /** Another driver already has this mobile. */
+  PhoneTaken: "PHONE_TAKEN",
+  /** The driver drives another bus today (a replacement), so can't move now. */
+  DriverBusy: "DRIVER_BUSY",
+  DriverNotFound: "DRIVER_NOT_FOUND",
+  BusNotFound: "BUS_NOT_FOUND",
+  /** Only a spare driver without a bus can take a bus. */
+  DriverNotSpare: "DRIVER_NOT_SPARE",
+} as const;
+export type DriverErrorCode = (typeof DriverErrorCode)[keyof typeof DriverErrorCode];
+
+export const DRIVER_NAME_MAX_LENGTH = 60;
+export const LICENSE_NUMBER_MAX_LENGTH = 20;
+
+export const driverBodySchema = z.object({
+  name_ar: z.string().trim().min(1).max(DRIVER_NAME_MAX_LENGTH),
+  name_en: z.string().trim().min(1).max(DRIVER_NAME_MAX_LENGTH),
+  /** Egyptian mobile: 11 digits starting 010, 011, 012 or 015. */
+  phone: z.string().regex(/^01[0125]\d{8}$/),
+  license_number: z.string().trim().min(1).max(LICENSE_NUMBER_MAX_LENGTH),
+  license_expires_on: z.iso.date(),
+});
+export type DriverBody = z.infer<typeof driverBodySchema>;
+
+export const driverParamsSchema = z.object({ driver_id: z.string().min(1) });
+export const busParamsSchema = z.object({ bus_id: z.string().min(1) });
+export const busDriverBodySchema = z.object({ driver_id: z.string().min(1) });
+export type BusDriverBody = z.infer<typeof busDriverBodySchema>;
+
 export const fleetBusSchema = eventBusSchema.extend({
+  /** The bus's regular driver with their licence. */
+  driver: fleetDriverSchema,
   line: lineSummarySchema.nullable(),
   today: z.enum([FleetBusState.OnLine, FleetBusState.Replacement, FleetBusState.Spare]),
   /** Replacement: the line it covers today. */
@@ -246,6 +297,8 @@ export type FleetBus = z.infer<typeof fleetBusSchema>;
 
 export const fleetSchema = z.object({
   items: z.array(fleetBusSchema),
+  /** Spare drivers with no bus of their own. */
+  spare_drivers: z.array(fleetDriverSchema),
   counts: z.object({
     total: z.number().int().nonnegative(),
     on_line: z.number().int().nonnegative(),

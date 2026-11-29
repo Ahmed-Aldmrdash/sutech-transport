@@ -8,6 +8,7 @@ import { Tone } from "@/components/ui/tone";
 import { TestDayButton } from "@/features/crew/components/test-day-button";
 import { PageHeader } from "@/components/ui/page-header";
 import { DeskListState } from "@/features/desk-kit/components/desk-list-state";
+import { GpsState, gpsStateOf } from "@/features/tracking/gps-state";
 import type { Locale } from "@/i18n/routing";
 import { formatNumber, formatTime } from "@/lib/format";
 import { useAsync } from "@/lib/hooks/use-async";
@@ -20,15 +21,41 @@ import { LiveBusList } from "./live-bus-list";
 /** Positions move every few seconds; the WebSocket replaces this once the server has it. */
 const REFRESH_MS = 10_000;
 
-const Filter = { All: "all", Road: "road", Late: "late", Alerts: "alerts" } as const;
+const Filter = {
+  All: "all",
+  Road: "road",
+  Late: "late",
+  Alerts: "alerts",
+  Gps: "gps",
+} as const;
 type Filter = (typeof Filter)[keyof typeof Filter];
 
-const KEEP: Record<Filter, (bus: LiveBus) => boolean> = {
-  [Filter.All]: () => true,
-  [Filter.Road]: (bus) => bus.status === LiveBusStatus.OnTheRoad,
-  [Filter.Late]: (bus) => bus.delay_minutes !== null,
-  [Filter.Alerts]: (bus) => bus.sos_open,
-};
+/**
+ * A bus on the road whose GPS device hasn't reported for over 5 minutes. Judged against the
+ * server's `generated_at`, so a slow phone clock can't hide it.
+ */
+function isGpsOffline(bus: LiveBus, now: number): boolean {
+  return (
+    bus.status === LiveBusStatus.OnTheRoad &&
+    bus.position !== null &&
+    gpsStateOf(bus.position.recorded_at, now) === GpsState.Offline
+  );
+}
+
+function keepFor(filter: Filter, now: number): (bus: LiveBus) => boolean {
+  switch (filter) {
+    case Filter.Road:
+      return (bus) => bus.status === LiveBusStatus.OnTheRoad;
+    case Filter.Late:
+      return (bus) => bus.delay_minutes !== null;
+    case Filter.Alerts:
+      return (bus) => bus.sos_open;
+    case Filter.Gps:
+      return (bus) => isGpsOffline(bus, now);
+    default:
+      return () => true;
+  }
+}
 
 /** Every bus on one map, for the Transportation office. */
 export function LivePage() {
@@ -89,7 +116,8 @@ function LiveView({
   const t = useTranslations("desk.ops.live");
   const locale = useLocale() as Locale;
   const number = (value: number) => formatNumber(value, locale);
-  const shown = live.items.filter(KEEP[filter]);
+  const now = Date.parse(live.generated_at);
+  const shown = live.items.filter(keepFor(filter, now));
   const selected = live.items.find((bus) => bus.line.line_id === selectedId) ?? null;
   const pins = useMemo<FleetMapBus[]>(
     () =>
@@ -101,18 +129,25 @@ function LiveView({
                 code: bus.line.code,
                 label: t("pinLabel", { code: bus.line.code, plate: bus.bus.plate }),
                 position: bus.position,
-                alert: bus.sos_open ? "sos" : bus.delay_minutes ? "late" : null,
+                alert: bus.sos_open
+                  ? "sos"
+                  : isGpsOffline(bus, now)
+                    ? "offline"
+                    : bus.delay_minutes
+                      ? "late"
+                      : null,
               },
             ]
           : [],
       ),
-    [shown, t],
+    [shown, t, now],
   );
   const allIdle = live.items.every((bus) => bus.status === LiveBusStatus.NoService);
   const counts = {
-    road: live.items.filter(KEEP[Filter.Road]).length,
-    late: live.items.filter(KEEP[Filter.Late]).length,
-    alerts: live.items.filter(KEEP[Filter.Alerts]).length,
+    road: live.items.filter(keepFor(Filter.Road, now)).length,
+    late: live.items.filter(keepFor(Filter.Late, now)).length,
+    alerts: live.items.filter(keepFor(Filter.Alerts, now)).length,
+    gps: live.items.filter(keepFor(Filter.Gps, now)).length,
   };
 
   return (
@@ -127,12 +162,20 @@ function LiveView({
             { value: Filter.Road, label: t("filters.road", { count: number(counts.road) }) },
             { value: Filter.Late, label: t("filters.late", { count: number(counts.late) }) },
             { value: Filter.Alerts, label: t("filters.alerts", { count: number(counts.alerts) }) },
+            ...(counts.gps > 0
+              ? [{ value: Filter.Gps, label: t("filters.gps", { count: number(counts.gps) }) }]
+              : []),
           ]}
         />
         <p className="text-caption text-ink-muted" aria-live="polite">
           {t("updatedAt", { time: updatedAt })}
         </p>
       </div>
+      {counts.gps > 0 ? (
+        <Alert tone={Tone.Warning} title={t("offlineWarning", { count: counts.gps })}>
+          {t("offlineWarningBody")}
+        </Alert>
+      ) : null}
       {counts.road === 0 ? (
         <Alert
           tone={Tone.Info}
@@ -151,10 +194,15 @@ function LiveView({
             onSelect={onSelect}
           />
           {selected ? (
-            <LiveBusCard bus={selected} onClose={() => onSelect(null)} onChanged={onChanged} />
+            <LiveBusCard
+              bus={selected}
+              now={now}
+              onClose={() => onSelect(null)}
+              onChanged={onChanged}
+            />
           ) : null}
         </div>
-        <LiveBusList buses={shown} selectedId={selectedId} onSelect={onSelect} />
+        <LiveBusList buses={shown} now={now} selectedId={selectedId} onSelect={onSelect} />
       </div>
     </div>
   );

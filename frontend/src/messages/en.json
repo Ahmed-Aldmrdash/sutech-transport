@@ -1134,6 +1134,16 @@
       "wholeTrip": "Whole trip",
       "fullScreen": "Full screen",
       "exitFullScreen": "Exit full screen"
+    },
+    "gps": {
+      "badge": {
+        "live": "GPS live",
+        "stale": "GPS late · {minutes} min",
+        "offline": "Device disconnected · {minutes} min"
+      },
+      "updatedAgo": "{minutes, plural, =0 {Location updated just now} one {Location updated # minute ago} other {Location updated # minutes ago}}",
+      "offlineTitle": "The bus's location isn't updating right now",
+      "offlineBody": "This is the last place its GPS device reported, {minutes} min ago. It updates again as soon as the device reconnects."
     }
   },
   "parent": {
@@ -2346,7 +2356,54 @@
           "spare": "At the garage"
         }
       },
-      "viewOnly": "View only. Abu El Hol's team answers this request; you see what they send."
+      "viewOnly": "View only. Abu El Hol's team answers this request; you see what they send.",
+      "drivers": {
+        "addButton": "New driver",
+        "editButton": "Edit",
+        "changeButton": "Change driver",
+        "actions": "Driver",
+        "driver": "Driver",
+        "license": "Licence",
+        "licenseValue": "{number} · until {date}",
+        "licenseExpiring": "Licence ends {date}",
+        "licenseExpired": "Licence ended {date}",
+        "editedByCompany": "Edited by Abu El Hol · {at}",
+        "sparesTitle": "Spare drivers",
+        "sparesLead": "Drivers with no bus of their own. The Transportation office can send them for the day; you can put one on a bus.",
+        "noSpares": "No spare drivers.",
+        "editTitle": "Edit {name}",
+        "editLead": "The driver keeps their bus and line. Students on that line see the new name and mobile.",
+        "addTitle": "New spare driver",
+        "addLead": "They join the spare drivers, without a bus.",
+        "nameAr": "Name in Arabic",
+        "nameEn": "Name in English",
+        "phone": "Mobile",
+        "phoneHint": "11 digits, starting 010, 011, 012 or 015.",
+        "licenseNumber": "Licence number",
+        "licenseExpiresOn": "Licence valid until",
+        "save": "Save",
+        "cancel": "Cancel",
+        "saved": "{name}'s details saved",
+        "added": "{name} added to the spare drivers",
+        "changeTitle": "Change the driver of {plate}",
+        "changeLead": "{name} becomes a spare driver. The bus keeps its line.",
+        "newDriver": "New driver",
+        "pickDriver": "Choose a spare driver",
+        "changeConfirm": "Change driver",
+        "changed": "Bus {plate} has a new driver",
+        "errors": {
+          "required": "Fill this in.",
+          "phone": "Enter an Egyptian mobile: 11 digits starting 010, 011, 012 or 015.",
+          "PHONE_TAKEN": "Another driver already has this mobile.",
+          "DRIVER_BUSY": "This driver drives another bus today. Try again tomorrow.",
+          "DRIVER_NOT_FOUND": "This driver no longer exists. Reload the page.",
+          "BUS_NOT_FOUND": "This bus no longer exists. Reload the page.",
+          "DRIVER_NOT_SPARE": "Pick a spare driver without a bus.",
+          "network": "No connection. Try again.",
+          "invalid": "Some details aren't right. Check them and try again.",
+          "generic": "Something went wrong. Try again."
+        }
+      }
     },
     "sg": {
       "title": "Secretary General",
@@ -2466,6 +2523,11 @@
             "label": "Events waiting",
             "waiting": "Abu El Hol hasn't answered yet",
             "none": "All answered"
+          },
+          "gps_offline": {
+            "label": "GPS disconnected",
+            "waiting": "Buses on the road with no location",
+            "none": "Every device reporting"
           }
         }
       },
@@ -2481,7 +2543,8 @@
           "all": "All ({count})",
           "road": "On the road ({count})",
           "late": "Late ({count})",
-          "alerts": "SOS ({count})"
+          "alerts": "SOS ({count})",
+          "gps": "Device disconnected ({count})"
         },
         "updatedAt": "Updated at {time}. Updates on its own every 10 seconds.",
         "noneShown": "No bus matches this filter.",
@@ -2510,7 +2573,10 @@
         "noServiceTitle": "No buses today",
         "noServiceBody": "Buses run Sunday to Thursday. The map fills in once the morning trips start.",
         "noneOnRoadTitle": "No bus is on the road right now",
-        "noneOnRoadBody": "Morning trips start at the first stop of each line (from 6:00). Buses show here as soon as they leave."
+        "noneOnRoadBody": "Morning trips start at the first stop of each line (from 6:00). Buses show here as soon as they leave.",
+        "gps": "GPS device",
+        "offlineWarning": "{count, plural, one {# bus on the road has a disconnected GPS device} other {# buses on the road have a disconnected GPS device}}",
+        "offlineWarningBody": "No location for more than 5 minutes. Call the driver to check on the bus."
       },
       "lines": {
         "title": "Lines",
@@ -2844,7 +2910,8 @@
           "timetable": "Timetable",
           "booking": "Booking",
           "discipline": "Discipline",
-          "lines": "Lines"
+          "lines": "Lines",
+          "fleet": "Drivers"
         },
         "actions": {
           "payment_approved": "Approved a receipt",
@@ -2877,7 +2944,10 @@
           "discipline_lifted": "lifted a penalty",
           "line_created": "added a line",
           "line_deleted": "deleted a line",
-          "lines_merged": "merged lines"
+          "lines_merged": "merged lines",
+          "driver_updated": "Edited a driver",
+          "driver_added": "Added a driver",
+          "bus_driver_changed": "Changed a bus's driver"
         }
       }
     }

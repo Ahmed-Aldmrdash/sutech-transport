@@ -62,3 +62,16 @@ export function mockPathOf(lineId: string): GeoPoint[] {
   if (!road) return mockWaypointsOf(lineId);
   return road.map(([lat, lng]) => ({ lat, lng }));
 }
+
+/**
+ * Mock only: the GPS device on line 10's bus stopped reporting 7 minutes ago, so the demo
+ * shows a disconnected device (grey pin, warning) next to the live ones.
+ */
+const OFFLINE_DEMO_LINE = "ln_10";
+const OFFLINE_DEMO_MS = 7 * 60_000;
+const LIVE_LAG_MS = 3000;
+
+/** How long ago the line's device last reported. */
+export function mockGpsLagMs(lineId: string): number {
+  return lineId === OFFLINE_DEMO_LINE ? OFFLINE_DEMO_MS : LIVE_LAG_MS;
+}

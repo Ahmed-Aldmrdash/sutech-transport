@@ -2,6 +2,7 @@
 
 import { BusFront, Gauge, MapPinOff } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
+import { Alert } from "@/components/ui/alert";
 import { Badge, LiveDot } from "@/components/ui/badge";
 import { Card, CardBody } from "@/components/ui/card";
 import { Tone } from "@/components/ui/tone";
@@ -11,11 +12,15 @@ import { TripStatus } from "@/features/trips/schema";
 import type { Locale } from "@/i18n/routing";
 import { isMockMode } from "@/lib/config";
 import { formatNumber, formatTime } from "@/lib/format";
+import { useNow } from "@/lib/hooks/use-now";
+import { GpsState, gpsAgeMinutes, gpsStateOf } from "../gps-state";
 import { type LiveTrip } from "../schema";
 import { BusMap } from "./bus-map";
 import { type TrackingAudience } from "./tracking-panel";
 
 const MS_PER_MINUTE = 60_000;
+/** How often "updated 3 minutes ago" moves on between readings. */
+const AGE_TICK_MS = 15_000;
 
 export function LiveTripView({ trip, audience }: { trip: LiveTrip; audience: TrackingAudience }) {
   const t = useTranslations("tracking");
@@ -26,6 +31,11 @@ export function LiveTripView({ trip, audience }: { trip: LiveTrip; audience: Tra
   const time = trip.eta_minutes === null ? "" : durationLabel(trip.eta_minutes * MS_PER_MINUTE);
   const isMoving = trip.status === TripStatus.Approaching || trip.status === TripStatus.PassedStop;
   const position = trip.position;
+  const now = useNow(AGE_TICK_MS);
+  // Judged on this device's clock against the fix's time, so a silent GPS device shows.
+  const gps = position ? gpsStateOf(position.recorded_at, now) : null;
+  const ageMinutes = position ? gpsAgeMinutes(position.recorded_at, now) : 0;
+  const isOffline = isMoving && gps === GpsState.Offline;
 
   return (
     <div className="flex flex-col gap-5">
@@ -62,11 +72,16 @@ export function LiveTripView({ trip, audience }: { trip: LiveTrip; audience: Tra
           </div>
           <div className="flex flex-wrap gap-x-5 gap-y-1 text-caption text-ink-muted">
             {position ? (
-              <span>{t("updated", { time: formatTime(position.recorded_at, locale) })}</span>
+              <span
+                className={gps === GpsState.Live ? undefined : "font-bold text-warning-text"}
+                title={t("updated", { time: formatTime(position.recorded_at, locale) })}
+              >
+                {t("gps.updatedAgo", { minutes: ageMinutes })}
+              </span>
             ) : (
               <span>{t("noFix")}</span>
             )}
-            {position && isMoving ? (
+            {position && isMoving && !isOffline ? (
               <span className="inline-flex items-center gap-1">
                 <Gauge aria-hidden="true" className="size-3.5" />
                 {t("speed", { speed: formatNumber(position.speed_kmh, locale) })}
@@ -76,6 +91,11 @@ export function LiveTripView({ trip, audience }: { trip: LiveTrip; audience: Tra
         </CardBody>
       </Card>
 
+      {isOffline ? (
+        <Alert tone={Tone.Warning} title={t("gps.offlineTitle")}>
+          {t("gps.offlineBody", { minutes: formatNumber(ageMinutes, locale) })}
+        </Alert>
+      ) : null}
       <BusMap
         bus={position ? { lat: position.lat, lng: position.lng, heading: position.heading } : null}
         trail={trip.trail}
