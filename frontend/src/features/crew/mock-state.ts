@@ -10,7 +10,7 @@ import {
   findMockLine,
 } from "@/features/lines/mock-builders";
 import { type MockLineSource } from "@/features/lines/mock-lines";
-import { allMockLines, storedFillersOf } from "@/features/lines/mock-lines-state";
+import { allMockLines, findStoredMockLine } from "@/features/lines/mock-lines-state";
 import { bookingOnDate } from "@/features/requests/mock-riding-line";
 import { SubscriptionStatus } from "@/features/subscriptions/schema";
 import { DEMO_TRIP_MS } from "@/features/tracking/demo-trip";
@@ -169,7 +169,8 @@ export function findCrewTrip(tripId: string): MockCrewTrip | undefined {
   const match = /^trp_(.+)_(\d{4}-\d{2}-\d{2})_(out|ret)$/.exec(tripId);
   if (!match) return undefined;
   const [, lineId = "", date = "", kind] = match;
-  if (!findMockLine(lineId)) return undefined;
+  // An old trip stays readable after its line is deleted (its SOS record needs it).
+  if (!findStoredMockLine(lineId)) return undefined;
   return crewTripOf(lineId, date, kind === "out" ? TripDirection.Outbound : TripDirection.Return);
 }
 
@@ -419,12 +420,6 @@ export function mockRidersOf(line: MockLineSource, date = todayInCairo()): MockR
       isAccount: false,
     });
   }
-  // After a merge the line's made-up riders are stored (the moved ones keep their new seat).
-  const stored = storedFillersOf(line.lineId);
-  if (stored) {
-    riders.push(...stored.map((filler) => ({ ...filler, isAccount: false })));
-    return riders.sort(byStopThenName);
-  }
   // The seats the line still offers this term stay empty.
   const seats = MOCK_SEATS_BY_BUS[line.busType] - line.seatsAvailable;
   const stopCount = Math.max(1, line.stops.length);
@@ -444,11 +439,7 @@ export function mockRidersOf(line: MockLineSource, date = todayInCairo()): MockR
       isAccount: false,
     });
   }
-  return riders.sort(byStopThenName);
-}
-
-function byStopThenName(a: MockRider, b: MockRider): number {
-  return a.stopOrder - b.stopOrder || a.nameEn.localeCompare(b.nameEn);
+  return riders.sort((a, b) => a.stopOrder - b.stopOrder || a.nameEn.localeCompare(b.nameEn));
 }
 
 /** The rider's "not going" reason for the day, if they reported one. */

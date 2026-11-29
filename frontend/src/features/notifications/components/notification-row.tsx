@@ -71,7 +71,7 @@ const KIND_STYLE: Record<NotificationKind, string> = {
   [NotificationKind.TripStarted]: "bg-teal-soft text-teal-text",
   [NotificationKind.Discipline]: "bg-danger-soft text-danger-text",
   [NotificationKind.BookingWindow]: "bg-teal-soft text-teal-text",
-  [NotificationKind.LineChanged]: "bg-brand-soft text-brand",
+  [NotificationKind.LineChanged]: "bg-warning-soft text-warning-text",
 };
 
 export function NotificationRow({ item, onRead }: { item: AppNotification; onRead: () => void }) {

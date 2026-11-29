@@ -69,42 +69,60 @@ test("attendance, the live map and the buses open", async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test("the office adds a line and merges part of another into it", async ({ page }) => {
+test("the office adds a line and moves a stop into it", async ({ page }) => {
   const errors = watchForErrors(page);
   await page.goto("/en/admin/lines");
   await page.getByRole("link", { name: "New line" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "New line" })).toBeVisible();
-  await page.getByLabel("Line number").fill("90");
-  await page.getByLabel("Bus type").selectOption("large_bus");
-  await page.getByLabel("Name in Arabic", { exact: true }).first().fill("خط تجربة");
-  await page.getByLabel("Name in English", { exact: true }).first().fill("Test line");
-  await page.getByLabel("Plate").fill("ت ج ر 1234");
-  await page.getByLabel("Driver's name in Arabic").fill("سواق تجربة");
-  await page.getByLabel("Driver's name in English").fill("Test Driver");
-  await page.getByLabel("Driver's mobile").fill("01000009001");
-  const times = ["07:40", "07:55"];
-  for (const [index, time] of times.entries()) {
-    await page.getByLabel(`Stop ${index + 1}: pick-up`).fill(time);
+  // Saving an empty form points at what's missing.
+  await page.getByRole("button", { name: "Save line" }).click();
+  await expect(page.getByText("Fill this in.").first()).toBeVisible();
+  const fields: [RegExp, string][] = [
+    [/^Line code/, "99"],
+    [/^Line name \(Arabic\)/, "خط تجريبي"],
+    [/^Line name \(English\)/, "Trial line"],
+    [/^Plate/, "ت ج ر 1099"],
+    [/^Driver's mobile/, "01000009901"],
+    [/^Driver's name \(Arabic\)/, "سواق تجريبي"],
+    [/^Driver's name \(English\)/, "Trial Driver"],
+  ];
+  for (const [label, value] of fields) await page.getByLabel(label).fill(value);
+  await page.getByLabel(/^Bus type/).selectOption("large_bus");
+  for (const [number, time] of [
+    [1, "06:40"],
+    [2, "07:05"],
+  ] as const) {
+    const stop = page.getByRole("group", { name: `Stop ${number}` });
+    await stop.getByLabel(/^Pick-up time/).fill(time);
+    await stop.getByLabel(/^Stop name \(Arabic\)/).fill(`محطة ${number}`);
+    await stop.getByLabel(/^Stop name \(English\)/).fill(`Trial stop ${number}`);
   }
-  const arabic = page.getByRole("list").getByLabel("Name in Arabic");
-  const english = page.getByRole("list").getByLabel("Name in English");
-  await arabic.nth(0).fill("محطة أ");
-  await english.nth(0).fill("Stop A");
-  await arabic.nth(1).fill("محطة ب");
-  await english.nth(1).fill("Stop B");
-  await page.getByRole("button", { name: "Save the line" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "Line 90 · Test line" })).toBeVisible();
+  await expectNoSidewaysScroll(page);
+  await page.getByRole("button", { name: "Save line" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Line 99 · Trial line" })).toBeVisible();
 
-  await page.goto("/en/admin/lines/merge?from=ln_07");
-  await page.getByLabel("Into").selectOption({ label: "Line 90 · Test line" });
-  await page.getByText("Some stops").click();
-  await page.getByText(/^2\. El Shams Square/).click();
+  // A line with subscribers isn't deleted: the dialog offers to merge it instead.
+  await page.goto("/en/admin/lines/ln_07");
+  await page.getByRole("button", { name: "Delete line" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel(/Type the line code/).fill("7");
+  await dialog.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(dialog.getByText("This line has subscribers.")).toBeVisible();
+  await dialog.getByRole("link", { name: "Merge it" }).click();
+
+  await expect(page.getByRole("heading", { level: 1, name: "Merge two lines" })).toBeVisible();
+  await expect(page.getByLabel(/^Move from/)).toHaveValue("ln_07");
+  const into = page.getByLabel(/^Into/);
+  const added = await into.locator("option", { hasText: "Line 99" }).getAttribute("value");
+  await into.selectOption(added ?? "");
+  await page.getByLabel("Some stops only").check();
+  await page.getByRole("checkbox").first().check();
   await page.getByRole("button", { name: "Preview" }).click();
-  await expect(page.getByText(/Everyone fits/)).toBeVisible();
+  await expect(page.getByText("Students moving", { exact: true })).toBeVisible();
   await expectNoSidewaysScroll(page);
   await page.getByRole("button", { name: "Merge", exact: true }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Merge", exact: true }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "Line 90 · Test line" })).toBeVisible();
-  await expect(page.getByRole("cell", { name: "El Shams Square" }).first()).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Line 99 · Trial line" })).toBeVisible();
+  await expectNoSidewaysScroll(page);
   expect(errors).toEqual([]);
 });

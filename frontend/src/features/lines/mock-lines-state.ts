@@ -1,33 +1,25 @@
 import { MockStorage, StoredMap } from "@/lib/api/mock/stored-map";
 import { MOCK_LINES, type MockDriverSource, type MockLineSource } from "./mock-lines";
 
-/**
- * Mock only: what the Transportation office and Abu El Hol changed on the university's lines
- * (lines added, deleted or merged, a line's driver edited). Kept in localStorage like the rest
- * of the mock, laid over the fixed list in `mock-lines.ts`. Every mock reads lines through
- * `allMockLines()` / `findMockLine()`, never `MOCK_LINES` directly.
- */
+/** What the office changes on a line: its stops after a merge, its driver's details. */
+type MockLineEdit = Partial<Omit<MockLineSource, "lineId">>;
 
-/** A made-up rider who fills a seat; stored once a merge moves them between lines. */
-export interface MockStoredFiller {
-  studentId: string;
-  nameAr: string;
-  nameEn: string;
-  identifier: string;
-  stopOrder: number;
+/** Everything saved about one line, on top of the university's file (mock-lines.ts). */
+interface StoredLine {
+  /** A line the office added: the whole line. */
+  added?: MockLineSource;
+  edit?: MockLineEdit;
+  deleted?: boolean;
 }
 
-interface MockLineChange {
-  /** The line as it now is (a whole new line, or a changed university line). */
-  line?: MockLineSource;
-  /** A line the office added (not in the university's list). */
-  added?: boolean;
-  deleted?: boolean;
-  /**
-   * Once a merge touched the line, its made-up riders are kept here instead of being made up
-   * from the free-seat count, so the ones who moved stay on their new line.
-   */
-  fillers?: MockStoredFiller[];
+/** A student the office moved to another line by merging, for their notification. */
+interface MockLineMove {
+  moveId: string;
+  userId: string;
+  at: number;
+  lineCode: string;
+  /** The stop they ride from now: its time and names. */
+  stop: { time: string; nameAr: string; nameEn: string };
 }
 
 /**
@@ -44,20 +36,8 @@ export interface MockDriverRecord extends MockDriverSource {
   added?: boolean;
 }
 
-/** A rider a merge moved to another line, for their (and their guardians') notification. */
-interface MockLineMove {
-  moveId: string;
-  at: number;
-  fromCode: string;
-  toLineId: string;
-  toCode: string;
-  toName: { ar: string; en: string };
-  stopName: { ar: string; en: string };
-  pickupTime: string;
-}
-
-const changes = new StoredMap<MockLineChange>("sut.mock.lines", MockStorage.Local);
-const moves = new StoredMap<MockLineMove[]>("sut.mock.line-moves", MockStorage.Local);
+const saved = new StoredMap<StoredLine>("sut.mock.lines", MockStorage.Local);
+const moves = new StoredMap<MockLineMove>("sut.mock.line-moves", MockStorage.Local);
 const drivers = new StoredMap<MockDriverRecord>("sut.mock.drivers", MockStorage.Local);
 
 export const lineDriverId = (lineId: string) => `drv_${lineId}`;
@@ -78,15 +58,7 @@ export function addedDriverIds(): string[] {
     .map(([id]) => id);
 }
 
-export function recordLineMove(userId: string, move: MockLineMove): void {
-  moves.set(userId, [...(moves.get(userId) ?? []), move]);
-}
-
-export function lineMovesOf(userId: string): MockLineMove[] {
-  return moves.get(userId) ?? [];
-}
-
-/** The line as changed by the office, with its driver as Abu El Hol last saved them. */
+/** The line with its driver as Abu El Hol last saved them. */
 function withDriver(line: MockLineSource): MockLineSource {
   const record = drivers.get(lineDriverId(line.lineId));
   if (!record) return line;
@@ -94,53 +66,53 @@ function withDriver(line: MockLineSource): MockLineSource {
   return { ...line, driver: { nameAr, nameEn, phone } };
 }
 
-function applied(base: MockLineSource): MockLineSource {
-  return withDriver(changes.get(base.lineId)?.line ?? base);
+/**
+ * The lines as they are now: the file's lines plus the added ones, less the deleted ones, with
+ * every change applied. Read the lines through this, never MOCK_LINES.
+ */
+export function allMockLines(): readonly MockLineSource[] {
+  if (saved.size === 0 && drivers.size === 0) return MOCK_LINES;
+  const added = [...saved.values()].flatMap((item) => (item.added ? [item.added] : []));
+  return [...MOCK_LINES, ...added].flatMap((line) => {
+    const item = saved.get(line.lineId);
+    return item?.deleted ? [] : [withDriver({ ...line, ...item?.edit })];
+  });
 }
 
-/** Every line running this term, in the university's order, then the ones the office added. */
-export function allMockLines(): MockLineSource[] {
-  const lines = MOCK_LINES.filter((line) => !changes.get(line.lineId)?.deleted).map(applied);
-  for (const [lineId, change] of changes.entries()) {
-    if (change.added && !change.deleted && change.line && lineId === change.line.lineId) {
-      lines.push(withDriver(change.line));
-    }
-  }
-  return lines;
-}
-
-/** A running line by id (a deleted line is gone). */
-export function findMockLine(lineId: string): MockLineSource | undefined {
-  return allMockLines().find((line) => line.lineId === lineId);
-}
-
-export function isMockLineCodeTaken(code: string): boolean {
-  const wanted = code.trim().toLowerCase();
-  return allMockLines().some((line) => line.code.toLowerCase() === wanted);
+/**
+ * A line even after the office deleted it, for records made while it ran (requests,
+ * emergencies, violations). Never offer a line found only here.
+ */
+export function findStoredMockLine(lineId: string): MockLineSource | undefined {
+  const item = saved.get(lineId);
+  const line = item?.added ?? MOCK_LINES.find((source) => source.lineId === lineId);
+  return line ? withDriver({ ...line, ...item?.edit }) : undefined;
 }
 
 export function addMockLine(line: MockLineSource): void {
-  changes.set(line.lineId, { line, added: true, fillers: [] });
+  saved.set(line.lineId, { added: line });
+}
+
+export function editMockLine(lineId: string, edit: MockLineEdit): void {
+  const item = saved.get(lineId);
+  saved.set(lineId, { ...item, edit: { ...item?.edit, ...edit } });
 }
 
 export function deleteMockLine(lineId: string): void {
-  changes.set(lineId, { ...changes.get(lineId), deleted: true });
+  saved.set(lineId, { ...saved.get(lineId), deleted: true });
 }
 
-/** Saves a changed line (stops after a merge, its free seats) and its made-up riders. */
-export function saveMockLine(line: MockLineSource, fillers?: MockStoredFiller[]): void {
-  const before = changes.get(line.lineId);
-  changes.set(line.lineId, { ...before, line, ...(fillers ? { fillers } : {}) });
+export function saveLineMove(move: MockLineMove): void {
+  moves.set(move.moveId, move);
 }
 
-/** The line's made-up riders after a merge; undefined while they are still made up. */
-export function storedFillersOf(lineId: string): MockStoredFiller[] | undefined {
-  return changes.get(lineId)?.fillers;
+export function lineMovesOf(userId: string): MockLineMove[] {
+  return [...moves.values()].filter((move) => move.userId === userId);
 }
 
-/** Test helper: back to the university's lines. */
-export function resetMockLines(): void {
-  changes.clear();
+/** Test helper. */
+export function resetLinesMock(): void {
+  saved.clear();
   moves.clear();
   drivers.clear();
 }

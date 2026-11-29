@@ -4,16 +4,11 @@ import { Role } from "@/lib/auth/roles";
 import {
   attendanceQuerySchema,
   createLineBodySchema,
-  deleteLineResultSchema,
+  liveBusesSchema,
+  lineAttendanceSchema,
   mergeLinesBodySchema,
   mergePreviewSchema,
   mergeResultSchema,
-  type CreateLineBody,
-  type MergeLinesBody,
-  type MergePreview,
-  type MergeResult,
-  liveBusesSchema,
-  lineAttendanceSchema,
   opsDayQuerySchema,
   opsFleetSchema,
   opsLineDetailSchema,
@@ -25,8 +20,12 @@ import {
   opsStudentsSchema,
   studentsQuerySchema,
   type AttendanceQuery,
+  type CreateLineBody,
   type LineAttendance,
   type LiveBuses,
+  type MergeLinesBody,
+  type MergePreview,
+  type MergeResult,
   type OpsDayQuery,
   type OpsFleet,
   type OpsLineDetail,
@@ -39,6 +38,8 @@ import {
 
 const TAG = "operations";
 const TRANSPORT = [Role.SuperAdmin, Role.Transport];
+/** Adding, deleting and merging lines: the Transportation office only (the super admin views). */
+const TRANSPORT_ONLY = [Role.Transport];
 /** The students pages: Transportation, and Student Affairs for discipline. */
 const STUDENT_DESKS = [Role.Transport, Role.StudentAffairs, Role.SuperAdmin];
 
@@ -49,7 +50,7 @@ export const getOpsOverviewEndpoint = defineEndpoint({
   summary:
     "The Transportation office's home: the same day view as the Secretary General's " +
     "(riding per line, delays, SOS, event buses) plus `queues`, what waits for the office " +
-    "now (`gps_offline`: buses on the road whose device hasn't reported for over 5 min). `date` defaults to today; up to 31 days back. Errors: DATE_INVALID (422).",
+    "now. `date` defaults to today; up to 31 days back. Errors: DATE_INVALID (422).",
   tag: TAG,
   access: TRANSPORT,
   query: opsDayQuerySchema,
@@ -63,11 +64,7 @@ export const getLiveBusesEndpoint = defineEndpoint({
   summary:
     "Every line's bus this morning on one map: latest GPS fix, the last stop passed, share " +
     "of the trip done, riders scanned, the crew's delay and any open SOS. After the first " +
-    "read, follow `bus.location` on the WebSocket (the app re-reads every 10 s until then). " +
-    "GPS: the bus's device sends a fix every 5-10 s; the server pushes `bus.location` " +
-    "{ trip_id, lat, lng, heading, speed_kmh, recorded_at } and keeps the last fix when the " +
-    "device goes quiet (never drops `position`). The app judges freshness from `recorded_at`: " +
-    "under 2 min live, 2-5 min late, over 5 min disconnected (grey pin, warning).",
+    "read, follow `bus.location` on the WebSocket (the app re-reads every 10 s until then).",
   tag: TAG,
   access: TRANSPORT,
   response: liveBusesSchema,
@@ -96,6 +93,81 @@ export const getOpsLineEndpoint = defineEndpoint({
   access: TRANSPORT,
   params: opsLineParamsSchema,
   response: opsLineDetailSchema,
+});
+
+export const createLineEndpoint = defineEndpoint({
+  id: "ops.createLine",
+  method: HttpMethod.Post,
+  path: "/admin/lines",
+  summary:
+    "Adds a line: a unique `code`, its name in Arabic and English, the bus type and plate, " +
+    "the driver (names in both languages and a phone) and its stops in order, at least two, " +
+    "each with a pickup time and a name in both languages. The times only go up from one stop " +
+    "to the next and are before the 08:30 campus arrival. The new line appears at once on every student's lines list. Only the " +
+    "Transportation office can add a line; the super admin can only view. Errors: " +
+    "LINE_CODE_TAKEN (409), STOPS_NOT_IN_ORDER (422), FORBIDDEN (403).",
+  tag: TAG,
+  access: TRANSPORT_ONLY,
+  idempotent: true,
+  body: createLineBodySchema,
+  response: opsLineDetailSchema,
+});
+
+export const deleteLineEndpoint = defineEndpoint({
+  id: "ops.deleteLine",
+  method: HttpMethod.Delete,
+  path: "/admin/lines/{line_id}",
+  summary:
+    "Deletes a line. Refused while the line has subscribers (reserved, in payment review " +
+    "or active): the office merges them into another line first. The app asks the office " +
+    "to type the line's code before it sends this. Answers the lines list after the " +
+    "delete. Only the Transportation office; the super admin can only view. Errors: " +
+    "LINE_NOT_FOUND (404), LINE_HAS_SUBSCRIBERS (409), FORBIDDEN (403).",
+  tag: TAG,
+  access: TRANSPORT_ONLY,
+  idempotent: true,
+  params: opsLineParamsSchema,
+  response: opsLinesSchema,
+});
+
+export const previewMergeLinesEndpoint = defineEndpoint({
+  id: "ops.previewMerge",
+  method: HttpMethod.Post,
+  path: "/admin/lines/merge/preview",
+  summary:
+    "What a merge of two lines would do, without doing it: how many students move, the " +
+    "seats of the line receiving them, its subscribers after the merge and whether they " +
+    "fit (`fits`). `mode` is `full` (every stop and every subscriber of `from_line_id` " +
+    "moves) or `partial` (only the stops in `stop_orders`, with their students; choosing " +
+    "every stop is a full merge). Subscribers are everyone holding a seat: reserved, in " +
+    "payment review or active. Errors: LINE_NOT_FOUND (404), SAME_LINE (422), " +
+    "NO_STOPS_CHOSEN (422), FORBIDDEN (403).",
+  tag: TAG,
+  access: TRANSPORT_ONLY,
+  body: mergeLinesBodySchema,
+  response: mergePreviewSchema,
+});
+
+export const mergeLinesEndpoint = defineEndpoint({
+  id: "ops.mergeLines",
+  method: HttpMethod.Post,
+  path: "/admin/lines/merge",
+  summary:
+    "Merges `from_line_id` into `into_line_id`. Full: all its stops join the other line, " +
+    "ordered by pickup time, all its subscribers move to the other line on the same " +
+    "stops, and the line is deleted. Partial: only the chosen stops and their students " +
+    "move and the line keeps its other stops (choosing every stop is a full merge). Every " +
+    "student who moved, and their guardian, gets a `line_changed` notification with the " +
+    "new line, stop and time. Refused when the line receiving them would have more " +
+    "subscribers than seats. A line change request for a stop that moved follows it. " +
+    "Logged in the audit log. Only the Transportation office; " +
+    "the super admin can only view. Errors: LINE_NOT_FOUND (404), SAME_LINE (422), " +
+    "NO_STOPS_CHOSEN (422), NOT_ENOUGH_SEATS (409), FORBIDDEN (403).",
+  tag: TAG,
+  access: TRANSPORT_ONLY,
+  idempotent: true,
+  body: mergeLinesBodySchema,
+  response: mergeResultSchema,
 });
 
 export const getLineAttendanceEndpoint = defineEndpoint({
@@ -153,74 +225,6 @@ export const getOpsFleetEndpoint = defineEndpoint({
   response: opsFleetSchema,
 });
 
-/** Adding, deleting and merging lines: the Transportation office only (the super admin watches). */
-const LINE_EDITORS = [Role.Transport];
-
-export const createLineEndpoint = defineEndpoint({
-  id: "ops.lines.create",
-  method: HttpMethod.Post,
-  path: "/admin/lines",
-  summary:
-    "Add a line: number (unique among running lines), name in Arabic and English, bus type, " +
-    "plate, driver (names + mobile 01[0125]XXXXXXXX) and 2 to 30 stops in order with rising " +
-    "pick-up times (the campus stop is implied). Seats come from the bus type; the line opens " +
-    "empty. Logged as line_created. Errors: LINE_CODE_TAKEN (409), STOPS_NOT_IN_ORDER (422).",
-  tag: TAG,
-  access: LINE_EDITORS,
-  idempotent: true,
-  body: createLineBodySchema,
-  response: opsLineDetailSchema,
-});
-
-export const deleteLineEndpoint = defineEndpoint({
-  id: "ops.lines.delete",
-  method: HttpMethod.Delete,
-  path: "/admin/lines/{line_id}",
-  summary:
-    "Delete a line with no subscribers and no held bookings (merge them into another line " +
-    "first). Its past trips stay in the reports. Logged as line_deleted. Errors: " +
-    "LINE_NOT_FOUND (404), LINE_HAS_SUBSCRIBERS (409).",
-  tag: TAG,
-  access: LINE_EDITORS,
-  idempotent: true,
-  params: opsLineParamsSchema,
-  response: deleteLineResultSchema,
-});
-
-const MERGE_RULES =
-  "`full` moves every stop of `from_line_id` and its subscribers to `into_line_id` (stops " +
-  "sorted by pick-up time, each student keeps their stop) and deletes the first line. " +
-  "`partial` moves only `stop_orders` with their students; choosing every stop is a full " +
-  "merge. Refused when the moving students don't fit the bus of the line merged into.";
-
-export const previewMergeEndpoint = defineEndpoint({
-  id: "ops.lines.mergePreview",
-  method: HttpMethod.Post,
-  path: "/admin/lines/merge/preview",
-  summary:
-    `What a merge would do, changing nothing. ${MERGE_RULES} Errors: LINE_NOT_FOUND (404), ` +
-    "SAME_LINE, NO_STOPS_CHOSEN (422).",
-  tag: TAG,
-  access: LINE_EDITORS,
-  body: mergeLinesBodySchema,
-  response: mergePreviewSchema,
-});
-
-export const mergeLinesEndpoint = defineEndpoint({
-  id: "ops.lines.merge",
-  method: HttpMethod.Post,
-  path: "/admin/lines/merge",
-  summary:
-    `Merge two lines. ${MERGE_RULES} Every student moved and their guardians get a ` +
-    "line_changed notification (new line, stop and pick-up time). Logged as lines_merged. " +
-    "Errors: LINE_NOT_FOUND (404), SAME_LINE, NO_STOPS_CHOSEN, NOT_ENOUGH_SEATS (422).",
-  tag: TAG,
-  access: LINE_EDITORS,
-  idempotent: true,
-  body: mergeLinesBodySchema,
-  response: mergeResultSchema,
-});
-
 export function getOpsOverview(
   query: OpsDayQuery = {},
   options?: RequestOptions,
@@ -238,6 +242,25 @@ export function listOpsLines(options?: RequestOptions): Promise<OpsLines> {
 
 export function getOpsLine(lineId: string, options?: RequestOptions): Promise<OpsLineDetail> {
   return callEndpoint(getOpsLineEndpoint, { params: { line_id: lineId } }, options);
+}
+
+export function createLine(body: CreateLineBody, options?: RequestOptions): Promise<OpsLineDetail> {
+  return callEndpoint(createLineEndpoint, { body }, options);
+}
+
+export function deleteLine(lineId: string, options?: RequestOptions): Promise<OpsLines> {
+  return callEndpoint(deleteLineEndpoint, { params: { line_id: lineId } }, options);
+}
+
+export function previewMergeLines(
+  body: MergeLinesBody,
+  options?: RequestOptions,
+): Promise<MergePreview> {
+  return callEndpoint(previewMergeLinesEndpoint, { body }, options);
+}
+
+export function mergeLines(body: MergeLinesBody, options?: RequestOptions): Promise<MergeResult> {
+  return callEndpoint(mergeLinesEndpoint, { body }, options);
 }
 
 export function getLineAttendance(
@@ -265,34 +288,15 @@ export function getOpsFleet(options?: RequestOptions): Promise<OpsFleet> {
   return callEndpoint(getOpsFleetEndpoint, {}, options);
 }
 
-export function createLine(body: CreateLineBody, options?: RequestOptions): Promise<OpsLineDetail> {
-  return callEndpoint(createLineEndpoint, { body }, options);
-}
-
-export function deleteLine(lineId: string, options?: RequestOptions): Promise<{ deleted: true }> {
-  return callEndpoint(deleteLineEndpoint, { params: { line_id: lineId } }, options);
-}
-
-export function previewMerge(
-  body: MergeLinesBody,
-  options?: RequestOptions,
-): Promise<MergePreview> {
-  return callEndpoint(previewMergeEndpoint, { body }, options);
-}
-
-export function mergeLines(body: MergeLinesBody, options?: RequestOptions): Promise<MergeResult> {
-  return callEndpoint(mergeLinesEndpoint, { body }, options);
-}
-
 export const opsDeskEndpoints = [
-  createLineEndpoint,
-  deleteLineEndpoint,
-  previewMergeEndpoint,
-  mergeLinesEndpoint,
   getOpsOverviewEndpoint,
   getLiveBusesEndpoint,
   listOpsLinesEndpoint,
   getOpsLineEndpoint,
+  createLineEndpoint,
+  deleteLineEndpoint,
+  previewMergeLinesEndpoint,
+  mergeLinesEndpoint,
   getLineAttendanceEndpoint,
   listOpsStudentsEndpoint,
   getOpsStudentEndpoint,

@@ -5,7 +5,7 @@ import { login, requestOtp } from "@/features/auth/api";
 import { resetAuthMock } from "@/features/auth/mock";
 import { resetCrewMock } from "@/features/crew/mock-state";
 import { getLine } from "@/features/lines/api";
-import { resetMockLines } from "@/features/lines/mock-lines-state";
+import { resetLinesMock } from "@/features/lines/mock-lines-state";
 import { getOpsFleet } from "@/features/ops-desk/api";
 import { ServerErrorCode, isApiError, type ApiError } from "@/lib/api/errors";
 import { tokenStore } from "@/lib/api/token-store";
@@ -36,7 +36,7 @@ const LINE_7_DRIVER = "drv_ln_07";
 beforeEach(() => {
   resetAuthMock();
   resetCrewMock();
-  resetMockLines();
+  resetLinesMock();
   resetAudit();
 });
 afterEach(() => tokenStore.set(null));

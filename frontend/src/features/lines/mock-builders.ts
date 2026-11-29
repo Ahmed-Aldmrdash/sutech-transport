@@ -1,5 +1,5 @@
 import {
-  SEATS_BY_BUS_TYPE,
+  BusType,
   type Bus,
   type Line,
   type LineDetail,
@@ -7,7 +7,7 @@ import {
   type Stop,
 } from "./schema";
 import { type MockLineSource } from "./mock-lines";
-export { findMockLine } from "./mock-lines-state";
+import { allMockLines } from "./mock-lines-state";
 import { mockReturnTime } from "./mock-timetable";
 
 /** One term on any line costs 15,000 EGP (registration letter, Fall 2026). */
@@ -19,12 +19,21 @@ export const MOCK_TERM_PRICE_PIASTERS = 1_500_000;
  */
 export const MOCK_CAMPUS_ARRIVAL = { from: "08:30", to: "08:30" } as const;
 
-/** Seats by bus type: the one table in `schema.ts`. */
-export const MOCK_SEATS_BY_BUS = SEATS_BY_BUS_TYPE;
+/** Seats by bus type. Estimates until the bus company sends the exact count per bus. */
+export const MOCK_SEATS_BY_BUS: Record<BusType, number> = {
+  [BusType.Minibus]: 14,
+  [BusType.Coaster]: 21,
+  [BusType.Midibus]: 33, // TODO: confirm with the transport office (not mentioned in the 2026-11-22 meeting)
+  [BusType.LargeBus]: 50,
+};
 
 /** Picks the Arabic or English text, as the server does from Accept-Language. */
 export function localized(language: string, arabic: string, english: string): string {
   return language === "en" ? english : arabic;
+}
+
+export function findMockLine(lineId: string): MockLineSource | undefined {
+  return allMockLines().find((line) => line.lineId === lineId);
 }
 
 export function mockStopId(lineId: string, order: number): string {

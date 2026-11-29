@@ -1,6 +1,6 @@
 "use client";
 
-import { Armchair, Combine, Plus, Route, UserRound, UsersRound } from "lucide-react";
+import { Armchair, Merge, Plus, Route, UserRound, UsersRound } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 import { ButtonLink } from "@/components/ui/button";
@@ -10,13 +10,13 @@ import { StatTile } from "@/components/ui/stat-tile";
 import { DataTable } from "@/components/ui/table";
 import { DeskListState } from "@/features/desk-kit/components/desk-list-state";
 import { CallLink } from "@/features/emergencies/components/sos-facts";
+import { useCanManageLines } from "@/features/emergencies/components/use-office-role";
 import { Link } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
 import { formatClockTime, formatNumber } from "@/lib/format";
 import { useAsync } from "@/lib/hooks/use-async";
 import { listOpsLines } from "../api";
 import type { OpsLine, OpsLines } from "../schema";
-import { useCanEditLines } from "./use-can-edit-lines";
 
 /** Every line with its bus, driver, stops and seats. A line opens its stops and riders. */
 export function LinesPage() {
@@ -26,25 +26,14 @@ export function LinesPage() {
   const [search, setSearch] = useState("");
   const number = (value: number) => formatNumber(value, locale);
   const needle = search.trim().toLowerCase();
-  const canEdit = useCanEditLines();
+  const canManage = useCanManageLines();
 
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
         title={t("title")}
         description={t("lead")}
-        actions={
-          canEdit ? (
-            <>
-              <ButtonLink href="/admin/lines/merge" variant="secondary" iconStart={<Combine />}>
-                {t("mergeButton")}
-              </ButtonLink>
-              <ButtonLink href="/admin/lines/new" iconStart={<Plus />}>
-                {t("newButton")}
-              </ButtonLink>
-            </>
-          ) : null
-        }
+        actions={canManage ? <LineActions /> : null}
       />
       <DeskListState state={state}>
         {(lines: OpsLines) => (
@@ -82,6 +71,20 @@ export function LinesPage() {
         )}
       </DeskListState>
     </div>
+  );
+}
+
+function LineActions() {
+  const t = useTranslations("desk.ops.lineAdmin");
+  return (
+    <>
+      <ButtonLink href="/admin/lines/new" iconStart={<Plus />}>
+        {t("new")}
+      </ButtonLink>
+      <ButtonLink href="/admin/lines/merge" variant="secondary" iconStart={<Merge />}>
+        {t("merge")}
+      </ButtonLink>
+    </>
   );
 }
 

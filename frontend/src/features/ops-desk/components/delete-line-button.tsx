@@ -9,91 +9,89 @@ import { ConfirmDialog } from "@/components/ui/dialog";
 import { TextField } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
 import { Tone } from "@/components/ui/tone";
+import { useCanManageLines } from "@/features/emergencies/components/use-office-role";
 import { useRouter } from "@/i18n/navigation";
+import { toLatinDigits } from "@/lib/format";
 import { useSubmit } from "@/lib/hooks/use-submit";
 import { deleteLine } from "../api";
-import { LineAdminErrorCode, type OpsLineDetail } from "../schema";
-import { useCanEditLines } from "./use-can-edit-lines";
+import { OpsErrorCode, type OpsLineDetail } from "../schema";
 
-const ERRORS = [LineAdminErrorCode.LineHasSubscribers] as const;
+const ERRORS = Object.values(OpsErrorCode);
 
-/**
- * Deletes a line with nobody on it. The office types the line's number to confirm; a line with
- * subscribers is refused with a way to merge them into another line first.
- */
+/** Delete a line, after typing its code. A line with subscribers is merged first. */
 export function DeleteLineButton({ line }: { line: OpsLineDetail }) {
-  const t = useTranslations("desk.ops.lines.delete");
-  const tErrors = useTranslations("desk.ops.lines.errors");
-  const router = useRouter();
+  const t = useTranslations("desk.ops.lineAdmin");
   const toast = useToast();
-  const canEdit = useCanEditLines();
+  const router = useRouter();
+  const canManage = useCanManageLines();
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState("");
+  const [mismatch, setMismatch] = useState(false);
   const { submit, isSending, serverError, clearServerError } = useSubmit(ERRORS);
-  if (!canEdit) return null;
+  const { code, line_id: lineId } = line.line;
+  if (!canManage) return null;
 
-  const code = line.line.code;
-  const matches = typed.trim().toLowerCase() === code.toLowerCase();
+  function close() {
+    setOpen(false);
+    setTyped("");
+    setMismatch(false);
+    clearServerError();
+  }
 
   async function confirm() {
-    if (!matches) return;
-    const done = await submit((idempotencyKey) =>
-      deleteLine(line.line.line_id, { idempotencyKey }),
-    );
+    if (toLatinDigits(typed.trim()).toLowerCase() !== code.toLowerCase()) {
+      setMismatch(true);
+      return;
+    }
+    const done = await submit((idempotencyKey) => deleteLine(lineId, { idempotencyKey }));
     if (!done) return;
-    setOpen(false);
-    toast.show({ title: t("done", { code }), tone: Tone.Success });
+    toast.show({ title: t("deleted", { code }), tone: Tone.Success });
     router.replace("/admin/lines");
   }
 
   return (
     <>
-      <Button
-        variant="danger"
-        iconStart={<Trash2 />}
-        onClick={() => {
-          setTyped("");
-          clearServerError();
-          setOpen(true);
-        }}
-      >
-        {t("button")}
+      <Button variant="danger" iconStart={<Trash2 />} onClick={() => setOpen(true)}>
+        {t("delete")}
       </Button>
       <ConfirmDialog
         open={open}
-        onClose={() => setOpen(false)}
+        onClose={close}
         onConfirm={() => void confirm()}
-        isConfirming={isSending}
+        title={t("deleteTitle", { code })}
+        description={t("deleteText")}
+        confirmLabel={t("deleteConfirm")}
         destructive
-        title={t("title", { code })}
-        description={t("body")}
-        confirmLabel={t("confirm")}
+        isConfirming={isSending}
       >
-        <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-3">
           <TextField
             label={t("typeCode", { code })}
             dir="ltr"
             autoComplete="off"
             value={typed}
-            error={typed && !matches ? t("codeMismatch") : undefined}
-            onChange={(event) => setTyped(event.target.value)}
+            error={mismatch ? t("codeMismatch") : undefined}
+            onChange={(event) => {
+              setTyped(event.target.value);
+              setMismatch(false);
+            }}
           />
-          {serverError === LineAdminErrorCode.LineHasSubscribers ? (
+          {serverError ? (
             <Alert
               tone={Tone.Danger}
-              title={tErrors(serverError)}
+              title={t(`errors.${serverError}`)}
               action={
-                <ButtonLink
-                  href={`/admin/lines/merge?from=${encodeURIComponent(line.line.line_id)}`}
-                  variant="secondary"
-                  size="sm"
-                >
-                  {t("mergeFirst")}
-                </ButtonLink>
+                serverError === OpsErrorCode.LineHasSubscribers ? (
+                  <ButtonLink
+                    href={`/admin/lines/merge?from=${encodeURIComponent(lineId)}`}
+                    variant="secondary"
+                    size="sm"
+                  >
+                    {t("goMerge")}
+                  </ButtonLink>
+                ) : undefined
               }
             />
-          ) : serverError ? (
-            <Alert tone={Tone.Danger} title={tErrors(serverError)} />
           ) : null}
         </div>
       </ConfirmDialog>

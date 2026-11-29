@@ -37,7 +37,7 @@ export const NotificationKind = {
   Discipline: "discipline",
   /** To students without a seat: booking opened or was extended. */
   BookingWindow: "booking_window",
-  /** To a rider and their guardians: the office merged their line into another (new stop and time). */
+  /** To the student and guardians: the office merged lines and moved the student's stop. */
   LineChanged: "line_changed",
 } as const;
 export type NotificationKind = (typeof NotificationKind)[keyof typeof NotificationKind];

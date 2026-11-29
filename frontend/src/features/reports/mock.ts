@@ -146,7 +146,7 @@ function periodOf(type: ReportType, from: string | undefined, to: string | undef
 }
 
 function linesOf(lineId: string | undefined): MockLineSource[] {
-  if (!lineId) return allMockLines();
+  if (!lineId) return [...allMockLines()];
   const line = findMockLine(lineId);
   if (!line) throw new MockHttpError(HTTP.NotFound, LineErrorCode.LineNotFound, "No such line.");
   return [line];

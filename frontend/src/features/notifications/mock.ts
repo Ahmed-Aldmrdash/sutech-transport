@@ -37,9 +37,10 @@ import {
   bookingWindowNotifications,
   crewNotifications,
   guardianDisciplineNotifications,
+  guardianLineMoves,
   studentDisciplineNotifications,
+  studentLineMoves,
 } from "./mock-new-events";
-import { guardianLineMoveNotifications, lineMoveNotifications } from "./mock-line-moves";
 import { NotificationKind, NotificationTarget, type AppNotification } from "./schema";
 
 const DEFAULT_PAGE_SIZE = 20;
@@ -423,7 +424,7 @@ function notificationsFor(userId: string, role: Role, language: string): AppNoti
           ...studentViolationNotifications(userId, language),
           ...studentDisciplineNotifications(userId, language),
           ...bookingWindowNotifications(userId, language),
-          ...lineMoveNotifications(userId, language),
+          ...studentLineMoves(userId, language),
         ]
       : []),
     // Staff: the same bus and booking news, their complaint answers, and nothing about
@@ -433,7 +434,7 @@ function notificationsFor(userId: string, role: Role, language: string): AppNoti
           ...requestNotifications(userId, language),
           ...busNearNotifications(userId, language, now),
           ...bookingWindowNotifications(userId, language),
-          ...lineMoveNotifications(userId, language),
+          ...studentLineMoves(userId, language),
         ]
       : []),
     ...(role === Role.Parent
@@ -443,7 +444,7 @@ function notificationsFor(userId: string, role: Role, language: string): AppNoti
           ...approvalNotifications(userId, language, now),
           ...guardianViolationNotifications(userId, language),
           ...guardianDisciplineNotifications(userId, language),
-          ...guardianLineMoveNotifications(userId, language),
+          ...guardianLineMoves(userId, language),
         ]
       : []),
     ...(role === Role.Driver || role === Role.Supervisor
