@@ -4,6 +4,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Header, Query
 from sqlalchemy.ext.asyncio import AsyncSession
+from app.modules.sos.dependencies import get_sos_gateway
 
 from app.db.session import get_db_session
 from app.modules.auth.dependencies import require_operation, require_same_origin

@@ -1,0 +1,1 @@
+"""GPS device ingestion: per-device authentication and the storage hook."""

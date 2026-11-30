@@ -10,6 +10,7 @@ from app.modules.auth.models import Account, AuthSession
 from app.modules.auth.service import SESSION_COOKIE, get_session_account
 from app.core.config import settings
 from app.security.csrf import CSRFError, validate_browser_origin
+from app.security.gps import GPS_INGEST_PATH
 from app.security.permissions import ENDPOINT_ROLES, ForbiddenRole, authorize_role
 
 
@@ -41,6 +42,17 @@ async def require_same_origin(request: Request) -> None:
             status_code=403,
             detail={"code": "CSRF_ORIGIN_REJECTED", "message": "Request origin is not allowed"},
         ) from exc
+
+
+async def csrf_for_unsafe_methods(request: Request) -> None:
+    """App-wide CSRF guard: register once with `FastAPI(dependencies=[Depends(...)])`.
+
+    Safe methods are skipped, and so is the GPS ingest route, which is authenticated by a
+    device signature and never by the browser session cookie.
+    """
+    if request.method in {"GET", "HEAD", "OPTIONS"} or request.url.path == GPS_INGEST_PATH:
+        return
+    await require_same_origin(request)
 
 
 def require_roles(*allowed_roles: str):
