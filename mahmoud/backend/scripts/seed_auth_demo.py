@@ -10,6 +10,7 @@ from app.db.session import SessionFactory, engine
 from app.modules.auth.models import Account, AuthSession, OTP  # noqa: F401 - register tables
 from app.modules.auth.service import normalize_identifier
 
+# These are existing made-up records from frontend/src/features/auth/mock-accounts.ts.
 DEMO_ACCOUNTS = [
     {
         "identifier": "240100101",
