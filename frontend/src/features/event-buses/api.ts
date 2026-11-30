@@ -235,7 +235,8 @@ export const changeBusDriverEndpoint = defineEndpoint({
   path: "/bus-company/buses/{bus_id}/driver",
   summary:
     "Abu El Hol makes a spare driver (no bus) the regular driver of a bus; the bus's driver " +
-    "becomes a spare. The bus keeps its line. Refused while either driver drives a " +
+    "becomes a spare. The bus keeps its line. Refused for a driver who is on another bus " +
+    "today (a line's driver on a day the lines run), and while either driver drives a " +
     "replacement today (DRIVER_BUSY, 409). Logged as bus_driver_changed. Answers the fleet. " +
     "Errors: BUS_NOT_FOUND, DRIVER_NOT_FOUND (404), DRIVER_NOT_SPARE (422).",
   tag: TAG,
