@@ -1,8 +1,14 @@
 """SUTech Transport assistant API.
 
-Run the server:   uvicorn app:app --reload --port 8001
-Then open:        http://127.0.0.1:8001        (chat page)
+firstly write in terminal ->  open file Assistant -> 1- cd sutech-transport  2- cd assistant 
+
+Then:
+     
+    Run the server in 3 steps in terminal : 1- .venv\Scripts\activate
+                                2- uvicorn app:app --reload --port 8001
+Then open:       3- http://127.0.0.1:8001        (chat page)
                   http://127.0.0.1:8001/docs   (API docs, try POST /chat)
+
 
 All the thinking (prompt, retrieval, answer) lives in search.py. This file only receives the
 request, checks the key, calls search.ask() and returns the result.
