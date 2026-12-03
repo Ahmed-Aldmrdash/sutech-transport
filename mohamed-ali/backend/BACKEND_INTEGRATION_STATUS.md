@@ -36,15 +36,16 @@ original submissions remain under `submission_drafts/ahmed-shafiq/` as review re
   that relationship is designed and provisioned.
 - Abdullah documented decisions needed for attendance, occupancy, and finance reports. The
   affected reports return `503 POLICY_REQUIRED` until those business rules are confirmed.
-- Statistics overviews need SOS/event/violation/queue data providers. These currently return
-  `503 OVERVIEW_SOURCE_MISSING`; assistant needs its rate-limit table and a running AI service.
-- Payment instructions, refund policy dates, and QR signing keys still need deployment settings
-  populated from the project owner's approved values. The QR private key must be configured before
-  issuing real cards.
+- Statistics overviews now read SOS, event, violation, request, and GPS state from the shared tables.
+  The assistant request limiter has a persisted table, and development mode uses a clearly labeled
+  local FAQ response when the external AI service is unavailable.
+- Development mode provides explicit sample report rules, fake payment instructions, an ephemeral
+  QR signing key, and a local assistant fallback. Production still requires owner-approved report
+  rules, bank details, durable QR signing keys, SMS delivery, and the external AI service.
 - The frontend is intentionally configured for mock mode by default. Setting it to live mode
   before its full endpoint set exists will produce API errors for unfinished features.
-- The team database, full end-to-end browser flow, report exports on Windows, and real AI/GPS
-  services have not been verified here.
+- The demo seed has not been run against a live PostgreSQL instance in this environment. Real GPS
+  devices, real SMS, external AI, and Windows PDF export still need their production services.
 
 ## Local setup
 

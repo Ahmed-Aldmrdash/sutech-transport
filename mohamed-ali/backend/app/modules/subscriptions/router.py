@@ -255,6 +255,20 @@ class BookingWindow(Base):
     term: Mapped["Term"] = relationship()
 
 
+class GuardianStudentLink(Base):
+    """Verified parent/student relationship; names and phone text are not identity proof."""
+    __tablename__ = "guardian_student_links"
+    __table_args__ = (UniqueConstraint("guardian_account_id", "student_account_id"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    guardian_account_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("auth_accounts.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    student_account_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("auth_accounts.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+
+
 class Subscription(Base):
     """
     جدول الاشتراكات المشترك:
@@ -657,8 +671,11 @@ async def user_by_identifier(session: AsyncSession, identifier: str) -> Optional
 
 
 async def guardian_user_for(session: AsyncSession, student_id: uuid.UUID) -> Optional[uuid.UUID]:
-    # Guardian contact text is not a verified parent-account relationship.
-    return None
+    return await session.scalar(
+        select(GuardianStudentLink.guardian_account_id)
+        .where(GuardianStudentLink.student_account_id == student_id)
+        .limit(1)
+    )
 
 
 def decode_file(f: ReceiptFileIn, allowed: set[str]) -> bytes:
@@ -1676,8 +1693,25 @@ async def withdraw_request(session: AsyncSession, student_id: uuid.UUID, request
 
 # ---- Parent Children & Approvals ----------------------------------------------------------------
 async def parent_children(session: AsyncSession, guardian_id: uuid.UUID) -> dict:
-    """Return no linked children until the project provisions verified relationships."""
-    return {"children": []}
+    links = (await session.scalars(
+        select(GuardianStudentLink).where(GuardianStudentLink.guardian_account_id == guardian_id)
+    )).all()
+    children = []
+    for link in links:
+        student_id = link.student_account_id
+        student = await user_basic(session, student_id)
+        subscription = await session.scalar(
+            select(Subscription)
+            .options(selectinload(Subscription.term), selectinload(Subscription.payments))
+            .where(Subscription.user_id == student_id)
+            .order_by(Subscription.created_at.desc()).limit(1)
+        )
+        children.append({
+            "student_id": str(student_id),
+            "student": student,
+            "subscription": await subscription_out(session, subscription) if subscription else None,
+        })
+    return {"children": children}
 
 
 async def parent_approvals(session: AsyncSession, guardian_id: uuid.UUID, lang: str) -> dict:

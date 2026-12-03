@@ -9,6 +9,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.common.errors import error_payload
+from app.core.config import settings
 from app.modules.assistant.models import ChatHistory
 from app.modules.assistant.schemas import (
     ASSISTANT_DISCLAIMER,
@@ -33,6 +34,28 @@ AI_INTERNAL_API_KEY = (
 ).strip()
 
 AI_TIMEOUT_SECONDS = 25.0
+
+
+def _demo_ai_reply(question: str) -> dict:
+    """Offline FAQ response used only when a local demo has no AI service configured."""
+    arabic = any("\u0600" <= char <= "\u06ff" for char in question)
+    lowered = question.casefold()
+    needs_office = any(word in lowered for word in ("refund", "complaint", "استرداد", "شكوى", "مشكلة"))
+    if arabic:
+        answer = (
+            "دي إجابة تجريبية للعرض من نظام المواصلات. راجع صفحة الخطوط والاشتراكات لمواعيدك وحالة حجزك."
+            if not needs_office else
+            "دي إجابة تجريبية للعرض. قدم طلبك من صفحة الطلبات، ولو الموضوع مستعجل تواصل مع إدارة النقل."
+        )
+        sources = ["بيانات النقل التجريبية"]
+    else:
+        answer = (
+            "This is a demo reply from the transport system. Check Lines and Subscriptions for your route and booking."
+            if not needs_office else
+            "This is a demo reply. Submit your request from Requests, or contact the Transport Office if urgent."
+        )
+        sources = ["Demo transport data"]
+    return {"answer": answer, "sources": sources, "needs_office": needs_office}
 
 
 class AssistantService:
@@ -65,6 +88,7 @@ class AssistantService:
         if student_context is not None:
             payload["student_context"] = student_context
 
+        demo_data = None
         try:
             async with httpx.AsyncClient(timeout=AI_TIMEOUT_SECONDS) as client:
                 ai_res = await client.post(
@@ -73,41 +97,53 @@ class AssistantService:
                     headers=headers,
                 )
         except httpx.TimeoutException as exc:
-            raise HTTPException(
-                status_code=503,
-                detail=error_payload(
-                    "AI_SERVICE_TIMEOUT",
-                    "استغرق المساعد الذكي وقتاً أطول من المتوقع، يرجى المحاولة مرة أخرى.",
-                ),
-            ) from exc
+            if settings.environment in {"development", "test"}:
+                demo_data = _demo_ai_reply(question)
+            else:
+                raise HTTPException(
+                    status_code=503,
+                    detail=error_payload(
+                        "AI_SERVICE_TIMEOUT",
+                        "استغرق المساعد الذكي وقتاً أطول من المتوقع، يرجى المحاولة مرة أخرى.",
+                    ),
+                ) from exc
         except httpx.RequestError as exc:
-            raise HTTPException(
-                status_code=503,
-                detail=error_payload(
-                    "AI_SERVICE_UNAVAILABLE",
-                    "خدمة المساعد الذكي غير متاحة حالياً، يرجى المحاولة لاحقاً.",
-                ),
-            ) from exc
+            if settings.environment in {"development", "test"}:
+                demo_data = _demo_ai_reply(question)
+            else:
+                raise HTTPException(
+                    status_code=503,
+                    detail=error_payload(
+                        "AI_SERVICE_UNAVAILABLE",
+                        "خدمة المساعد الذكي غير متاحة حالياً، يرجى المحاولة لاحقاً.",
+                    ),
+                ) from exc
 
-        if ai_res.status_code != 200:
-            raise HTTPException(
-                status_code=503,
-                detail=error_payload(
-                    "AI_SERVICE_UNAVAILABLE",
-                    "خدمة المساعد الذكي غير متاحة حالياً، يرجى المحاولة لاحقاً.",
-                ),
-            )
+        if demo_data is None and ai_res.status_code != 200:
+            if settings.environment in {"development", "test"}:
+                demo_data = _demo_ai_reply(question)
+            else:
+                raise HTTPException(
+                    status_code=503,
+                    detail=error_payload(
+                        "AI_SERVICE_UNAVAILABLE",
+                        "خدمة المساعد الذكي غير متاحة حالياً، يرجى المحاولة لاحقاً.",
+                    ),
+                )
 
-        try:
-            data = ai_res.json()
-        except ValueError as exc:
-            raise HTTPException(
-                status_code=502,
-                detail=error_payload(
-                    "AI_INVALID_RESPONSE",
-                    "استجابة غير صالحة من خدمة المساعد الذكي.",
-                ),
-            ) from exc
+        if demo_data is None:
+            try:
+                data = ai_res.json()
+            except ValueError as exc:
+                raise HTTPException(
+                    status_code=502,
+                    detail=error_payload(
+                        "AI_INVALID_RESPONSE",
+                        "استجابة غير صالحة من خدمة المساعد الذكي.",
+                    ),
+                ) from exc
+        else:
+            data = demo_data
         if not isinstance(data, dict):
             raise HTTPException(
                 status_code=502,
@@ -117,13 +153,16 @@ class AssistantService:
                 ),
             )
         if data.get("status") == "error":
-            raise HTTPException(
-                status_code=503,
-                detail=error_payload(
-                    "AI_SERVICE_UNAVAILABLE",
-                    "خدمة المساعد الذكي غير متاحة حالياً، يرجى المحاولة لاحقاً.",
-                ),
-            )
+            if settings.environment in {"development", "test"}:
+                data = _demo_ai_reply(question)
+            else:
+                raise HTTPException(
+                    status_code=503,
+                    detail=error_payload(
+                        "AI_SERVICE_UNAVAILABLE",
+                        "خدمة المساعد الذكي غير متاحة حالياً، يرجى المحاولة لاحقاً.",
+                    ),
+                )
         raw_answer = data.get("answer")
         if raw_answer is None:
             raw_answer = data.get("response")  # توافق مؤقت: الخدمة ما زالت ترجع response أيضًا

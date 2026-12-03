@@ -1,5 +1,6 @@
 from contextlib import asynccontextmanager
 from collections.abc import AsyncIterator
+import os
 
 from fastapi import Depends, FastAPI
 from fastapi.exceptions import RequestValidationError
@@ -16,6 +17,20 @@ from app.core.config import settings
 from app.db.session import engine
 from app.modules.auth.dependencies import csrf_for_unsafe_methods
 from app.modules.tracking.service import OperationsSOSGateway
+from app.modules.reports import policy as reports_policy
+from app.modules.reports.policy import ReportsPolicy
+
+
+if settings.environment in {"development", "test"} and not os.getenv("REPORTS_POLICY_JSON"):
+    # Explicit local-demo assumptions; production still requires owner-approved settings.
+    reports_policy.configure(ReportsPolicy(
+        rode_states=("boarded", "checked_out"),
+        suspended_handling="count_in_subscribers_only",
+        seat_capacity="current_assignments_for_history",
+        finance_staff_roles=("super_admin", "transport_admin", "finance", "secretary_general"),
+        finance_not_paid_basis="reserved_without_approved_payment",
+        finance_refund_timestamp="requested_at",
+    ))
 
 
 @asynccontextmanager

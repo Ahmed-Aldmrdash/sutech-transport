@@ -1,6 +1,6 @@
 # SUtech Transport Backend
 
-Initial FastAPI foundation for the SUtech Transport API. This folder contains only shared application infrastructure; feature endpoints and business rules belong to their assigned backend owners.
+Shared FastAPI backend for the SUtech Transport API, with authentication, operations, tracking, assistant, reporting, statistics, subscriptions, payments, requests, and safety endpoints.
 
 ## Requirements
 
@@ -14,14 +14,16 @@ cd mohamed-ali/backend
 py -3.11 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
-python -m pip install -r requirements-dev.txt  # optional, for tests
 Copy-Item .env.example .env
 docker compose up -d db
 alembic upgrade head
+python scripts/seed_demo.py
 uvicorn app.main:app --reload
 ```
 
 The API is served under `/api/v1`. Open `/docs` for the generated OpenAPI documentation, `/api/v1/health/live` for the process health check, and `/api/v1/health/ready` to check database connectivity.
+
+The seed command loads clearly labeled demo-only accounts, routes, trips, attendance, subscriptions, payments, requests, emergencies, and admin data into the local PostgreSQL database. It refuses to run outside development/test mode and is idempotent. Login through `POST /api/v1/auth/otp`; the development response includes the OTP. Demo identities include `240100101` (student), `240100102` (student), `01000002000` (parent), `ADM-1001` (super admin), `TRN-1001` (transport), `FIN-1001` (finance), and `DRV-1001` (driver). Use only fake demo accounts and the local-only credentials in this setup.
 
 ## Database migrations
 
