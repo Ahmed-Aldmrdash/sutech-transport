@@ -16,7 +16,7 @@ class ChatHistory(BaseModel):
 
     student_id: Mapped[UUID] = mapped_column(
         PG_UUID(as_uuid=True),
-        ForeignKey("users.id", ondelete="CASCADE"),
+        ForeignKey("auth_accounts.id", ondelete="CASCADE"),
         nullable=False,
         index=True,
     )

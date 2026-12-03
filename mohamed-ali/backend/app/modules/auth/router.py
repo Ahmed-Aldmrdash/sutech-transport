@@ -33,7 +33,7 @@ router = APIRouter(prefix="/auth", tags=["Authentication"])
 profile_router = APIRouter(tags=["Authentication"])
 
 
-@router.post("/otp", response_model=OTPChallenge)
+@router.post("/otp", response_model=OTPChallenge, operation_id="auth.requestOtp")
 async def request_otp(
     payload: OTPRequest,
     _origin_check: None = Depends(require_same_origin),
@@ -43,7 +43,7 @@ async def request_otp(
     return await create_otp(session, payload.identifier, accept_language or "en")
 
 
-@router.post("/login", response_model=LoginResponse)
+@router.post("/login", response_model=LoginResponse, operation_id="auth.login")
 async def login(
     payload: LoginRequest,
     response: Response,
@@ -63,7 +63,7 @@ async def login(
     return result
 
 
-@router.post("/logout", response_model=LogoutResponse)
+@router.post("/logout", response_model=LogoutResponse, operation_id="auth.logout")
 async def logout(
     response: Response,
     context: Annotated[tuple[Account, AuthSession], Depends(get_authenticated_context)],
@@ -81,6 +81,6 @@ async def logout(
     return {"ok": True}
 
 
-@profile_router.get("/me", response_model=UserResponse)
+@profile_router.get("/me", response_model=UserResponse, operation_id="auth.getMe")
 async def get_me(account: Annotated[Account, Depends(get_current_account)]) -> dict[str, object]:
     return account_user(account)

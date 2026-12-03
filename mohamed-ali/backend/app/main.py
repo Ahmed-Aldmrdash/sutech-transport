@@ -1,7 +1,7 @@
 from contextlib import asynccontextmanager
 from collections.abc import AsyncIterator
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from fastapi.exceptions import RequestValidationError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -14,10 +14,13 @@ from app.common.errors import (
 )
 from app.core.config import settings
 from app.db.session import engine
+from app.modules.auth.dependencies import csrf_for_unsafe_methods
+from app.modules.tracking.service import OperationsSOSGateway
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    app.state.sos_gateway = OperationsSOSGateway()
     yield
     await engine.dispose()
 
@@ -30,6 +33,7 @@ app = FastAPI(
     docs_url="/docs",
     redoc_url=None,
     lifespan=lifespan,
+    dependencies=[Depends(csrf_for_unsafe_methods)],
 )
 
 app.add_exception_handler(StarletteHTTPException, http_exception_handler)
@@ -47,6 +51,10 @@ app.add_middleware(
         "Idempotency-Key",
         "Accept-Language",
         "X-CSRF-Token",
+        "X-Device-Id",
+        "X-Timestamp",
+        "X-Nonce",
+        "X-Signature",
     ],
 )
 
