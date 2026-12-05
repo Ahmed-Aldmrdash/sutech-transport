@@ -126,7 +126,7 @@ const ROLE_WORD: Record<StaffRole, { ar: string; en: string }> = {
   [Role.BusCompany]: { ar: "شركة أبو الهول", en: "Abu El Hol" },
   [Role.Hse]: { ar: "السلامة والصحة المهنية (HSE)", en: "HSE" },
   [Role.Registration]: { ar: "إدارة التسجيل", en: "Registration" },
-  [Role.SuperAdmin]: { ar: "سوبر أدمن", en: "Super admin" },
+  [Role.SuperAdmin]: { ar: "مدير النظام", en: "Super admin" },
 };
 
 registerMock(updateStaffUserEndpoint, ({ params, body }, { token, language }) => {

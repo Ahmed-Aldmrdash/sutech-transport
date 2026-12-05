@@ -95,15 +95,15 @@ export function officeActorOf(payload: MockRequestPayload): RequestEvent["by"] {
 /** What the student reads when the office forwards their complaint (not the office's note). */
 const FORWARD_TIMELINE_NOTE: Record<ForwardTarget, MockText> = {
   [ForwardTarget.Registration]: {
-    ar: "شكواك اتحولت لإدارة التسجيل (Registration).",
+    ar: "أُحيلت شكواك إلى إدارة التسجيل (Registration).",
     en: "Your complaint was forwarded to Registration.",
   },
   [ForwardTarget.Hse]: {
-    ar: "شكواك اتحولت لإدارة السلامة والصحة المهنية (HSE).",
+    ar: "أُحيلت شكواك إلى إدارة السلامة والصحة المهنية (HSE).",
     en: "Your complaint was forwarded to HSE (Health, Safety and Environment).",
   },
   [ForwardTarget.Guardian]: {
-    ar: "مكتب النقل بلّغ ولي الأمر.",
+    ar: "أبلغ مكتب النقل ولي الأمر.",
     en: "The Transportation office told your guardian.",
   },
 };

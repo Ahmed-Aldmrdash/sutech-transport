@@ -64,7 +64,7 @@ registerMock(getPaymentInstructionsEndpoint, (_input, { token, language }) => {
     transport_room: "A039",
     office_hours: localized(
       language,
-      "من الأحد للخميس، من 9 الصبح لـ 4 العصر",
+      "من الأحد إلى الخميس، من 9 صباحًا إلى 4 عصرًا",
       "Sunday to Thursday, 9:00 AM to 4:00 PM",
     ),
     receipt_max_bytes: RECEIPT_MAX_BYTES,

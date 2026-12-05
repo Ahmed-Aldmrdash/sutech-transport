@@ -181,8 +181,8 @@ const SEED_REQUESTS: Record<string, MockRequest[]> = {
         refundPiasters: null,
         note: {
           ar:
-            "اتكلمنا مع شركة أبو الهول، والتأخير كان بسبب عطل في الباص. اتغير الباص ومن يومها " +
-            "الخط بيوصل في ميعاده. متأسفين على التأخير.",
+            "تواصلنا مع شركة أبو الهول، وتبيّن أن التأخير كان بسبب عطل في الحافلة. استُبدلت الحافلة ومنذ ذلك اليوم " +
+            "يصل الخط في موعده. نعتذر عن التأخير.",
           en:
             "We spoke to Abu El Hol: the delay was a breakdown. The bus was replaced and the line " +
             "has been on time since. Sorry for the delay.",
@@ -194,7 +194,7 @@ const SEED_REQUESTS: Record<string, MockRequest[]> = {
         category: "delay",
         lineId: "ln_07",
         happenedOn: "2026-10-13",
-        description: "الباص وصل الجامعة الساعة 9:40 وفاتتني أول محاضرة.",
+        description: "وصلت الحافلة إلى الجامعة الساعة 9:40 وفاتتني المحاضرة الأولى.",
         attachments: [],
       },
     },

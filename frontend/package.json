@@ -2,6 +2,8 @@
   "name": "sutech-transport-frontend",
   "version": "0.1.0",
   "private": true,
+  "description": "SUTech Transportation System (PWA front end), created by Team Movento.",
+  "author": "Team Movento",
   "scripts": {
     "dev": "next dev",
     "build": "next build",

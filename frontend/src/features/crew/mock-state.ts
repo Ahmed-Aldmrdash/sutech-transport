@@ -743,8 +743,8 @@ export function allCrewDelays(): { lineId: string; delay: MockDelay }[] {
 
 /** The check-out reason as the server words it for students and guardians. */
 export const CHECKOUT_REASON_TEXT: Record<CheckoutReason, { ar: string; en: string }> = {
-  unwell: { ar: "تعبان", en: "Felt unwell" },
-  guardian_pickup: { ar: "ولي الأمر استلمه من الطريق", en: "Picked up by guardian on the way" },
+  unwell: { ar: "متعب صحيًا", en: "Felt unwell" },
+  guardian_pickup: { ar: "استلمه ولي الأمر من الطريق", en: "Picked up by guardian on the way" },
   personal: { ar: "ظرف شخصي", en: "Personal reason" },
-  other: { ar: "سبب تاني", en: "Other reason" },
+  other: { ar: "سبب آخر", en: "Other reason" },
 };

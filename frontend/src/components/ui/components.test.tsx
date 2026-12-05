@@ -59,7 +59,7 @@ describe("ErrorState", () => {
     renderWithIntl(<ErrorState error={new ApiError(403, ServerErrorCode.Forbidden, "x")} />, {
       locale: "ar",
     });
-    expect(screen.getByRole("heading")).toHaveTextContent("مش مسموح");
+    expect(screen.getByRole("heading")).toHaveTextContent("غير مسموح");
   });
 
   it("offers a retry", async () => {

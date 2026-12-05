@@ -35,7 +35,7 @@ test.describe("staff and faculty ride for free", () => {
 
     await page.goto("/ar/student/payment");
     await page.waitForURL(/\/ar\/student$/);
-    await expect(page.getByText("إنت مشترك", { exact: true })).toBeVisible();
+    await expect(page.getByText("أنت مشترك", { exact: true })).toBeVisible();
     await expectNoSidewaysScroll(page);
     expect(errors).toEqual([]);
   });

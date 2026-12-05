@@ -41,8 +41,8 @@ const TEXT: Record<
     line: "الخط",
     allLines: "كل الخطوط",
     period: "الفترة",
-    until: "لحد",
-    made: "اتعمل",
+    until: "حتى",
+    made: "أُنشئ",
     page: "صفحة",
   },
   en: {

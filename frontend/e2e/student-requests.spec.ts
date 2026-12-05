@@ -183,7 +183,7 @@ test.describe("student requests, notifications and settings", () => {
     await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
     await expectNoSidewaysScroll(page);
-    await page.getByRole("main").getByRole("button", { name: "اخرج" }).click();
+    await page.getByRole("main").getByRole("button", { name: "خروج" }).click();
     await page.waitForURL(/\/ar\/login/);
     expect(errors).toEqual([]);
   });

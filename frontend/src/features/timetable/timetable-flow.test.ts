@@ -56,9 +56,7 @@ describe("return times (mock server)", () => {
     await signIn("240100102");
     expect((await getLine("ln_07")).return_departure_time).toBe("15:00");
     const notices = await listAnnouncements({ kind: "service_change" });
-    expect(notices.items.map((item) => item.title)).toContain(
-      "خط 7 هيطلع من الجامعة الساعة 3:00 م",
-    );
+    expect(notices.items.map((item) => item.title)).toContain("سيغادر خط 7 الجامعة الساعة 3:00 م");
 
     await signIn("TRN-1001");
     const all = await changeReturnTime({ line_ids: [], return_departure_time: "17:00" });
@@ -66,7 +64,7 @@ describe("return times (mock server)", () => {
     await signIn("240100101");
     const forEveryone = await listAnnouncements({ kind: "service_change" });
     expect(forEveryone.items[0]?.title).toBe(
-      "ميعاد العودة اتغير: الباصات هتطلع من الجامعة الساعة 5:00 م",
+      "تغيّر موعد العودة: ستغادر الحافلات الجامعة الساعة 5:00 م",
     );
     expect(forEveryone.items[0]?.line).toBeNull();
 
