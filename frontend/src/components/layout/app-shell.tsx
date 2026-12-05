@@ -4,6 +4,7 @@ import { LogOut, Menu, Settings } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState, type ReactNode } from "react";
 import { Logo } from "@/components/brand/logo";
+import { TeamCredit } from "@/components/brand/team-credit";
 import { IconButton } from "@/components/ui/icon-button";
 import { Link, usePathname } from "@/i18n/navigation";
 import { cn } from "@/lib/cn";
@@ -160,6 +161,7 @@ export function AppShell({
           )}
         >
           {children}
+          <TeamCredit className="mt-12" />
         </main>
       </div>
 

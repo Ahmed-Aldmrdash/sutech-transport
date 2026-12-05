@@ -20,8 +20,8 @@ export const DESK_SEED_REQUESTS: Record<string, MockRequest[]> = {
         lineId: null,
         happenedOn: "2026-11-09",
         description:
-          "أول تحويل اترفض بس الفلوس اتخصمت من حساب بابا. رفعت الرقم الصح تاني؛ ياريت " +
-          "تراجعوه بسرعة، الحجز بيخلص بكرة.",
+          "رُفض التحويل الأول رغم خصم المبلغ من حساب والدي. رفعت الرقم الصحيح مجددًا؛ أرجو " +
+          "مراجعته سريعًا، فالحجز ينتهي غدًا.",
         attachments: [],
       },
     },
@@ -39,8 +39,8 @@ export const DESK_SEED_REQUESTS: Record<string, MockRequest[]> = {
         subscriptionId: "sub_desk_55",
         reason: "medical",
         explanation:
-          "عملت عملية في الركبة والدكتور قال ممنوع سلالم أو مشاوير طويلة لمدة شهرين. أهلي " +
-          "هيوصلوني لحد ما أخف.",
+          "أجريت جراحة في الركبة، ومنعني الطبيب من صعود السلالم والمشاوير الطويلة لمدة شهرين. وستتولى أسرتي " +
+          "توصيلي حتى أتعافى.",
         paidPiasters: 1_500_000,
         deductionPercent: 100,
         estimatedRefundPiasters: null,
@@ -79,7 +79,7 @@ export const DESK_SEED_REQUESTS: Record<string, MockRequest[]> = {
         duration: "permanent",
         startsOn: "2026-11-22",
         endsOn: null,
-        reason: "أهلي نقلوا الرحاب الشهر ده، وخط 4 مبقاش بيعدي جنب البيت.",
+        reason: "انتقلت أسرتي إلى الرحاب هذا الشهر، ولم يعد خط 4 يمر بالقرب من المنزل.",
         studentPhone: "01000006156",
         guardianName: "Tarek Fouad",
         guardianPhone: "01000007156",
@@ -141,7 +141,7 @@ export const DESK_SEED_REQUESTS: Record<string, MockRequest[]> = {
         category: "driver_behaviour",
         lineId: "ln_12",
         happenedOn: "2026-11-11",
-        description: "السواق كان ماسك الموبايل أغلب طريق الرجوع وكان سايق بسرعة على الدائري.",
+        description: "كان السائق يمسك هاتفه معظم طريق العودة، وكان يقود بسرعة على الطريق الدائري.",
         attachments: [],
       },
     },

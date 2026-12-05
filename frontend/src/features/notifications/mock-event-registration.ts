@@ -22,12 +22,12 @@ export function studentEventNotifications(studentId: string, language: string): 
         kind: NotificationKind.EventRegistration,
         title: localized(
           language,
-          `التسجيل مفتوح لباصات ${title}`,
+          `التسجيل مفتوح لحافلات ${title}`,
           `Registration is open for the ${title} buses`,
         ),
         body: localized(
           language,
-          `يوم ${event.eventDate}، الباص بيتحرك ${event.departsAt}. سجّل من صفحة الفعاليات.`,
+          `يوم ${event.eventDate}، تتحرك الحافلة ${event.departsAt}. سجّل من صفحة الفعاليات.`,
           `On ${event.eventDate}, the bus leaves at ${event.departsAt}. Register on the events page.`,
         ),
         created_at: new Date(registration.openedAt).toISOString(),
@@ -39,7 +39,7 @@ export function studentEventNotifications(studentId: string, language: string): 
       drafts.push({
         notification_id: `ntf_evt_cancel_${event.eventId}_${studentId}`,
         kind: NotificationKind.EventRegistration,
-        title: localized(language, `${title} اتلغت`, `${title} was cancelled`),
+        title: localized(language, `أُلغيت ${title}`, `${title} was cancelled`),
         body: localized(language, event.cancellation.reason.ar, event.cancellation.reason.en),
         created_at: new Date(event.cancellation.at).toISOString(),
         link: null,

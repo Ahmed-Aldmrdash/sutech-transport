@@ -166,8 +166,8 @@ describe("the office takes an SOS (mock server)", () => {
     expect((await getMyTracking()).trip?.bus.plate).toBe(spare.plate);
     const notices = await listAnnouncements({ kind: "service_change" });
     expect(notices.items.slice(0, 2).map((item) => item.title)).toEqual([
-      "تغيير في باص خط 7 النهارده",
-      "باص خط 7 واقف على الطريق",
+      "تغيير في حافلة خط 7 اليوم",
+      "حافلة خط 7 متوقفة على الطريق",
     ]);
   });
 

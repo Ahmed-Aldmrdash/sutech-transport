@@ -54,7 +54,8 @@ const SEED_VIOLATIONS: Record<string, MockViolation[]> = {
       },
       tripId: null,
       lineId: "ln_07",
-      description: "كان مشغّل فيديوهات بصوت عالي في طريق الرجوع، واتقاله مرتين يستخدم سماعات.",
+      description:
+        "كان يشغّل مقاطع فيديو بصوت مرتفع في طريق العودة، ونُبّه مرتين لاستخدام السماعات.",
       photoName: "seat-9.jpg",
       createdAt: Date.parse("2026-10-21T13:20:00Z"),
       office: {
@@ -63,7 +64,7 @@ const SEED_VIOLATIONS: Record<string, MockViolation[]> = {
         closedAt: Date.parse("2026-10-22T09:30:00Z"),
         closedBy: AFFAIRS_OFFICER,
         outcome: "warning",
-        note: "أول مرة. اتنبه عليه شخصيًا ووقّع على قواعد السلوك.",
+        note: "المرة الأولى. نُبّه شخصيًا ووقّع على قواعد السلوك.",
       },
     },
     {
@@ -77,7 +78,8 @@ const SEED_VIOLATIONS: Record<string, MockViolation[]> = {
       },
       tripId: null,
       lineId: "ln_07",
-      description: "كانت بتشرب فيب في الكراسي اللي ورا في طريق الرايح، واتقالها مرتين توقف.",
+      description:
+        "كانت تدخّن سيجارة إلكترونية في المقاعد الخلفية في طريق الذهاب، ونُبّهت مرتين للتوقف.",
       photoName: "back-seats.jpg",
       createdAt: Date.parse("2026-11-10T06:40:00Z"),
       office: null,
@@ -90,7 +92,7 @@ const SEED_VIOLATIONS: Record<string, MockViolation[]> = {
       student: null,
       tripId: null,
       lineId: "ln_07",
-      description: "لقيت كسوة كرسي 14 متقطعة بموس بعد رحلة الرجوع.",
+      description: "وُجدت كسوة المقعد 14 ممزقة بآلة حادة بعد رحلة العودة.",
       photoName: "seat-14.jpg",
       createdAt: Date.parse("2026-11-09T14:05:00Z"),
       office: {

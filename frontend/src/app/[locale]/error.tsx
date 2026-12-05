@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { TeamCredit } from "@/components/brand/team-credit";
 import { ErrorState } from "@/components/ui/error-state";
 
 export default function RouteError({
@@ -16,8 +17,9 @@ export default function RouteError({
   }, [error]);
 
   return (
-    <main className="mx-auto flex min-h-[60dvh] max-w-xl items-center px-4 py-10">
+    <main className="mx-auto flex min-h-[60dvh] max-w-xl flex-col justify-center gap-8 px-4 py-10">
       <ErrorState className="w-full" error={error} onRetry={reset} />
+      <TeamCredit />
     </main>
   );
 }

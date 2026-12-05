@@ -334,7 +334,7 @@ registerMock(sendReplacementEndpoint, ({ params, body }, { token, language }) =>
     account,
     AuditAction.ReplacementSent,
     {
-      ar: `خط ${line.code} · ${body.bus_id ? "أتوبيس بديل" : "سواق بديل"}`,
+      ar: `خط ${line.code} · ${body.bus_id ? "حافلة بديلة" : "سائق بديل"}`,
       en: `Line ${line.code} · ${body.bus_id ? "replacement bus" : "replacement driver"}`,
     },
     replacement.note,

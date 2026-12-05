@@ -11,7 +11,7 @@ export default function GlobalError({ reset }: { error: Error; reset: () => void
         style={{ fontFamily: "system-ui, sans-serif", background: "#f7f7f7", color: "#1f1a24" }}
       >
         <main style={{ maxWidth: 480, margin: "15vh auto", padding: 16, textAlign: "center" }}>
-          <h1 style={{ fontSize: 24 }}>حصلت مشكلة · Something went wrong</h1>
+          <h1 style={{ fontSize: 24 }}>حدثت مشكلة · Something went wrong</h1>
           <button
             type="button"
             onClick={reset}
@@ -26,8 +26,11 @@ export default function GlobalError({ reset }: { error: Error; reset: () => void
               fontWeight: 700,
             }}
           >
-            جرّب تاني · Try again
+            أعد المحاولة · Try again
           </button>
+          <p style={{ marginTop: 32, fontSize: 12, color: "#6b6375" }}>
+            تصميم وتطوير فريق Movento · Created by Team Movento
+          </p>
         </main>
       </body>
     </html>

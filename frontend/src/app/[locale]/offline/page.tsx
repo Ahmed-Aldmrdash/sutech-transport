@@ -2,6 +2,7 @@ import { WifiOff } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { setRequestLocale } from "next-intl/server";
 import { use } from "react";
+import { TeamCredit } from "@/components/brand/team-credit";
 import { EmptyState } from "@/components/ui/empty-state";
 import { SavedCardView } from "@/features/card/components/saved-card-view";
 import { pageTitle } from "@/i18n/page-title";
@@ -25,6 +26,7 @@ export default function OfflinePage({ params }: PageProps<"/[locale]/offline">) 
       />
       {/* A student's saved card, if this phone opened it before (filled in on the phone). */}
       <SavedCardView />
+      <TeamCredit />
     </main>
   );
 }

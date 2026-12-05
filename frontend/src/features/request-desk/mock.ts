@@ -97,17 +97,17 @@ const REFUND_TITLE: Record<string, MockText> = {
   standard: { ar: "استرداد عادي", en: "Ordinary refund" },
   medical: { ar: "استرداد لظرف صحي", en: "Medical refund" },
   bereavement: { ar: "استرداد لوفاة في الأسرة", en: "Bereavement refund" },
-  transfer: { ar: "استرداد للتحويل لجامعة تانية", en: "Refund for a transfer" },
+  transfer: { ar: "استرداد للتحويل إلى جامعة أخرى", en: "Refund for a transfer" },
 };
 
 export const COMPLAINT_TITLE: Record<string, MockText> = {
-  driver_behaviour: { ar: "تصرف السواق", en: "Driver behaviour" },
+  driver_behaviour: { ar: "تعامل السائق", en: "Driver behaviour" },
   delay: { ar: "تأخير", en: "Delay" },
-  bus_condition: { ar: "حالة الباص", en: "Bus condition" },
-  crowding: { ar: "زحمة في الباص", en: "Crowding" },
+  bus_condition: { ar: "حالة الحافلة", en: "Bus condition" },
+  crowding: { ar: "ازدحام في الحافلة", en: "Crowding" },
   safety: { ar: "الأمان", en: "Safety" },
   payment: { ar: "الدفع", en: "Payment" },
-  other: { ar: "حاجة تانية", en: "Other" },
+  other: { ar: "أمر آخر", en: "Other" },
 };
 
 function lineCode(lineId: string | null): string | null {
@@ -121,7 +121,7 @@ function titleOf(request: MockRequest, language: string): string {
     case RequestKind.LineChange: {
       const from = lineCode(payload.fromLineId) ?? "";
       const to = lineCode(payload.toLineId) ?? "";
-      return localized(language, `من خط ${from} لخط ${to}`, `Line ${from} → line ${to}`);
+      return localized(language, `من خط ${from} إلى خط ${to}`, `Line ${from} → line ${to}`);
     }
     case RequestKind.Refund:
       return text(REFUND_TITLE[payload.reason] ?? null, language) ?? payload.reason;

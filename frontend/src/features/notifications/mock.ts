@@ -82,14 +82,14 @@ function paymentNotifications(userId: string, language: string): Draft[] {
         title: approved
           ? localized(
               language,
-              "تم قبول الدفع، اشتراكك اتفعل",
+              "تم قبول الدفع، وفُعِّل اشتراكك",
               "Payment approved: you're subscribed",
             )
-          : localized(language, "الإيصال اترفض", "Your receipt was rejected"),
+          : localized(language, "رُفض الإيصال", "Your receipt was rejected"),
         body: approved
           ? localized(
               language,
-              "الكارت الرقمي بتاعك جاهز. ورّيه للمشرف وانت راكب.",
+              "بطاقتك الرقمية جاهزة. اعرضها على المشرف عند الركوب.",
               "Your digital card is ready. Show it to the supervisor when you board.",
             )
           : localized(
@@ -116,9 +116,9 @@ const REQUEST_NAME = {
 
 const STATUS_PHRASE: Partial<Record<RequestStatus, { ar: string; en: string }>> = {
   [RequestStatus.InReview]: { ar: "قيد المراجعة", en: "is being reviewed" },
-  [RequestStatus.Approved]: { ar: "اتوافق عليه", en: "was approved" },
-  [RequestStatus.Rejected]: { ar: "اترفض", en: "was not approved" },
-  [RequestStatus.Resolved]: { ar: "اترد عليها", en: "was answered" },
+  [RequestStatus.Approved]: { ar: "تمت الموافقة عليه", en: "was approved" },
+  [RequestStatus.Rejected]: { ar: "رُفض", en: "was not approved" },
+  [RequestStatus.Resolved]: { ar: "تم الرد عليها", en: "was answered" },
 };
 
 function requestNotifications(userId: string, language: string): Draft[] {
@@ -131,9 +131,9 @@ function requestNotifications(userId: string, language: string): Draft[] {
         const phrase =
           event.by === RequestActor.Guardian
             ? event.status === RequestStatus.Rejected
-              ? { ar: "ولي الأمر مش موافق عليه", en: "was not approved by your guardian" }
+              ? { ar: "لم يوافق عليه ولي الأمر", en: "was not approved by your guardian" }
               : {
-                  ar: "ولي الأمر وافق عليه وراح لمكتب النقل",
+                  ar: "وافق عليه ولي الأمر وأُحيل إلى مكتب النقل",
                   en: "was approved by your guardian and sent to the office",
                 }
             : (STATUS_PHRASE[event.status] ?? { ar: "", en: "" });
@@ -149,7 +149,7 @@ function requestNotifications(userId: string, language: string): Draft[] {
             event.note ??
             localized(
               language,
-              "افتح الطلب عشان تشوف التفاصيل.",
+              "افتح الطلب للاطلاع على التفاصيل.",
               "Open the request to see the details.",
             ),
           created_at: event.at,
@@ -197,12 +197,12 @@ function busNearNotifications(userId: string, language: string, now: number): Dr
       kind: NotificationKind.BusNear,
       title: localized(
         language,
-        `باص خط ${line.code} على بعد ${BUS_NEAR_MINUTES} دقايق`,
+        `حافلة خط ${line.code} على بُعد ${BUS_NEAR_MINUTES} دقائق`,
         `Line ${line.code} bus is ${BUS_NEAR_MINUTES} minutes away`,
       ),
       body: localized(
         language,
-        `خليك في محطة ${stopAr} دلوقتي. الباص بيستنى دقيقتين بس.`,
+        `كن في محطة ${stopAr} الآن، فالحافلة تنتظر دقيقتين فقط.`,
         `Be at ${stopEn} now. The bus waits for two minutes only.`,
       ),
       created_at: new Date(at).toISOString(),
@@ -232,15 +232,15 @@ function childText(
   switch (kind) {
     case DayEventKind.Boarded:
       return {
-        title: localized(language, `تم ركوب ${name.ar} الباص`, `${name.en} got on the bus`),
-        body: localized(language, `الكارنيه اتمسح في محطة ${extra}.`, `Card scanned at ${extra}.`),
+        title: localized(language, `ركب ${name.ar} الحافلة`, `${name.en} got on the bus`),
+        body: localized(language, `مُسحت البطاقة في محطة ${extra}.`, `Card scanned at ${extra}.`),
       };
     case DayEventKind.Arrived:
       return {
-        title: localized(language, `وصول ${name.ar} الجامعة`, `${name.en} reached campus`),
+        title: localized(language, `وصل ${name.ar} إلى الجامعة`, `${name.en} reached campus`),
         body: localized(
           language,
-          "الباص وصل الجامعة، والركوب متسجل من الصبح.",
+          "وصلت الحافلة إلى الجامعة، والركوب مسجّل منذ الصباح.",
           "The bus reached campus with them on board.",
         ),
       };
@@ -248,12 +248,12 @@ function childText(
       return {
         title: localized(
           language,
-          `مفيش ركوب لـ${name.ar} النهارده`,
+          `لم يركب ${name.ar} اليوم`,
           `${name.en} wasn't on the bus today`,
         ),
         body: localized(
           language,
-          "الباص وصل الجامعة من غير ما الكارنيه يتمسح، ومكانش فيه بلاغ بعدم الركوب.",
+          "وصلت الحافلة إلى الجامعة دون مسح البطاقة، ولم يكن هناك بلاغ بعدم الركوب.",
           "The bus reached campus without their card being scanned, and they hadn't said they'd skip today.",
         ),
       };
@@ -261,7 +261,7 @@ function childText(
       return {
         title: localized(
           language,
-          `بلاغ بعدم ركوب ${name.ar} النهارده`,
+          `بلاغ بعدم ركوب ${name.ar} اليوم`,
           `${name.en} won't ride today`,
         ),
         body: localized(
@@ -274,7 +274,7 @@ function childText(
       return {
         title: localized(
           language,
-          `نزول ${name.ar} من الباص في الطريق`,
+          `نزل ${name.ar} من الحافلة أثناء الطريق`,
           `${name.en} left the bus on the way`,
         ),
         body: localized(language, `السبب: ${extra}`, `Reason: ${extra}`),
@@ -342,17 +342,17 @@ function childNotifications(guardianId: string, language: string, now: number): 
 
 /** The day a report is for, as the guardian reads it: "today" or the date. */
 function dayPhrase(date: string, today: string, language: string): { ar: string; en: string } {
-  if (date === today) return { ar: "النهارده", en: "today" };
+  if (date === today) return { ar: "اليوم", en: "today" };
   // Latin digits in Arabic too, like every other date and time in the app.
   const shown = formatServiceDay(date, language === "ar" ? "ar" : "en");
   return { ar: `يوم ${shown}`, en: `on ${shown}` };
 }
 
 const ABSENCE_REASON_TEXT: Record<string, { ar: string; en: string }> = {
-  sick: { ar: "تعبان", en: "Not feeling well" },
-  no_lectures: { ar: "مفيش محاضرات", en: "No lectures" },
+  sick: { ar: "مريض", en: "Not feeling well" },
+  no_lectures: { ar: "لا توجد محاضرات", en: "No lectures" },
   personal: { ar: "ظرف شخصي", en: "Personal reason" },
-  other: { ar: "سبب تاني", en: "Other reason" },
+  other: { ar: "سبب آخر", en: "Other reason" },
 };
 
 /** To guardians: each "not going" report, when it was made, for today or a coming day. */
@@ -377,7 +377,7 @@ function daysOffNotifications(guardianId: string, language: string, now: number)
           ),
           body: localized(
             language,
-            `البلاغ من التطبيق: ${detail}. للعلم بس، مش محتاج موافقتك.`,
+            `البلاغ من التطبيق: ${detail}. للعلم فقط، ولا يحتاج إلى موافقتك.`,
             `They said so in the app: ${detail}. Just so you know: no approval needed.`,
           ),
           created_at: new Date(item.createdAt).toISOString(),
@@ -402,16 +402,16 @@ function approvalNotifications(guardianId: string, language: string, now: number
     const asked = isRefund
       ? localized(
           language,
-          `${name} طالب استرداد فلوس الاشتراك ومستني موافقتك`,
+          `طلب ${name} استرداد مبلغ الاشتراك وينتظر موافقتك`,
           `${name} asked for a subscription refund and needs your approval`,
         )
       : localized(
           language,
-          `${name} طالب تغيير خط ومستني موافقتك`,
+          `طلب ${name} تغيير الخط وينتظر موافقتك`,
           `${name} asked to change line and needs your approval`,
         );
     const office = isRefund
-      ? localized(language, "المالية", "Finance")
+      ? localized(language, "الإدارة المالية", "Finance")
       : localized(language, "مكتب النقل", "the Transportation office");
     const link = { target: NotificationTarget.Approvals, id: null };
     const drafts: Draft[] = [
@@ -421,7 +421,7 @@ function approvalNotifications(guardianId: string, language: string, now: number
         title: asked,
         body: localized(
           language,
-          `الطلب مش هيروح لـ${office} غير لما توافق. افتحه عشان توافق أو ترفض.`,
+          `لن يُحال الطلب إلى ${office} إلا بعد موافقتك. افتحه للموافقة أو الرفض.`,
           `It won't reach ${office} until you approve. Open it to approve or refuse.`,
         ),
         created_at: new Date(request.submittedAt).toISOString(),
@@ -436,7 +436,7 @@ function approvalNotifications(guardianId: string, language: string, now: number
         title: localized(language, `تذكير: ${asked}`, `Reminder: ${asked}`),
         body: localized(
           language,
-          `الطلب مستني ردك من أكتر من يوم. ${name} مش هيقدر يكمّل غير لما توافق أو ترفض.`,
+          `ينتظر الطلب ردك منذ أكثر من يوم، ولن يتمكن ${name} من المتابعة حتى توافق أو ترفض.`,
           `It has waited for your answer for over a day. ${name} can't go on until you approve or refuse.`,
         ),
         created_at: new Date(remindAt).toISOString(),

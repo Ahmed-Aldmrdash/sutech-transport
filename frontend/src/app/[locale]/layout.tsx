@@ -1,3 +1,7 @@
+/**
+ * SUTech Transportation System, front end.
+ * Created by Team Movento (تصميم وتطوير فريق Movento).
+ */
 import type { Metadata, Viewport } from "next";
 import { Montserrat, Tajawal } from "next/font/google";
 import { notFound } from "next/navigation";
@@ -7,6 +11,7 @@ import type { ReactNode } from "react";
 import { AppProviders } from "@/components/providers/app-providers";
 import { ThemeBootScript } from "@/components/providers/theme-boot-script";
 import { LOCALE_DIRECTION, routing } from "@/i18n/routing";
+import { TEAM_CREDIT } from "@/lib/credits";
 import { THEME_COLOR } from "@/lib/theme/theme";
 import "../globals.css";
 
@@ -39,6 +44,10 @@ export async function generateMetadata({ params }: LayoutProps<"/[locale]">): Pr
     title: { default: t("name"), template: `%s · ${t("shortName")}` },
     description: t("description"),
     applicationName: t("name"),
+    authors: [{ name: TEAM_CREDIT }],
+    creator: TEAM_CREDIT,
+    publisher: TEAM_CREDIT,
+    generator: `${t("name")} · ${TEAM_CREDIT}`,
     manifest: `/${locale}/manifest.webmanifest`,
     appleWebApp: {
       capable: true,
