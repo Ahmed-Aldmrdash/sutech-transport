@@ -2,65 +2,80 @@
   "auth.requestOtp": [],
   "auth.login": [],
   "auth.logout": [
-    "super_admin",
-    "transport_admin",
-    "finance",
-    "clinic",
-    "student_affairs",
-    "secretary_general",
     "bus_company",
+    "clinic",
     "driver",
-    "supervisor",
+    "employee",
+    "finance",
+    "hse",
+    "parent",
+    "registration",
+    "secretary_general",
     "student",
-    "parent"
+    "student_affairs",
+    "super_admin",
+    "supervisor",
+    "transport_admin"
   ],
   "auth.getMe": [
-    "super_admin",
-    "transport_admin",
-    "finance",
-    "clinic",
-    "student_affairs",
-    "secretary_general",
     "bus_company",
+    "clinic",
     "driver",
-    "supervisor",
+    "employee",
+    "finance",
+    "hse",
+    "parent",
+    "registration",
+    "secretary_general",
     "student",
-    "parent"
+    "student_affairs",
+    "super_admin",
+    "supervisor",
+    "transport_admin"
   ],
   "system.getHealth": [],
   "lines.list": [
-    "super_admin",
-    "transport_admin",
-    "finance",
-    "clinic",
-    "student_affairs",
-    "secretary_general",
     "bus_company",
+    "clinic",
     "driver",
-    "supervisor",
+    "employee",
+    "finance",
+    "hse",
+    "parent",
+    "registration",
+    "secretary_general",
     "student",
-    "parent"
+    "student_affairs",
+    "super_admin",
+    "supervisor",
+    "transport_admin"
   ],
   "lines.get": [
-    "super_admin",
-    "transport_admin",
-    "finance",
-    "clinic",
-    "student_affairs",
-    "secretary_general",
     "bus_company",
+    "clinic",
     "driver",
-    "supervisor",
+    "employee",
+    "finance",
+    "hse",
+    "parent",
+    "registration",
+    "secretary_general",
     "student",
-    "parent"
+    "student_affairs",
+    "super_admin",
+    "supervisor",
+    "transport_admin"
   ],
   "subscriptions.getMine": [
+    "employee",
     "student"
   ],
   "subscriptions.create": [
+    "employee",
     "student"
   ],
   "subscriptions.cancel": [
+    "employee",
     "student"
   ],
   "payments.getInstructions": [
@@ -73,35 +88,42 @@
     "student"
   ],
   "card.getMine": [
+    "employee",
     "student"
   ],
   "trips.getMyNext": [
+    "employee",
     "student"
   ],
   "announcements.list": [
-    "super_admin",
-    "transport_admin",
-    "finance",
-    "clinic",
-    "student_affairs",
-    "secretary_general",
     "bus_company",
+    "clinic",
     "driver",
-    "supervisor",
+    "employee",
+    "finance",
+    "hse",
+    "parent",
+    "registration",
+    "secretary_general",
     "student",
-    "parent"
+    "student_affairs",
+    "super_admin",
+    "supervisor",
+    "transport_admin"
   ],
   "announcements.create": [
     "super_admin",
     "transport_admin"
   ],
   "requests.listMine": [
+    "employee",
     "student"
   ],
   "requests.getRefundPolicy": [
     "student"
   ],
   "requests.get": [
+    "employee",
     "student"
   ],
   "requests.createLineChange": [
@@ -111,6 +133,7 @@
     "student"
   ],
   "requests.createComplaint": [
+    "employee",
     "student"
   ],
   "requests.createModelPermit": [
@@ -129,57 +152,71 @@
     "parent"
   ],
   "notifications.list": [
-    "super_admin",
-    "transport_admin",
-    "finance",
-    "clinic",
-    "student_affairs",
-    "secretary_general",
     "bus_company",
+    "clinic",
     "driver",
-    "supervisor",
+    "employee",
+    "finance",
+    "hse",
+    "parent",
+    "registration",
+    "secretary_general",
     "student",
-    "parent"
+    "student_affairs",
+    "super_admin",
+    "supervisor",
+    "transport_admin"
   ],
   "notifications.markAllRead": [
-    "super_admin",
-    "transport_admin",
-    "finance",
-    "clinic",
-    "student_affairs",
-    "secretary_general",
     "bus_company",
+    "clinic",
     "driver",
-    "supervisor",
+    "employee",
+    "finance",
+    "hse",
+    "parent",
+    "registration",
+    "secretary_general",
     "student",
-    "parent"
+    "student_affairs",
+    "super_admin",
+    "supervisor",
+    "transport_admin"
   ],
   "notifications.markRead": [
-    "super_admin",
-    "transport_admin",
-    "finance",
-    "clinic",
-    "student_affairs",
-    "secretary_general",
     "bus_company",
+    "clinic",
     "driver",
-    "supervisor",
+    "employee",
+    "finance",
+    "hse",
+    "parent",
+    "registration",
+    "secretary_general",
     "student",
-    "parent"
+    "student_affairs",
+    "super_admin",
+    "supervisor",
+    "transport_admin"
   ],
   "absences.listMine": [
+    "employee",
     "student"
   ],
   "absences.create": [
+    "employee",
     "student"
   ],
   "absences.cancel": [
+    "employee",
     "student"
   ],
   "attendance.getMine": [
+    "employee",
     "student"
   ],
   "tracking.getMine": [
+    "employee",
     "student"
   ],
   "tracking.getChild": [
@@ -213,25 +250,33 @@
   ],
   "sos.create": [
     "driver",
+    "employee",
+    "student",
     "supervisor"
   ],
   "sos.get": [
     "driver",
+    "employee",
+    "student",
     "supervisor"
   ],
+  "sos.getMine": [
+    "employee",
+    "student"
+  ],
   "emergencies.list": [
+    "clinic",
     "super_admin",
-    "transport_admin",
-    "clinic"
+    "transport_admin"
   ],
   "emergencies.get": [
+    "clinic",
     "super_admin",
-    "transport_admin",
-    "clinic"
+    "transport_admin"
   ],
   "emergencies.addAction": [
-    "transport_admin",
-    "clinic"
+    "clinic",
+    "transport_admin"
   ],
   "emergencies.replacementOptions": [
     "transport_admin"
@@ -248,65 +293,91 @@
     "supervisor"
   ],
   "finance.listPayments": [
-    "super_admin",
-    "finance"
+    "finance",
+    "super_admin"
   ],
   "finance.getPayment": [
-    "super_admin",
-    "finance"
+    "finance",
+    "super_admin"
   ],
   "finance.reviewPayment": [
-    "super_admin",
-    "finance"
+    "finance",
+    "super_admin"
   ],
   "finance.findAwaitingPayment": [
-    "super_admin",
-    "finance"
+    "finance",
+    "super_admin"
   ],
   "finance.recordOfficePayment": [
-    "super_admin",
-    "finance"
+    "finance",
+    "super_admin"
   ],
   "requestDesk.list": [
+    "finance",
+    "hse",
     "super_admin",
-    "transport_admin",
-    "finance"
+    "transport_admin"
   ],
   "requestDesk.get": [
+    "finance",
+    "hse",
     "super_admin",
-    "transport_admin",
-    "finance"
+    "transport_admin"
   ],
   "requestDesk.act": [
+    "finance",
+    "hse",
     "super_admin",
-    "transport_admin",
-    "finance"
+    "transport_admin"
+  ],
+  "requestDesk.listForwarded": [
+    "hse",
+    "registration",
+    "super_admin"
+  ],
+  "requestDesk.getForwarded": [
+    "hse",
+    "registration",
+    "super_admin"
+  ],
+  "requestDesk.replyForwarded": [
+    "hse",
+    "registration"
   ],
   "violationDesk.list": [
-    "super_admin",
     "student_affairs",
+    "super_admin",
     "transport_admin"
   ],
   "violationDesk.get": [
-    "super_admin",
     "student_affairs",
+    "super_admin",
     "transport_admin"
   ],
   "violationDesk.act": [
-    "super_admin",
-    "student_affairs"
+    "student_affairs",
+    "super_admin"
   ],
   "reports.list": [
-    "super_admin",
-    "transport_admin",
     "finance",
-    "secretary_general"
+    "secretary_general",
+    "super_admin",
+    "transport_admin"
   ],
   "reports.get": [
-    "super_admin",
-    "transport_admin",
     "finance",
-    "secretary_general"
+    "secretary_general",
+    "super_admin",
+    "transport_admin"
+  ],
+  "busCompany.updateDriver": [
+    "bus_company"
+  ],
+  "busCompany.addDriver": [
+    "bus_company"
+  ],
+  "busCompany.changeBusDriver": [
+    "bus_company"
   ],
   "events.list": [
     "super_admin",
@@ -325,35 +396,54 @@
     "transport_admin"
   ],
   "busCompany.listRequests": [
-    "super_admin",
-    "bus_company"
+    "bus_company",
+    "super_admin"
   ],
   "busCompany.getRequest": [
-    "super_admin",
-    "bus_company"
+    "bus_company",
+    "super_admin"
   ],
   "busCompany.reply": [
     "bus_company"
   ],
   "busCompany.fleet": [
+    "bus_company",
+    "super_admin"
+  ],
+  "events.getRegistration": [
     "super_admin",
-    "bus_company"
+    "transport_admin"
+  ],
+  "events.openRegistration": [
+    "transport_admin"
+  ],
+  "events.closeRegistration": [
+    "transport_admin"
+  ],
+  "events.listForStudent": [
+    "student"
+  ],
+  "events.register": [
+    "student"
+  ],
+  "events.unregister": [
+    "student"
   ],
   "sg.overview": [
-    "super_admin",
-    "secretary_general"
+    "secretary_general",
+    "super_admin"
   ],
   "sg.watchlist": [
-    "super_admin",
-    "secretary_general"
+    "secretary_general",
+    "super_admin"
   ],
   "sg.watch": [
-    "super_admin",
-    "secretary_general"
+    "secretary_general",
+    "super_admin"
   ],
   "sg.unwatch": [
-    "super_admin",
-    "secretary_general"
+    "secretary_general",
+    "super_admin"
   ],
   "ops.overview": [
     "super_admin",
@@ -367,8 +457,20 @@
     "super_admin",
     "transport_admin"
   ],
+  "ops.createLine": [
+    "transport_admin"
+  ],
   "ops.line": [
     "super_admin",
+    "transport_admin"
+  ],
+  "ops.deleteLine": [
+    "transport_admin"
+  ],
+  "ops.previewMerge": [
+    "transport_admin"
+  ],
+  "ops.mergeLines": [
     "transport_admin"
   ],
   "ops.attendance": [
@@ -376,14 +478,14 @@
     "transport_admin"
   ],
   "ops.students": [
-    "transport_admin",
     "student_affairs",
-    "super_admin"
+    "super_admin",
+    "transport_admin"
   ],
   "ops.student": [
-    "transport_admin",
     "student_affairs",
-    "super_admin"
+    "super_admin",
+    "transport_admin"
   ],
   "ops.fleet": [
     "super_admin",
@@ -413,30 +515,31 @@
     "student"
   ],
   "bookingWindow.get": [
+    "employee",
     "student",
-    "transport_admin",
-    "super_admin"
+    "super_admin",
+    "transport_admin"
   ],
   "bookingWindow.update": [
-    "transport_admin",
-    "super_admin"
+    "super_admin",
+    "transport_admin"
   ],
   "discipline.mine": [
     "student"
   ],
   "discipline.list": [
-    "transport_admin",
     "student_affairs",
-    "super_admin"
+    "super_admin",
+    "transport_admin"
   ],
   "discipline.create": [
-    "transport_admin",
     "student_affairs",
-    "super_admin"
+    "super_admin",
+    "transport_admin"
   ],
   "discipline.lift": [
-    "transport_admin",
     "student_affairs",
-    "super_admin"
+    "super_admin",
+    "transport_admin"
   ]
 }

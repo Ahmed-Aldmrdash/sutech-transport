@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import uuid
 from datetime import date, datetime, time, timedelta, timezone
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import select
 
@@ -17,6 +18,7 @@ from app.modules.operations.models import (
     Driver, EventRequestStatus, Line, LineAssignment, RiderState, Stop,
     Trip, TripDelay, TripDirection, TripRider, TripStatus,
 )
+from app.modules.community.models import EventRegistrationWindow, EventStudentRegistration
 from app.modules.sos.models import SOSReport
 from app.modules.subscriptions.router import (
     ComplaintCategory,
@@ -28,7 +30,7 @@ from app.modules.subscriptions.router import (
 from app.modules.assistant.models import ChatHistory
 
 UTC = timezone.utc
-TODAY = datetime.now(UTC).date()
+TODAY = datetime.now(ZoneInfo("Africa/Cairo")).date()
 
 ACCOUNTS = [
     dict(identifier="240100101", phone="01000001001", name="Ziad Tamer Nour", name_ar="زياد تامر نور", role="student", faculty="AI & Data Science", faculty_ar="الذكاء الاصطناعي وعلوم البيانات", level=3, guardian_name="Tamer Nour", guardian_name_ar="تامر نور", is_active=True),
@@ -37,8 +39,12 @@ ACCOUNTS = [
     dict(identifier="ADM-1001", phone="01000003100", name="Mariam Hassan", name_ar="مريم حسن", role="super_admin", is_active=True),
     dict(identifier="TRN-1001", phone="01000003101", name="Transport Admin", name_ar="مسؤول النقل", role="transport_admin", is_active=True),
     dict(identifier="FIN-1001", phone="01000003102", name="Finance User", name_ar="مسؤول الحسابات", role="finance", is_active=True),
+    dict(identifier="BUS-1001", phone="01000003105", name="Abu El Hol Company", name_ar="شركة أبو الهول", role="bus_company", is_active=True),
     dict(identifier="DRV-1001", phone="01000004008", name="Kamal Ezzat", name_ar="كمال عزت", role="driver", is_active=True),
     dict(identifier="SUP-1001", phone="01000004009", name="Nour Adel", name_ar="نور عادل", role="supervisor", is_active=True),
+    dict(identifier="HSE-1001", phone="01000003103", name="HSE Office", name_ar="مكتب السلامة والصحة المهنية", role="hse", is_active=True),
+    dict(identifier="REG-1001", phone="01000003104", name="Registration Office", name_ar="مكتب التسجيل", role="registration", is_active=True),
+    dict(identifier="EMP-1001", phone="01000002001", name="University Employee", name_ar="موظف الجامعة", role="employee", is_active=True),
 ]
 
 async def upsert(session, model, lookup: dict, values: dict):
@@ -87,12 +93,23 @@ async def main() -> None:
         })
 
         driver = await upsert(session, Driver, {"license_number": "DEMO-LIC-1001"}, {
-            "user_id": accounts["DRV-1001"].id, "full_name": "كمال عزت", "phone_number": "01000004008", "is_active": True,
+            "user_id": accounts["DRV-1001"].id, "full_name": "كمال عزت", "name_ar":"كمال عزت", "name_en":"Kamal Ezzat",
+            "phone_number": "01000004008", "license_expires_on":TODAY+timedelta(days=365), "is_active": True,
         })
         bus = await upsert(session, Bus, {"bus_code": "DEMO-BUS-01"}, {
             "plate_number": "س و ت 1001", "bus_type": BusType.coaster, "capacity": 30,
             "owner": BusOwner.university, "default_driver_id": driver.id, "gps_device_id": "DEMO-GPS-01",
             "is_active": True, "is_spare": False,
+        })
+        company_driver = await upsert(session, Driver, {"license_number":"DEMO-LIC-2001"}, {
+            "company_account_id":accounts["BUS-1001"].id,"full_name":"Mahmoud Nabil",
+            "name_ar":"محمود نبيل","name_en":"Mahmoud Nabil","phone_number":"01000004010",
+            "license_expires_on":TODAY+timedelta(days=300),"is_active":True,
+        })
+        await upsert(session, Bus, {"bus_code":"DEMO-BUS-COMPANY-01"}, {
+            "plate_number":"س و ت 2001","bus_type":BusType.minibus,"capacity":21,
+            "owner":BusOwner.abu_el_hol,"default_driver_id":None,
+            "gps_device_id":"DEMO-GPS-COMPANY-01","is_active":True,"is_spare":True,
         })
         await upsert(session, LineAssignment, {"line_id": line.id, "bus_id": bus.id}, {
             "driver_id": driver.id, "is_active": True,
@@ -156,13 +173,19 @@ async def main() -> None:
         })
 
         await upsert(session, PaymentSetting, {"key": "instructions"}, {"value": {
-            "bank_name": "حساب تجريبي", "account_name": "SUtech Transport Demo",
-            "account_number": "0000000000000000", "iban": "EG000000000000000000000000000",
-            "currency": "EGP", "hours_office": "الأحد للخميس من 9 صباحا ل 3 عصرا",
+            "bank": {
+                "bank_name": "بيانات بنك تجريبية", "account_name": "SUtech Transport Demo",
+                "account_number": "0000000000000000", "iban": "EG000000000000000000000000000",
+                "swift_code": "DEMOEGCAXXX", "currency": "EGP",
+            },
+            "cashier_room": "045A", "transport_room": "039A",
+            "office_hours": "الأحد للخميس من 9 صباحا ل 3 عصرا",
+            "receipt_max_bytes": 5242880,
+            "receipt_content_types": ["application/pdf", "image/jpeg", "image/png"],
         }})
 
         await upsert(session, Request, {"reference": "DEMO-REQ-CHANGE-01"}, {
-            "kind": RequestKind.change_line, "status": RequestStatus.guardian_awaiting,
+            "kind": RequestKind.change_line, "status": RequestStatus.awaiting_guardian,
             "student_id": students[0].id, "subscription_id": subscriptions[0].id, "language": "ar",
             "description": "طلب تجريبي لتغيير المحطة", "target_line_id": line.id, "target_stop_id": stop2.id,
             "duration": LineChangeDuration.temporary, "starts_on": TODAY, "ends_on": TODAY + timedelta(days=7),
@@ -186,12 +209,18 @@ async def main() -> None:
             "raised_by_phone": students[0].phone, "location_lat": 30.03, "location_lng": 31.25,
             "riders_on_board": 1,
         })
-        await upsert(session, BusEventRequest, {"reference": "DEMO-EVENT-01"}, {
-            "kind": "open_day", "title": "يوم الجامعة التجريبي", "event_date": TODAY,
+        event = await upsert(session, BusEventRequest, {"reference": "DEMO-EVENT-01"}, {
+            "kind": "open_day", "title": "يوم الجامعة التجريبي", "event_date": TODAY + timedelta(days=7),
             "departs_at": time(10, 0), "returns_at": time(14, 0), "pickup": "بوابة الجامعة",
             "destination": "مركز الفعاليات", "students_count": 20, "bus_type": BusType.coaster,
             "buses_requested": 1, "seats_requested": 20, "status": EventRequestStatus.waiting_company,
             "requested_by_user_id": accounts["TRN-1001"].id,
+        })
+        await upsert(session, EventRegistrationWindow, {"event_id":event.id}, {
+            "opens_at":now,"closes_at":now+timedelta(days=6),"places":20,"is_open":True,
+        })
+        await upsert(session, EventStudentRegistration, {"event_id":event.id,"student_id":students[0].id}, {
+            "phone":students[0].phone,"note":"مشاركة تجريبية",
         })
         if not await session.scalar(select(ChatHistory.id).where(
             ChatHistory.student_id == students[0].id, ChatHistory.user_question == "ازاي اعرف ميعاد الأتوبيس؟"
@@ -202,7 +231,7 @@ async def main() -> None:
 
     print("Demo data is ready in PostgreSQL. OTP codes are returned by the dev auth endpoint.")
     print("Student: 240100101 | Second student: 240100102 | Parent: 01000002000")
-    print("Super admin: ADM-1001 | Transport: TRN-1001 | Finance: FIN-1001 | Driver: DRV-1001")
+    print("Super admin: ADM-1001 | Transport: TRN-1001 | Finance: FIN-1001 | Driver: DRV-1001 | Abu El Hol: BUS-1001")
     print("Use POST /api/v1/auth/otp then /api/v1/auth/login. Never run this seed in production.")
     await engine.dispose()
 

@@ -9,6 +9,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.session import get_db_session
+from app.common.audit import write_audit
 from app.modules.auth.dependencies import (
     get_current_account,
     require_roles,
@@ -16,18 +17,21 @@ from app.modules.auth.dependencies import (
 )
 from app.modules.auth.models import Account
 from app.modules.operations import service
-from app.modules.operations.models import Bus, Driver, LineAssignment, cairo_today
+from app.modules.operations.models import Bus, Driver, LineAssignment, Trip, TripReplacement, cairo_today, utcnow
 from app.modules.operations.schemas import (
     AbsenceIn,
     AssignmentIn,
     BusCompanyReplyIn,
     BusIn,
     BusUpdate,
+    BusCompanyDriverIn,
+    BusCompanyDriverAssignment,
     DelayIn,
     DriverIn,
     DriverUpdate,
     LineCreate,
     LineDetailOut,
+    LineMergeIn,
     LineOut,
     LineUpdate,
     ReplacementIn,
@@ -278,30 +282,41 @@ async def patch_admin_line(
     return await service.update_line(session, user, line_id, body)
 
 
+@router.delete("/admin/lines/{line_id}", dependencies=[csrf])
+async def delete_admin_line(
+    line_id: uuid.UUID,
+    session: AsyncSession = Depends(get_db_session),
+    user: Account = Depends(office),
+    key: str = Header(alias="Idempotency-Key", min_length=1),
+):
+    return await service.delete_line(session, user, line_id)
+
+
+@router.post("/admin/lines/merge/preview", dependencies=[csrf])
+async def preview_admin_line_merge(
+    body: LineMergeIn,
+    session: AsyncSession = Depends(get_db_session),
+    user: Account = Depends(office),
+):
+    return await service.preview_line_merge(session, body)
+
+
+@router.post("/admin/lines/merge", dependencies=[csrf])
+async def merge_admin_lines(
+    body: LineMergeIn,
+    session: AsyncSession = Depends(get_db_session),
+    user: Account = Depends(office),
+    key: str = Header(alias="Idempotency-Key", min_length=1),
+):
+    return await service.merge_lines(session, user, body)
+
+
 @router.get("/admin/buses")
 async def get_admin_buses(
     session: AsyncSession = Depends(get_db_session),
     user: Account = Depends(office),
 ):
-    buses = (await session.scalars(select(Bus).order_by(Bus.bus_code))).all()
-    return {
-        "items": [
-            {
-                "id": str(b.id),
-                "plate": b.plate_number,
-                "bus_code": b.bus_code,
-                "gps_device_id": b.gps_device_id,
-                "bus_type": b.bus_type.value,
-                "capacity": b.capacity,
-                "owner": b.owner.value,
-                "is_spare": b.is_spare,
-                "is_active": b.is_active,
-                "default_driver_id": str(b.default_driver_id) if b.default_driver_id else None,
-            }
-            for b in buses
-        ],
-        "total": len(buses),
-    }
+    return await service.admin_buses(session)
 
 
 @router.post("/admin/buses", status_code=201, dependencies=[csrf])
@@ -479,7 +494,7 @@ async def get_bus_company_fleet(
     session: AsyncSession = Depends(get_db_session),
     user: Account = Depends(bus_company_view),
 ):
-    return await service.bus_company_fleet(session)
+    return await service.bus_company_fleet(session, service.as_uuid(user.id) if user.role == "bus_company" else None)
 
 
 @router.get("/bus-company/requests")
@@ -510,3 +525,137 @@ async def post_bus_company_reply(
     user: Account = Depends(bus_company_only),
 ):
     return await service.bus_company_reply(session, user, event_id, body)
+
+
+def _license_state(expires_on: date) -> str:
+    remaining = (expires_on - cairo_today()).days
+    return "expired" if remaining < 0 else "expiring" if remaining <= 30 else "ok"
+
+
+def _bus_company_driver_out(driver: Driver) -> dict:
+    return {
+        "driver_id": str(driver.id),
+        "name": driver.name_en or driver.full_name,
+        "name_ar": driver.name_ar or driver.full_name,
+        "name_en": driver.name_en or driver.full_name,
+        "phone": driver.phone_number,
+        "license_number": driver.license_number,
+        "license_expires_on": driver.license_expires_on,
+        "license_state": _license_state(driver.license_expires_on) if driver.license_expires_on else "expired",
+        "updated_by_company_at": driver.updated_by_company_at,
+    }
+
+
+@router.post("/bus-company/drivers", status_code=201, dependencies=[csrf])
+async def post_bus_company_driver(
+    body: BusCompanyDriverIn,
+    session: AsyncSession = Depends(get_db_session),
+    user: Account = Depends(bus_company_only),
+    key: str = Header(alias="Idempotency-Key", min_length=1),
+):
+    duplicate = await session.scalar(select(Driver.id).where(
+        or_(Driver.phone_number == body.phone, Driver.license_number == body.license_number)
+    ))
+    if duplicate:
+        raise service.err(409, "PHONE_TAKEN", "Phone or license number is already used")
+    driver = Driver(
+        full_name=body.name_en,
+        company_account_id=user.id,
+        name_ar=body.name_ar,
+        name_en=body.name_en,
+        phone_number=body.phone,
+        license_number=body.license_number,
+        license_expires_on=body.license_expires_on,
+        updated_by_company_at=utcnow(),
+    )
+    session.add(driver)
+    await write_audit(session,actor_id=service.as_uuid(user.id),action="driver_added",area="bus_company",target=body.license_number)
+    await session.commit()
+    await session.refresh(driver)
+    return _bus_company_driver_out(driver)
+
+
+@router.patch("/bus-company/drivers/{driver_id}", dependencies=[csrf])
+async def patch_bus_company_driver(
+    driver_id: uuid.UUID,
+    body: BusCompanyDriverIn,
+    session: AsyncSession = Depends(get_db_session),
+    user: Account = Depends(bus_company_only),
+    key: str = Header(alias="Idempotency-Key", min_length=1),
+):
+    driver = await session.get(Driver, driver_id)
+    if not driver:
+        raise service.err(404, "DRIVER_NOT_FOUND")
+    if driver.company_account_id != user.id:
+        raise service.err(404, "DRIVER_NOT_FOUND")
+    duplicate = await session.scalar(select(Driver.id).where(
+        or_(Driver.phone_number == body.phone, Driver.license_number == body.license_number), Driver.id != driver.id
+    ))
+    if duplicate:
+        raise service.err(409, "PHONE_TAKEN", "Phone or license number is already used")
+    driver.full_name = body.name_en
+    driver.name_ar = body.name_ar
+    driver.name_en = body.name_en
+    driver.phone_number = body.phone
+    driver.license_number = body.license_number
+    driver.license_expires_on = body.license_expires_on
+    driver.updated_by_company_at = utcnow()
+    await write_audit(session,actor_id=service.as_uuid(user.id),action="driver_updated",area="bus_company",target=body.license_number)
+    await session.commit()
+    await session.refresh(driver)
+    return _bus_company_driver_out(driver)
+
+
+@router.put("/bus-company/buses/{bus_id}/driver", dependencies=[csrf])
+async def put_bus_company_bus_driver(
+    bus_id: uuid.UUID,
+    body: BusCompanyDriverAssignment,
+    session: AsyncSession = Depends(get_db_session),
+    user: Account = Depends(bus_company_only),
+    key: str = Header(alias="Idempotency-Key", min_length=1),
+):
+    bus = await session.get(Bus, bus_id)
+    if not bus or bus.owner.value != "abu_el_hol":
+        raise service.err(404, "BUS_NOT_FOUND")
+    driver = await session.get(Driver, body.driver_id)
+    if not driver:
+        raise service.err(404, "DRIVER_NOT_FOUND")
+    if driver.company_account_id != user.id:
+        raise service.err(422, "DRIVER_NOT_SPARE")
+    assignment = await session.scalar(select(LineAssignment).where(
+        LineAssignment.bus_id == bus.id, LineAssignment.is_active.is_(True)
+    ))
+    # A current driver can be replaced only with an unassigned spare; the bus and its line stay in place.
+    assigned_elsewhere = await session.scalar(select(LineAssignment.id).where(
+        LineAssignment.driver_id == driver.id, LineAssignment.is_active.is_(True), LineAssignment.bus_id != bus.id
+    ))
+    bus_assigned_elsewhere = await session.scalar(select(Bus.id).where(
+        Bus.default_driver_id == driver.id, Bus.id != bus.id, Bus.is_active.is_(True)
+    ))
+    if assigned_elsewhere or bus_assigned_elsewhere:
+        raise service.err(422, "DRIVER_NOT_SPARE")
+    busy_ids = [driver.id] + ([bus.default_driver_id] if bus.default_driver_id else [])
+    busy = await session.scalar(select(TripReplacement.id).join(
+        Trip, Trip.id == TripReplacement.trip_id
+    ).where(
+        Trip.service_date == cairo_today(),
+        or_(TripReplacement.old_driver_id.in_(busy_ids), TripReplacement.new_driver_id.in_(busy_ids)),
+    ))
+    if busy:
+        raise service.err(409, "DRIVER_BUSY")
+    old_driver_id = bus.default_driver_id
+    bus.default_driver_id = driver.id
+    bus.is_spare = False
+    if assignment:
+        assignment.driver_id = driver.id
+    if old_driver_id and old_driver_id != driver.id:
+        old = await session.get(Driver, old_driver_id)
+        if old:
+            old_assignment = await session.scalar(select(LineAssignment).where(
+                LineAssignment.driver_id == old.id, LineAssignment.is_active.is_(True)
+            ))
+            if old_assignment:
+                old_assignment.driver_id = None
+    await write_audit(session,actor_id=service.as_uuid(user.id),action="bus_driver_changed",area="bus_company",target=bus.plate_number)
+    await session.commit()
+    return await service.bus_company_fleet(session)

@@ -33,7 +33,7 @@ MAX_CHARS = 2500
 _SUB_STATUS = {"review_payment": "payment_review"}
 # kinds/statuses are the draft's own enums; "open" = not yet decided or closed
 _MISSING_SCHEMA = ("42P01", "42703")  # undefined_table, undefined_column
-_OPEN_REQUEST = ("guardian_awaiting", "submitted", "in_review")
+_OPEN_REQUEST = ("awaiting_guardian", "submitted", "in_review")
 
 _NAME = text(f"SELECT {sm.STUDENT_NAME} FROM {sm.STUDENT_TABLE} WHERE {sm.STUDENT_KEY} = :sid")
 _SUB = text("""

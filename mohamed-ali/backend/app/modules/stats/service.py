@@ -83,7 +83,7 @@ class WatchlistService:
                     checkout_reason=rs.checkout_reason, added_at=entry.created_at,
                 )
             )
-        return WatchlistResponse(items=items, date=day)
+        return WatchlistResponse(items=items, date=day, max=WATCHLIST_LIMIT)
 
     async def add(self, follower_id: uuid.UUID, identifier: str, day: date | None = None) -> WatchlistResponse:
         key = identifier.strip().casefold()

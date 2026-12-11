@@ -16,10 +16,19 @@ from app.modules.sos.service import (
     create_sos,
     get_admin_sos,
     get_crew_sos,
+    get_my_sos,
     list_admin_sos,
 )
 
 router = APIRouter(tags=["Emergency SOS"])
+
+
+@router.get("/me/sos", operation_id="sos.getMine")
+async def get_my_sos_endpoint(
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+    actor: Annotated[Account, Depends(require_operation("sos.getMine"))],
+) -> dict[str, object]:
+    return await get_my_sos(session, actor)
 
 
 @router.post("/sos", operation_id="sos.create")

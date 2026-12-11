@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.modules.auth.models import Account
+from app.realtime.broker import publish_trip_event, publish_user_event
 from app.modules.sos.gateway import SOSGateway, TripSOSContext
 from app.modules.sos.models import SOSActionLog, SOSIdempotency, SOSOutboxEvent, SOSReport
 from app.modules.sos.schemas import SOSActionRequest, SOSCreateRequest
@@ -117,8 +118,8 @@ async def create_sos(
     payload: SOSCreateRequest,
     idempotency_key: str,
 ) -> dict[str, object]:
-    if actor.role not in {"driver", "supervisor"}:
-        raise _http_error(403, "FORBIDDEN", "Only the trip crew can raise an SOS")
+    if actor.role not in {"driver", "supervisor", "student", "employee"}:
+        raise _http_error(403, "FORBIDDEN", "Only a trip crew member or passenger can raise an SOS")
     key = _idempotency_uuid(idempotency_key)
     payload_hash = _request_hash(payload)
     prior = await session.scalar(
@@ -132,9 +133,12 @@ async def create_sos(
             raise _http_error(409, "IDEMPOTENCY_KEY_REUSED", "This Idempotency-Key belongs to another request")
         return prior.response_snapshot
 
-    trip = await gateway.trip_for_crew(session, trip_id=payload.trip_id, actor=actor)
+    if actor.role in {"driver", "supervisor"}:
+        trip = await gateway.trip_for_crew(session, trip_id=payload.trip_id, actor=actor)
+    else:
+        trip = await trip_for_passenger(session, trip_id=payload.trip_id, actor=actor)
     if trip is None:
-        raise _http_error(403, "NOT_YOUR_TRIP", "This trip is not assigned to you")
+        raise _http_error(403, "NOT_ON_A_TRIP", "This trip is not assigned to your current ride")
     if trip.status == "ended":
         raise _http_error(409, "TRIP_ALREADY_ENDED", "This trip has already ended")
 
@@ -179,7 +183,8 @@ async def create_sos(
                 "type": report.type,
                 "location": response["location"],
                 "notify_clinic": report.type in {"medical", "accident"},
-                "notify_trip_riders_and_guardians": True,
+                "notify_trip_riders": True,
+                "notify_guardians": False,
             },
         )
     )
@@ -196,7 +201,69 @@ async def create_sos(
         if existing and existing.request_hash == payload_hash:
             return existing.response_snapshot
         raise _http_error(409, "IDEMPOTENCY_KEY_REUSED", "This Idempotency-Key was already used")
+    await publish_trip_event(session, trip.trip_id, "sos.new", response, include_guardians=False)
+    if report.type in {"medical", "accident"}:
+        office_ids = (await session.scalars(select(Account.id).where(
+            Account.is_active.is_(True), Account.role.in_({"clinic", "transport_admin", "super_admin"})
+        ))).all()
+        for office_id in office_ids:
+            await publish_user_event(office_id, "notification.new", {
+                "kind": "sos", "sos_id": str(report.id), "type": report.type,
+            })
     return response
+
+
+async def trip_for_passenger(session: AsyncSession, *, trip_id: str, actor: Account):
+    """Resolve a passenger SOS only from the authenticated account's trip roster."""
+    from uuid import UUID as UUIDType
+    from app.modules.operations.models import BusLivePosition, RiderState, Trip, TripRider
+    from app.modules.sos.gateway import GPSFix, TripSOSContext
+    from app.modules.operations import service as operations
+
+    try:
+        trip_uuid = UUIDType(trip_id)
+    except ValueError:
+        return None
+    trip = await session.get(Trip, trip_uuid)
+    if trip is None:
+        return None
+    rider = await session.scalar(select(TripRider).where(
+        TripRider.trip_id == trip_uuid, TripRider.student_id == actor.id
+    ))
+    if rider is None or rider.state not in {RiderState.waiting, RiderState.boarded, RiderState.checked_out}:
+        return None
+    pos = await session.get(BusLivePosition, trip.bus_id)
+    counts = await operations._counts(session, trip.id)
+    return TripSOSContext(
+        trip_id=str(trip.id), line_id=str(trip.line_id), bus_id=str(trip.bus_id),
+        direction=trip.direction.value, status=trip.status.value,
+        gps_fix=GPSFix(pos.lat, pos.lng, pos.recorded_at) if pos else None,
+        riders_on_board=counts["boarded"],
+    )
+
+
+async def get_my_sos(session: AsyncSession, actor: Account) -> dict[str, object]:
+    """Return the active trip and its latest SOS for the signed-in passenger."""
+    from app.modules.operations.models import RiderState, Trip, TripRider, cairo_today
+
+    trip = await session.scalar(
+        select(Trip).join(TripRider, TripRider.trip_id == Trip.id)
+        .where(
+            TripRider.student_id == actor.id,
+            TripRider.state.in_([RiderState.waiting, RiderState.boarded, RiderState.checked_out]),
+            Trip.service_date == cairo_today(),
+            Trip.status == "in_progress",
+        ).order_by(Trip.started_at.desc().nullslast()).limit(1)
+    )
+    if trip is None:
+        return {"trip_id": None, "sos": None}
+    report = await session.scalar(
+        select(SOSReport).where(SOSReport.trip_id == str(trip.id))
+        .order_by(SOSReport.created_at.desc()).limit(1)
+    )
+    brief = ({"id": str(report.id), "type": report.type, "status": report.status,
+              "created_at": _iso(report.created_at)} if report else None)
+    return {"trip_id": str(trip.id), "sos": brief}
 
 
 async def get_crew_sos(

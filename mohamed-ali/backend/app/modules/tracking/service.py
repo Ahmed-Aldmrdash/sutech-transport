@@ -17,6 +17,7 @@ from app.modules.operations.models import (
     Line,
     Stop,
     Trip,
+    TripReplacement,
     TripRider,
     TripStatus,
     cairo_today,
@@ -27,6 +28,7 @@ from app.modules.sos.gateway import GPSFix, TripSOSContext
 from app.modules.sos.models import SOSReport
 from app.security.gps import GPSAuthError, verify_gps_request
 from app.security.nonces import ReplayDetected, claim_gps_nonce
+from app.realtime.broker import publish_trip_event
 
 
 def get_gps_device_secret(device_id: str) -> Optional[str]:
@@ -111,6 +113,11 @@ async def ingest_gps_fix(
         pos.recorded_at = recorded_at
 
     await session.commit()
+    if active_trip:
+        await publish_trip_event(session, active_trip.id, "bus.location", {
+            "bus_id": str(bus.id), "trip_id": str(active_trip.id), "lat": pos.lat, "lng": pos.lng,
+            "heading": pos.heading, "speed_kmh": pos.speed_kmh, "recorded_at": pos.recorded_at.isoformat(),
+        }, include_guardians=True)
     ops_service.emit_event(
         "bus.location",
         {"bus_id": str(bus.id), "trip_id": str(pos.trip_id) if pos.trip_id else None, "lat": pos.lat, "lng": pos.lng},
@@ -145,9 +152,10 @@ async def tracking_for_student(session: AsyncSession, student_id: uuid.UUID, lan
     return {
         "trip": {
             "trip_id": str(trip.id),
-            "status": trip.status.value,
+            "service_date": trip.service_date,
+            "status": "approaching",
             "direction": trip.direction.value,
-            "line": {"id": str(line.id), "code": line.code, "name": ops_service.pick_lang(lang, line.ar_name, line.en_name)},
+            "line": {"line_id": str(line.id), "code": line.code, "name": ops_service.pick_lang(lang, line.ar_name, line.en_name)},
             "bus": {
                 "plate": bus.plate_number,
                 "bus_type": bus.bus_type.value,
@@ -164,8 +172,11 @@ async def tracking_for_student(session: AsyncSession, student_id: uuid.UUID, lan
                 if pos
                 else None
             ),
+            "stop": {"name": ops_service.pick_lang(lang, stop.ar_name, stop.en_name),
+                     "pickup_time": ops_service.hhmm(stop.pickup_time)} if stop else None,
+            "campus_arrival": {"from":ops_service.hhmm(line.arrival_campus_from),"to":ops_service.hhmm(line.arrival_campus_to)},
             "stop_location": {"lat": stop.lat, "lng": stop.lng} if (stop and stop.lat is not None and stop.lng is not None) else None,
-            "campus_location": None,
+            "campus_location": {"lat":30.23319,"lng":31.70602},
             "eta_minutes": None,
             "near_stop": None,
             "trail": [],
@@ -210,10 +221,25 @@ class OperationsSOSGateway:
     async def admin_details(self, session: AsyncSession, *, report: SOSReport) -> dict[str, object]:
         trip = await session.get(Trip, uuid.UUID(report.trip_id))
         if not trip:
-            return {}
+            return {"raised_by_phone":report.raised_by_phone,"replacements":[],"campus_location":{"lat":30.23319,"lng":31.70602}}
         line = await session.get(Line, trip.line_id)
         bus = await session.get(Bus, trip.bus_id)
         drv = await session.get(Driver, trip.driver_id) if trip.driver_id else None
+        from app.modules.auth.models import Account
+        replacements=[]
+        reps=(await session.scalars(select(TripReplacement).where(
+            TripReplacement.trip_id==trip.id
+        ).order_by(TripReplacement.created_at))).all()
+        for rep in reps:
+            rep_bus=await session.get(Bus,rep.new_bus_id)
+            rep_driver=await session.get(Driver,rep.new_driver_id) if rep.new_driver_id else None
+            by=await session.get(Account,rep.by_user_id)
+            if rep_bus and rep_driver:
+                replacements.append({"replacement_id":str(rep.id),"bus":{"bus_id":str(rep_bus.id),
+                    "bus_type":rep_bus.bus_type.value,"plate":rep_bus.plate_number,"seats":rep_bus.capacity},
+                    "driver":{"driver_id":str(rep_driver.id),"name":rep_driver.full_name,"phone":rep_driver.phone_number},
+                    "reason":rep.reason.value,"note":rep.note,"sos_id":str(rep.sos_id) if rep.sos_id else None,
+                    "by_name":by.name if by else None,"at":rep.created_at})
         return {
             "line": {"line_id": str(line.id), "code": line.code, "name": line.ar_name} if line else None,
             "direction": trip.direction.value,
@@ -221,4 +247,7 @@ class OperationsSOSGateway:
             if bus
             else None,
             "driver": {"driver_id": str(drv.id), "name": drv.full_name, "phone": drv.phone_number} if drv else None,
+            "raised_by_phone":report.raised_by_phone,
+            "replacements":replacements,
+            "campus_location":{"lat":30.23319,"lng":31.70602},
         }

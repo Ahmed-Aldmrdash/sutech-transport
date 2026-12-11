@@ -2,12 +2,12 @@
 Default provider: draft_overview.DraftOverviewProvider."""
 from __future__ import annotations
 
-from datetime import date, datetime, time, timezone
+from datetime import date, datetime, time, timedelta, timezone
 from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.operations.models import Bus, BusEventRequest, EventRequestStatus, Line, BusLivePosition
@@ -82,11 +82,12 @@ def get_overview_provider(session: AsyncSession = Depends(get_db_session)) -> Ov
         events_waiting = int(await session.scalar(select(func.count(BusEventRequest.id)).where(
             BusEventRequest.status == EventRequestStatus.waiting_company
         )) or 0)
-        gps_offline = int(await session.scalar(select(func.count(Bus.id)).where(
-            Bus.is_active.is_(True), ~select(BusLivePosition.bus_id).where(
-                BusLivePosition.bus_id == Bus.id
-            ).exists()
-        )) or 0)
+        gps_cutoff = datetime.now(timezone.utc) - timedelta(minutes=5)
+        gps_offline = int(await session.scalar(select(func.count(Bus.id)).outerjoin(
+            BusLivePosition, BusLivePosition.bus_id == Bus.id
+        ).where(Bus.is_active.is_(True), or_(
+            BusLivePosition.bus_id.is_(None), BusLivePosition.recorded_at < gps_cutoff
+        ))) or 0)
         return OfficeQueues(
             emergencies_open=open_sos, gps_offline=gps_offline, requests_new=requests_new,
             complaints_new=complaints_new, events_waiting=events_waiting,

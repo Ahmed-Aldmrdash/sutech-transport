@@ -14,6 +14,11 @@ class HealthResponse(BaseModel):
     status: Literal["ok"]
 
 
+@router.get("/health", response_model=HealthResponse, operation_id="system.getHealth")
+async def health_check() -> HealthResponse:
+    return HealthResponse(status="ok")
+
+
 @router.get("/health/live", response_model=HealthResponse)
 async def liveness_check() -> HealthResponse:
     """Report that the API process is responding."""

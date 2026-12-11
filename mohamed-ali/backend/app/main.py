@@ -2,7 +2,7 @@ from contextlib import asynccontextmanager
 from collections.abc import AsyncIterator
 import os
 
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.exceptions import RequestValidationError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -14,11 +14,13 @@ from app.common.errors import (
     validation_exception_handler,
 )
 from app.core.config import settings
-from app.db.session import engine
+from app.db.session import SessionFactory, engine
 from app.modules.auth.dependencies import csrf_for_unsafe_methods
 from app.modules.tracking.service import OperationsSOSGateway
 from app.modules.reports import policy as reports_policy
 from app.modules.reports.policy import ReportsPolicy
+from app.modules.auth.service import SESSION_COOKIE, get_session_account
+from app.realtime.broker import websocket_stream
 
 
 if settings.environment in {"development", "test"} and not os.getenv("REPORTS_POLICY_JSON"):
@@ -74,3 +76,18 @@ app.add_middleware(
 )
 
 app.include_router(api_router, prefix=settings.api_v1_prefix)
+
+
+@app.websocket(f"{settings.api_v1_prefix}/ws")
+async def authenticated_live_events(websocket: WebSocket) -> None:
+    token = websocket.cookies.get(SESSION_COOKIE)
+    try:
+        async with SessionFactory() as session:
+            account, _ = await get_session_account(session, token)
+    except Exception:
+        await websocket.close(code=4401, reason="Sign in required")
+        return
+    try:
+        await websocket_stream(websocket, account.id)
+    except WebSocketDisconnect:
+        return

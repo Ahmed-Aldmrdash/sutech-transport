@@ -20,7 +20,7 @@ import os
 import re
 import uuid
 from datetime import date, datetime, timedelta, timezone
-from typing import Callable, Optional
+from typing import Callable, Literal, Optional
 from zoneinfo import ZoneInfo
 
 from cryptography.exceptions import InvalidSignature
@@ -68,7 +68,7 @@ UTC = timezone.utc
 HOLD_DURATION = timedelta(hours=24)
 # مطابقة الحالات مع الاتفاق المشترك (reserved, payment_review, active)
 LIVE_SUB_STATUSES = ("reserved", "payment_review", "active")
-OPEN_REQUEST_STATUSES = ("guardian_awaiting", "submitted", "in_review")
+OPEN_REQUEST_STATUSES = ("awaiting_guardian", "submitted", "in_review")
 
 MAX_FILE_BYTES = 5 * 1024 * 1024  # 5 MB Max
 ALLOWED_RECEIPT_TYPES = {"image/jpeg", "image/png", "application/pdf"}
@@ -88,15 +88,19 @@ REFUND_SCHEDULE = [
 ]
 
 DEFAULT_PAYMENT_INSTRUCTIONS = {
-    "bank_name": "البنك الأهلي المصري",
-    "account_name": "جامعة السويدي للتكنولوجيا - حساب المواصلات",
-    "account_number": None,
-    "iban": None,
-    "swift_code": None,
-    "currency": "EGP",
-    "hours_office": "الأحد - الخميس (09:00 ص - 03:00 م)",
-    "room_cashier": "045A",
-    "room_transport": "039A",
+    "bank": {
+        "bank_name": "البنك الأهلي المصري (بيانات تجريبية)",
+        "account_name": "جامعة السويدي للتكنولوجيا - حساب المواصلات التجريبي",
+        "account_number": "0000000000000000",
+        "iban": "EG000000000000000000000000000",
+        "swift_code": "DEMOEGCAXXX",
+        "currency": "EGP",
+    },
+    "cashier_room": "045A",
+    "transport_room": "039A",
+    "office_hours": "الأحد - الخميس (09:00 ص - 03:00 م)",
+    "receipt_max_bytes": MAX_FILE_BYTES,
+    "receipt_content_types": sorted(ALLOWED_RECEIPT_TYPES),
 }
 
 REQUEST_TITLES = {
@@ -175,7 +179,7 @@ class RequestKind(str, enum.Enum):
 
 
 class RequestStatus(str, enum.Enum):
-    guardian_awaiting = "guardian_awaiting"
+    awaiting_guardian = "awaiting_guardian"
     submitted = "submitted"
     in_review = "in_review"
     approved = "approved"
@@ -189,6 +193,8 @@ class RequestActor(str, enum.Enum):
     guardian = "guardian"
     transport_office = "transport_office"
     finance = "finance"
+    hse = "hse"
+    registration = "registration"
 
 
 class LineChangeDuration(str, enum.Enum):
@@ -393,10 +399,12 @@ class Request(Base):
     line_id: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True), nullable=True, index=True)
     happened_on: Mapped[Optional[date]] = mapped_column(Date, nullable=True)
     model_dimensions: Mapped[Optional[str]] = mapped_column(String(120), nullable=True)  # لتصريح المجسم
+    permit_details: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
 
     # Office handling
     handled_by: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True), nullable=True, index=True)
     handled_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    action_taken: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow, index=True)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow, onupdate=utcnow)
 
@@ -512,11 +520,13 @@ class LineChangeIn(BaseModel):
 
 
 class RefundIn(BaseModel):
-    reason: RefundReason
-    description: str = Field(min_length=3, max_length=2000)
     guardian_name: str
     guardian_phone: str
-    documents: list[ReceiptFileIn] = []
+    guardian_consent: bool = True
+    subscription_id: uuid.UUID
+    reason: RefundReason
+    explanation: str = Field(min_length=3, max_length=2000)
+    documents: list[ReceiptFileIn] = Field(default_factory=list)
 
 
 class ComplaintIn(BaseModel):
@@ -528,11 +538,17 @@ class ComplaintIn(BaseModel):
 
 
 class ModelPermitIn(BaseModel):
-    description: str = Field(min_length=3, max_length=1000)
-    dimensions: str = Field(min_length=2, max_length=120)
-    starts_on: date
-    ends_on: date
-    attachments: list[ReceiptFileIn] = []
+    material: str = Field(min_length=2, max_length=100)
+    dimensions: str = Field(min_length=2, max_length=100)
+    purpose: Literal["display", "transport", "storage", "other"]
+    purpose_other: Optional[str] = Field(..., min_length=2, max_length=100)
+    destination: str = Field(min_length=2, max_length=100)
+    entry_date: date
+    entry_time: str = Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+    exit_date: date
+    exit_time: str = Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+    supervisor_name: str = Field(min_length=3, max_length=100)
+    declaration_accepted: Literal[True]
 
 
 class GuardianDecisionIn(BaseModel):
@@ -553,9 +569,11 @@ class OfficePaymentIn(BaseModel):
 
 
 class RequestActionIn(BaseModel):
-    action: str = Field(pattern="^(open|approve|reject|resolve)$")
+    action: str = Field(pattern="^(open|approve|reject|resolve|forward)$")
     note: Optional[str] = Field(default=None, max_length=1000)
     refund_piasters: Optional[int] = Field(default=None, ge=0)
+    forward_to: Optional[str] = Field(default=None, pattern="^(registration|hse|guardian)$")
+    action_taken: Optional[bool] = None
 
 
 class ViolationIn(BaseModel):
@@ -655,12 +673,12 @@ async def seats_taken(session: AsyncSession, line_id: uuid.UUID) -> int:
 
 
 async def user_basic(session: AsyncSession, user_id: uuid.UUID) -> dict:
-    res = await session.execute(text("SELECT name, identifier, phone FROM auth_accounts WHERE id = :i"), {"i": user_id})
+    res = await session.execute(text("SELECT name, identifier, phone, faculty, level FROM auth_accounts WHERE id = :i"), {"i": user_id})
     row = res.first()
     return (
-        {"name": row.name, "identifier": row.identifier, "phone": row.phone}
+        {"name": row.name, "identifier": row.identifier, "phone": row.phone, "faculty": row.faculty, "level": row.level}
         if row
-        else {"name": "", "identifier": "", "phone": None}
+        else {"name": "", "identifier": "", "phone": None, "faculty": None, "level": None}
     )
 
 
@@ -827,7 +845,7 @@ def payment_out(p: Payment) -> dict:
         "status": p.status.value,
         "rejection_reason": p.rejection_reason,
         "file_name": p.file_name,
-        "created_at": p.created_at,
+        "submitted_at": p.created_at,
         "reviewed_at": p.reviewed_at,
     }
 
@@ -972,7 +990,14 @@ async def get_effective_route(session: AsyncSession, user_id: uuid.UUID, on: Opt
 # =============================================================================
 async def payment_instructions(session: AsyncSession, user_id: uuid.UUID) -> dict:
     row = await session.get(PaymentSetting, "instructions")
-    data = {**DEFAULT_PAYMENT_INSTRUCTIONS, **(row.value if row else {})}
+    stored = row.value if row else {}
+    legacy_bank = {key: stored[key] for key in ("bank_name", "account_name", "account_number", "iban", "swift_code", "currency") if key in stored}
+    data = {**DEFAULT_PAYMENT_INSTRUCTIONS, **{key: val for key, val in stored.items() if key in DEFAULT_PAYMENT_INSTRUCTIONS}}
+    if isinstance(stored.get("bank"), dict):
+        data["bank"] = {**DEFAULT_PAYMENT_INSTRUCTIONS["bank"], **stored["bank"]}
+    elif legacy_bank:
+        data["bank"] = {**DEFAULT_PAYMENT_INSTRUCTIONS["bank"], **legacy_bank}
+    data["amount_piasters"] = 1500000
     sub = await session.scalar(
         select(Subscription)
         .where(
@@ -981,7 +1006,7 @@ async def payment_instructions(session: AsyncSession, user_id: uuid.UUID) -> dic
         )
         .limit(1)
     )
-    data["amount_piasters"] = sub.price_piasters if sub else None
+    data["amount_piasters"] = sub.price_piasters if sub else 1500000
     return data
 
 
@@ -1052,27 +1077,30 @@ async def _student_ids_matching(session: AsyncSession, q: str) -> list[uuid.UUID
 async def admin_payment_out(session: AsyncSession, p: Payment, detail: bool = False) -> dict:
     stu = await user_basic(session, p.user_id)
     reviewer = (await user_basic(session, p.reviewed_by))["name"] if p.reviewed_by else None
+    sub = await session.get(Subscription, p.subscription_id)
     out = {
         **payment_out(p),
         "student": {"student_id": str(p.user_id), **stu},
         "reviewed_by_name": reviewer,
         "file_content_type": p.file_content_type,
         "file_url": file_url(p.file_storage_key),
+        "line": None,
+        "stop_name": "",
+        "price_piasters": 0,
+        "subscription_status": "cancelled",
     }
-    if detail and p.subscription:
-        sub = p.subscription
+    if sub:
         route = await route_info(session, sub.line_id)
         stop = await stop_info(session, sub.stop_id, sub.line_id)
-        others = [payment_out(o) for o in (sub.payments or []) if o.id != p.id]
-        out.update(
-            {
-                "line_name": route.name if route else None,
-                "stop_name": stop.name if stop else None,
-                "price_piasters": sub.price_piasters,
-                "subscription_status": sub.status.value,
-                "other_payments": others,
-            }
-        )
+        out.update({
+            "line": {"line_id": str(sub.line_id), "code": route.code if route else "", "name": route.name if route else ""},
+            "stop_name": stop.name if stop else "",
+            "price_piasters": sub.price_piasters,
+            "subscription_status": sub.status.value,
+        })
+        if detail:
+            others = (await session.scalars(select(Payment).where(Payment.subscription_id == sub.id, Payment.id != p.id))).all()
+            out["other_payments"] = [payment_out(item) for item in others]
     return out
 
 
@@ -1322,11 +1350,17 @@ async def my_card(session: AsyncSession, user_id: uuid.UUID) -> dict:
     stop = await stop_info(session, stop_id, line_id)
     token, exp = issue_card_token(user_id, sub.id, line_id)
     return {
-        "student": {"student_id": str(user_id), **(await user_basic(session, user_id))},
-        "line": {"line_id": str(line_id), "name": route.name if route else None},
-        "stop_name": stop.name if stop else None,
-        "is_temporary_route": (line_id != sub.line_id),
-        "term": sub.term.name if sub.term else None,
+        "card_id": str(sub.id),
+        "student": {
+            "name": (await user_basic(session, user_id))["name"],
+            "identifier": (await user_basic(session, user_id))["identifier"],
+            "faculty": (await user_basic(session, user_id)).get("faculty"),
+            "level": (await user_basic(session, user_id)).get("level"),
+            "photo_url": None,
+        },
+        "line": {"line_id": str(line_id), "code": route.code if route else "", "name": route.name if route else ""},
+        "stop": {"name": stop.name if stop else "", "pickup_time": stop.pickup_time if stop else None},
+        "term_name": sub.term.name if sub.term else "الترم الحالي",
         "valid_until": sub.end_date,
         "qr": {"token": token, "expires_at": exp},
     }
@@ -1359,76 +1393,64 @@ async def paid_piasters(session: AsyncSession, sub: Subscription) -> int:
 
 
 async def request_out(session: AsyncSession, r: Request, lang: str = "ar") -> dict:
-    out = {
-        "request_id": str(r.id),
-        "reference": r.reference,
-        "kind": r.kind.value,
-        "status": r.status.value,
-        "title": _title(r.kind, lang),
-        "description": r.description,
-        "language": r.language,
-        "created_at": r.created_at,
-        "updated_at": r.updated_at,
-        "timeline": [
-            {"status": e.status.value, "at": e.at, "by": e.by.value, "note": e.note}
-            for e in (r.events or [])
-        ],
-        "attachments": [
-            {
-                "attachment_id": str(a.id),
-                "file_name": a.file_name,
-                "content_type": a.content_type,
-                "size_bytes": a.size_bytes,
-                "url": file_url(a.storage_key),
-            }
-            for a in (r.attachments or [])
-        ],
-    }
+    timeline = [
+        {"status": e.status.value, "at": e.at, "by": e.by.value if e.by.value in {"student", "guardian", "transport_office", "finance", "safety"} else "transport_office", "note": e.note}
+        for e in (r.events or [])
+    ]
+    details: dict = {}
     if r.kind == RequestKind.change_line:
-        route = await route_info(session, r.target_line_id) if r.target_line_id else None
-        out.update(
-            {
-                "line_id": str(r.target_line_id) if r.target_line_id else None,
-                "stop_id": str(r.target_stop_id) if r.target_stop_id else None,
-                "line_name": route.name if route else None,
-                "duration": r.duration.value if r.duration else None,
-                "starts_on": r.starts_on,
-                "ends_on": r.ends_on,
-                "student_phone": r.student_phone,
-                "guardian_name": r.guardian_name,
-                "guardian_phone": r.guardian_phone,
-                "guardian_consent": r.guardian_consent,
-            }
-        )
+        sub = await session.get(Subscription, r.subscription_id) if r.subscription_id else None
+        source = await route_info(session, sub.line_id) if sub else None
+        target = await route_info(session, r.target_line_id) if r.target_line_id else None
+        stop = await stop_info(session, r.target_stop_id, r.target_line_id) if r.target_stop_id and r.target_line_id else None
+        details = {
+            "from_line": {"line_id": str(sub.line_id) if sub else "", "code": source.code if source else "", "name": source.name if source else ""},
+            "to_line": {"line_id": str(r.target_line_id) if r.target_line_id else "", "code": target.code if target else "", "name": target.name if target else ""},
+            "to_stop": {"stop_id": str(r.target_stop_id) if r.target_stop_id else "", "name": stop.name if stop else ""},
+            "duration": r.duration.value if r.duration else "permanent",
+            "starts_on": r.starts_on or r.created_at.date(), "ends_on": r.ends_on,
+            "reason": r.description or "", "student_phone": r.student_phone or "",
+            "guardian_name": r.guardian_name or "", "guardian_phone": r.guardian_phone or "",
+        }
     elif r.kind == RequestKind.refund:
-        out.update(
-            {
-                "reason": r.refund_reason.value if r.refund_reason else None,
-                "deduction_percent": r.deduction_percent,
-                "estimated_refund_piasters": r.estimated_refund_piasters,
-                "approved_refund_piasters": r.approved_refund_piasters,
-                "guardian_name": r.guardian_name,
-                "guardian_phone": r.guardian_phone,
-                "payout_days": PAYOUT_DAYS,
-            }
-        )
-    elif r.kind == RequestKind.model_permit:
-        out.update(
-            {
-                "dimensions": r.model_dimensions,
-                "starts_on": r.starts_on,
-                "ends_on": r.ends_on,
-            }
-        )
+        paid = await paid_piasters(session, await session.get(Subscription, r.subscription_id)) if r.subscription_id else 0
+        details = {
+            "subscription_id": str(r.subscription_id or ""), "reason": r.refund_reason.value if r.refund_reason else "standard",
+            "explanation": r.description or "", "paid_piasters": paid,
+            "deduction_percent": r.deduction_percent or 0,
+            "estimated_refund_piasters": r.estimated_refund_piasters,
+            "approved_refund_piasters": r.approved_refund_piasters,
+            "guardian_name": r.guardian_name or "", "guardian_phone": r.guardian_phone or "",
+            "attachments": [{"attachment_id": str(a.id), "file_name": a.file_name, "content_type": a.content_type, "size_bytes": a.size_bytes, "url": file_url(a.storage_key)} for a in (r.attachments or [])],
+        }
+    elif r.kind == RequestKind.complaint:
+        route = await route_info(session, r.line_id) if r.line_id else None
+        details = {
+            "category": r.category.value if r.category else "other",
+            "line": {"line_id": str(r.line_id), "code": route.code if route else "", "name": route.name if route else ""} if r.line_id else None,
+            "happened_on": r.happened_on or r.created_at.date(), "description": r.description or "",
+            "attachments": [{"attachment_id": str(a.id), "file_name": a.file_name, "content_type": a.content_type, "size_bytes": a.size_bytes, "url": file_url(a.storage_key)} for a in (r.attachments or [])],
+        }
     else:
-        out.update(
-            {
-                "category": r.category.value if r.category else None,
-                "line_id": str(r.line_id) if r.line_id else None,
-                "happened_on": r.happened_on,
-            }
-        )
-    return out
+        sub = await session.get(Subscription, r.subscription_id) if r.subscription_id else None
+        route = await route_info(session, sub.line_id) if sub else None
+        student = await user_basic(session, r.student_id)
+        permit = r.permit_details or {}
+        details = {
+            "student_name": student["name"], "university_id": student["identifier"], "faculty": student.get("faculty"), "level": student.get("level"),
+            "line": {"line_id": str(sub.line_id) if sub else "", "code": route.code if route else "", "name": route.name if route else ""},
+            "bus_type": "minibus", "driver_name": None, "driver_phone": None,
+            "material": permit.get("material", r.description or "غير محدد"), "dimensions": permit.get("dimensions", r.model_dimensions or "غير محدد"),
+            "purpose": permit.get("purpose", "other"), "purpose_other": permit.get("purpose_other"),
+            "destination": permit.get("destination", "غير محدد"), "entry_date": permit.get("entry_date", r.starts_on or r.created_at.date()),
+            "entry_time": permit.get("entry_time", "00:00"), "exit_date": permit.get("exit_date", r.ends_on or r.created_at.date()),
+            "exit_time": permit.get("exit_time", "00:00"), "supervisor_name": permit.get("supervisor_name", "غير محدد"),
+        }
+    return {
+        "request_id": str(r.id), "reference": r.reference, "status": r.status.value,
+        "submitted_at": r.created_at, "updated_at": r.updated_at, "timeline": timeline,
+        "kind": "line_change" if r.kind == RequestKind.change_line else r.kind.value, "details": details,
+    }
 
 
 def _add_event(
@@ -1496,12 +1518,13 @@ async def refund_policy(session: AsyncSession, student_id: uuid.UUID) -> dict:
     sub = await active_subscription(session, student_id)
     paid = await paid_piasters(session, sub) if sub else None
     ded = deduction_for(today)
+    term_name = sub.term.name if sub and sub.term else "الترم الحالي"
     return {
-        "schedule": [{"from": s["from"], "to": s["to"], "deduction_percent": s["deduction_percent"]} for s in REFUND_SCHEDULE],
-        "today": today,
-        "deduction_percent_today": ded,
+        "term_name": term_name,
+        "windows": [{"from": s["from"], "to": s["to"], "deduction_percent": s["deduction_percent"]} for s in REFUND_SCHEDULE],
+        "today_deduction_percent": ded,
         "paid_piasters": paid,
-        "estimated_refund_piasters": (paid * (100 - ded)) // 100 if paid is not None else None,
+        "subscription_id": str(sub.id) if sub else None,
         "payout_days": PAYOUT_DAYS,
         "processing_days": PROCESSING_DAYS,
     }
@@ -1532,7 +1555,7 @@ async def create_line_change(session: AsyncSession, user: CurrentUser, body: Lin
         raise err(422, "INVALID_DATES")
 
     guardian_user = await guardian_user_for(session, user.id)
-    first_status = RequestStatus.guardian_awaiting if guardian_user else RequestStatus.submitted
+    first_status = RequestStatus.awaiting_guardian if guardian_user else RequestStatus.submitted
     r = Request(
         reference=await _next_reference(session),
         kind=RequestKind.change_line,
@@ -1558,8 +1581,10 @@ async def create_line_change(session: AsyncSession, user: CurrentUser, body: Lin
 
 async def create_refund(session: AsyncSession, user: CurrentUser, body: RefundIn, lang: str) -> dict:
     sub = await active_subscription(session, user.id)
-    paid = await paid_piasters(session, sub) if sub else 0
-    if not sub or paid <= 0:
+    if not sub or sub.id != body.subscription_id:
+        raise err(409, "NO_ACTIVE_SUBSCRIPTION")
+    paid = await paid_piasters(session, sub)
+    if paid <= 0:
         raise err(409, "NO_ACTIVE_SUBSCRIPTION")
     await _assert_none_open(session, user.id, RequestKind.refund)
 
@@ -1571,22 +1596,33 @@ async def create_refund(session: AsyncSession, user: CurrentUser, body: RefundIn
     elif not body.documents:
         raise err(422, "DOCUMENTS_REQUIRED")
 
+    guardian_user = await guardian_user_for(session, user.id)
+    if not guardian_user:
+        raise err(409, "GUARDIAN_ACCOUNT_REQUIRED")
+    guardian_account = await session.get(Account, guardian_user)
+    if not guardian_account or guardian_account.phone != body.guardian_phone:
+        raise err(422, "GUARDIAN_MISMATCH")
+    if not body.guardian_consent:
+        raise err(422, "GUARDIAN_CONSENT_REQUIRED")
+    first_status = RequestStatus.awaiting_guardian
     r = Request(
         reference=await _next_reference(session),
         kind=RequestKind.refund,
         student_id=user.id,
         subscription_id=sub.id,
         language=lang,
-        description=body.description,
+        description=body.explanation,
         refund_reason=body.reason,
         deduction_percent=ded,
         estimated_refund_piasters=estimated,
         guardian_name=body.guardian_name,
         guardian_phone=body.guardian_phone,
-        status=RequestStatus.submitted,
+        guardian_consent=body.guardian_consent,
+        guardian_user_id=guardian_user,
+        status=first_status,
     )
     _save_attachments(r, body.documents, ALLOWED_RECEIPT_TYPES)
-    _add_event(r, RequestStatus.submitted, RequestActor.student, user.id)
+    _add_event(r, first_status, RequestActor.student, user.id)
     return await _commit_new_request(session, r, lang)
 
 
@@ -1631,7 +1667,7 @@ async def create_model_permit(session: AsyncSession, user: CurrentUser, body: Mo
     sub = await active_subscription(session, user.id)
     if not sub:
         raise err(409, "NO_ACTIVE_SUBSCRIPTION")
-    if body.starts_on < cairo_today() or body.ends_on < body.starts_on:
+    if body.entry_date < cairo_today() or body.exit_date < body.entry_date or (body.exit_date == body.entry_date and body.exit_time < body.entry_time):
         raise err(422, "INVALID_DATES")
     await _assert_none_open(session, user.id, RequestKind.model_permit)
 
@@ -1641,13 +1677,13 @@ async def create_model_permit(session: AsyncSession, user: CurrentUser, body: Mo
         student_id=user.id,
         subscription_id=sub.id,
         language=lang,
-        description=body.description,
+        description=body.material,
         model_dimensions=body.dimensions,
-        starts_on=body.starts_on,
-        ends_on=body.ends_on,
+        starts_on=body.entry_date,
+        ends_on=body.exit_date,
+        permit_details=body.model_dump(),
         status=RequestStatus.submitted,
     )
-    _save_attachments(r, body.attachments, ALLOWED_PHOTO_TYPES | ALLOWED_RECEIPT_TYPES)
     _add_event(r, RequestStatus.submitted, RequestActor.student, user.id)
     return await _commit_new_request(session, r, lang)
 
@@ -1684,7 +1720,7 @@ async def withdraw_request(session: AsyncSession, student_id: uuid.UUID, request
     r = await session.scalar(q)
     if not r or r.student_id != student_id:
         raise err(404, "NOT_FOUND")
-    if r.status not in (RequestStatus.guardian_awaiting, RequestStatus.submitted):
+    if r.status not in (RequestStatus.awaiting_guardian, RequestStatus.submitted):
         raise err(409, "NOT_WITHDRAWABLE")
     _add_event(r, RequestStatus.withdrawn, RequestActor.student, student_id)
     await session.commit()
@@ -1706,10 +1742,19 @@ async def parent_children(session: AsyncSession, guardian_id: uuid.UUID) -> dict
             .where(Subscription.user_id == student_id)
             .order_by(Subscription.created_at.desc()).limit(1)
         )
+        route = await route_info(session, subscription.line_id) if subscription else None
+        stop = await stop_info(session, subscription.stop_id, subscription.line_id) if subscription else None
         children.append({
             "student_id": str(student_id),
-            "student": student,
-            "subscription": await subscription_out(session, subscription) if subscription else None,
+            "name": student["name"],
+            "identifier": student["identifier"],
+            "faculty": student.get("faculty"),
+            "level": student.get("level"),
+            "subscription": ({
+                "status": subscription.status.value,
+                "line": {"line_id": str(subscription.line_id), "code": route.code if route else "", "name": route.name if route else ""},
+                "stop": {"name": stop.name if stop else "", "pickup_time": stop.pickup_time if stop else None},
+            } if subscription else None),
         })
     return {"children": children}
 
@@ -1719,9 +1764,9 @@ async def parent_approvals(session: AsyncSession, guardian_id: uuid.UUID, lang: 
         select(Request)
         .options(selectinload(Request.events), selectinload(Request.attachments))
         .where(
-            Request.kind == RequestKind.change_line,
+            Request.kind.in_([RequestKind.change_line, RequestKind.refund]),
             Request.guardian_user_id == guardian_id,
-            or_(Request.status == RequestStatus.guardian_awaiting, Request.guardian_decided_at.is_not(None)),
+            or_(Request.status == RequestStatus.awaiting_guardian, Request.guardian_decided_at.is_not(None)),
         )
         .order_by(Request.created_at.desc())
     )
@@ -1749,11 +1794,13 @@ async def parent_decide(
         .with_for_update()
     )
     r = await session.scalar(q)
-    if not r or r.kind != RequestKind.change_line:
+    if not r or r.kind not in (RequestKind.change_line, RequestKind.refund):
         raise err(404, "NOT_FOUND")
     if r.guardian_user_id != guardian.id:
         raise err(403, "NOT_YOUR_CHILD")
-    if r.status != RequestStatus.guardian_awaiting and not _change_window_end(r):
+    if r.status != RequestStatus.awaiting_guardian and not _change_window_end(r):
+        raise err(409, "NOT_AWAITING_GUARDIAN")
+    if r.guardian_decision == GuardianDecision.approved and not _change_window_end(r):
         raise err(409, "NOT_AWAITING_GUARDIAN")
 
     r.guardian_decision = GuardianDecision.approved if approve else GuardianDecision.refused
@@ -1782,6 +1829,7 @@ async def parent_decide(
 
 # ---- Office Requests Queue ----------------------------------------------------------------------
 OFFICE_KINDS = {
+    "hse": lambda: Request.kind == RequestKind.model_permit,
     "finance": lambda: or_(
         Request.kind == RequestKind.refund,
         (Request.kind == RequestKind.complaint) & (Request.category == ComplaintCategory.payment),
@@ -1813,10 +1861,12 @@ SUGGESTED_REPLIES = {
 
 
 def _office_visible(role: str, r: Request) -> bool:
+    if role == "hse":
+        return r.kind == RequestKind.model_permit and r.status != RequestStatus.awaiting_guardian
     if role == "super_admin":
-        return r.status != RequestStatus.guardian_awaiting
+        return r.status != RequestStatus.awaiting_guardian
     is_fin = (r.kind == RequestKind.refund) or (r.kind == RequestKind.complaint and r.category == ComplaintCategory.payment)
-    return (is_fin if role == "finance" else not is_fin) and r.status != RequestStatus.guardian_awaiting
+    return (is_fin if role == "finance" else not is_fin) and r.status != RequestStatus.awaiting_guardian
 
 
 def _stage(r: Request) -> str:
@@ -1829,10 +1879,12 @@ def _allowed_actions(r: Request) -> list[str]:
         RequestStatus.rejected,
         RequestStatus.resolved,
         RequestStatus.withdrawn,
-        RequestStatus.guardian_awaiting,
+        RequestStatus.awaiting_guardian,
     ):
         return []
     end = ["resolve", "reject"] if r.kind == RequestKind.complaint else ["approve", "reject"]
+    if r.kind == RequestKind.complaint and r.status == RequestStatus.in_review:
+        end.append("forward")
     return (["open"] if r.status == RequestStatus.submitted else []) + end
 
 
@@ -1865,7 +1917,7 @@ async def admin_list_requests(
 ) -> dict:
     role_filter = OFFICE_KINDS[user.role]() if user.role in OFFICE_KINDS else None
 
-    base = select(Request).where(Request.status.not_in((RequestStatus.guardian_awaiting, RequestStatus.withdrawn)))
+    base = select(Request).where(Request.status.not_in((RequestStatus.awaiting_guardian, RequestStatus.withdrawn)))
     if role_filter is not None:
         base = base.where(role_filter)
     if kinds:
@@ -1907,7 +1959,7 @@ async def _office_request(session: AsyncSession, user: CurrentUser, request_id: 
         .where(Request.id == request_id)
     )
     r = await session.scalar(q.with_for_update() if lock else q)
-    if not r or r.status == RequestStatus.guardian_awaiting:
+    if not r or r.status == RequestStatus.awaiting_guardian:
         raise err(404, "NOT_FOUND")
     if not _office_visible(user.role, r):
         raise err(403, "FORBIDDEN")
@@ -1923,24 +1975,30 @@ async def admin_get_request(session: AsyncSession, user: CurrentUser, request_id
         t = await route_info(session, r.target_line_id)
         seats = max(t.capacity - (await seats_taken(session, r.target_line_id)), 0) if t else None
 
-    out = await request_out(session, r, lang)
-    out.update(
-        {
-            "stage": _stage(r),
-            "student": {
-                "student_id": str(r.student_id),
-                **stu,
-                "subscription_status": sub.status.value if sub else None,
-            },
-            "allowed_actions": _allowed_actions(r),
-            "target_seats_available": seats,
-            "reply_language": r.language,
-            "suggested_replies": SUGGESTED_REPLIES[r.language],
-            "guardian_has_account": r.guardian_user_id is not None if r.kind == RequestKind.change_line else None,
-            "handled_by_name": (await user_basic(session, r.handled_by))["name"] if r.handled_by else None,
-        }
-    )
-    return out
+    from app.modules.community.models import ComplaintForward
+    forward_rows = (await session.scalars(select(ComplaintForward).where(
+        ComplaintForward.request_id == r.id
+    ).order_by(ComplaintForward.created_at))).all()
+    forwards = []
+    for row in forward_rows:
+        by_name = (await user_basic(session, row.forwarded_by))["name"]
+        reply_by_name = (await user_basic(session, row.replied_by))["name"] if row.replied_by else ""
+        forwards.append({"forward_id":str(row.id),"to":row.target_role,"note":row.note,
+            "by_name":by_name,"at":row.created_at,
+            "reply":{"note":row.reply,"by_name":reply_by_name,"at":row.replied_at} if row.replied_at else None})
+    return {
+        "request": await request_out(session, r, lang),
+        "stage": _stage(r),
+        "student": {"student_id": str(r.student_id), **stu,
+            "subscription_status": sub.status.value if sub else None},
+        "allowed_actions": _allowed_actions(r),
+        "suggested_replies": SUGGESTED_REPLIES[r.language],
+        "reply_language": r.language,
+        "target_seats_available": seats,
+        "handled_by_name": (await user_basic(session, r.handled_by))["name"] if r.handled_by else None,
+        "forwards":forwards,
+        "action_taken":bool(r.action_taken),
+    }
 
 
 async def apply_line_change(session: AsyncSession, r: Request) -> None:
@@ -1963,8 +2021,54 @@ async def admin_act_on_request(
 
     actor = RequestActor.finance if user.role == "finance" else RequestActor.transport_office
     note = (body.note or "").strip() or None
+    if body.action == "forward":
+        if r.kind != RequestKind.complaint or user.role not in ("transport_admin", "super_admin"):
+            raise err(422, "ACTION_NOT_ALLOWED")
+        if r.status != RequestStatus.in_review:
+            raise err(422, "ACTION_NOT_ALLOWED")
+        if not body.forward_to:
+            raise err(422, "FORWARD_TARGET_REQUIRED")
+        if not note or len(note) < 5:
+            raise err(422, "NOTE_REQUIRED")
+        from app.modules.community.models import ComplaintForward, Notification
+
+        existing = await session.scalar(
+            select(ComplaintForward.id).where(
+                ComplaintForward.request_id == r.id,
+                ComplaintForward.target_role == body.forward_to,
+            )
+        )
+        if existing:
+            raise err(409, "ALREADY_FORWARDED")
+        forward = ComplaintForward(
+            request_id=r.id, forwarded_by=user.id,
+            target_role=body.forward_to, note=note,
+        )
+        session.add(forward)
+        if body.forward_to == "guardian":
+            targets = [r.guardian_user_id] if r.guardian_user_id else []
+        else:
+            targets = list((await session.scalars(
+                select(Account.id).where(Account.role == body.forward_to, Account.is_active.is_(True))
+            )).all())
+        for target_id in targets:
+            session.add(Notification(
+                account_id=target_id,
+                kind="complaint_forwarded",
+                title="شكوى محولة",
+                body=f"{r.category.value if r.category else 'شكوى'}: {note}",
+                link_target="complaint",
+                link_id=str(r.id),
+            ))
+        await record_audit(session, user.id, "complaint_forwarded", "requests", r.reference, body.forward_to)
+        await session.commit()
+        return await admin_get_request(session, user, request_id, lang)
     if body.action in ("reject", "resolve") and (not note or len(note) < 5):
         raise err(422, "NOTE_REQUIRED")
+    if body.action == "resolve" and r.kind == RequestKind.complaint and body.action_taken is not True:
+        raise err(422, "ACTION_TAKEN_REQUIRED")
+    if body.action == "resolve" and r.kind == RequestKind.complaint:
+        r.action_taken = True
 
     if body.action == "open":
         new_status = RequestStatus.in_review
@@ -2021,11 +2125,12 @@ async def _violation_out(session: AsyncSession, v: Violation) -> dict:
     return {
         "violation_id": str(v.id),
         "trip_id": str(v.trip_id) if v.trip_id else None,
-        "line_name": route.name if route else None,
-        "student": {"student_id": str(v.student_id), **student} if v.student_id and student else None,
-        "reported_by": {"user_id": str(v.reported_by_id), "name": reporter["name"]},
+        "line": ({"line_id": str(v.line_id), "code": route.code, "name": route.name} if route else None),
+        "student": ({"student_id": str(v.student_id), "name": student["name"], "identifier": student["identifier"]} if v.student_id and student else None),
+        "reported_by": {"name": reporter["name"], "role": "driver"},
         "rule": v.rule,
         "description": v.description,
+        "photo_name": os.path.basename(v.photo_storage_key) if v.photo_storage_key else "",
         "status": v.status.value,
         "photo_url": file_url(v.photo_storage_key),
         "opened_by_name": opener,
@@ -2152,7 +2257,7 @@ parent_only = require_roles("parent")
 crew_only = require_roles("driver", "supervisor")
 finance_office = require_roles("finance", "super_admin")
 booking_office = require_roles("transport_admin", "super_admin")
-requests_office = require_roles("finance", "transport_admin", "super_admin")
+requests_office = require_roles("finance", "transport_admin", "super_admin", "hse")
 violations_view_office = require_roles("student_affairs", "transport_admin", "super_admin")
 violations_act_office = require_roles("student_affairs", "super_admin")
 
@@ -2341,6 +2446,13 @@ async def api_post_withdraw(
     )
 
 
+def _change_window_end(request: Request) -> Optional[datetime]:
+    """Approved parent decisions may be changed for ten minutes; refusal is final."""
+    if request.guardian_decision != GuardianDecision.approved or not request.guardian_decided_at:
+        return None
+    return request.guardian_decided_at + GUARDIAN_CHANGE_WINDOW
+
+
 # ---- Parent Children & Approvals ----------------------------------------------------------------
 @router.get("/parent/children")
 async def api_get_parent_children(session: AsyncSession = Db, user: CurrentUser = Depends(parent_only)):
@@ -2464,10 +2576,11 @@ async def api_get_admin_request(
     return await admin_get_request(session, user, request_id, lang)
 
 
-@router.patch("/admin/requests/{request_id}")
+@router.patch("/admin/requests/{request_id}", dependencies=[Depends(require_same_origin)])
 async def api_patch_admin_request(
     request_id: uuid.UUID,
     body: RequestActionIn,
+    idempotency_key: str = Header(alias="Idempotency-Key", min_length=1),
     session: AsyncSession = Db,
     lang: str = Depends(get_lang),
     user: CurrentUser = Depends(requests_office),

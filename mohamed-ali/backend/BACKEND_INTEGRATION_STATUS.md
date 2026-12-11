@@ -1,55 +1,22 @@
 # Backend integration status
 
-This branch is a review and integration handoff based on `main` at `b08508b`, Abdullah's
-`abdullah-main-integration` at `9c055eb`, Mahmoud's `mahmoud/security-backend` at `99240ae`,
-Nabil's `nabil_operations_submission.zip`, and Ahmed Shafiq's async candidate files from
-`Ahmed-Shafiq--backend`.
+This branch consolidates the shared backend and the review fixes/features listed in the December 7 review. The frontend contract in `frontend/openapi.json` is the reference for route names and response shapes.
 
 ## Integrated in the shared FastAPI application
 
-- Mahmoud's session authentication, role checks, CSRF/GPS security, and SOS module already
-  live under `mohamed-ali/backend/app/modules`.
-- Nabil's operations and tracking modules from the supplied ZIP are placed under
-  `app/modules/operations` and `app/modules/tracking`.
-- Abdullah's assistant, reports, and statistics modules are copied from his named handoff commit.
-- The shared API router now registers auth, health, operations, tracking, SOS, assistant,
-  reports, statistics, and subscription/payment/request routers under `/api/v1`.
-- The application applies the browser-origin CSRF check to unsafe requests while exempting
-  signed device GPS ingestion; CORS permits the GPS signature headers.
-- The operations service no longer hides missing or incompatible database tables as zero seats,
-  no subscription, or no open SOS. Database integration errors now surface for correction.
-- The frontend contract's subscription status `payment_review` is used in active operations and
-  reports queries.
+- Session-based authentication and shared permission dependencies, including `hse`, `registration`, and `employee` roles.
+- Operations, line deletion/merge, bus and driver management, events, attendance, trip lifecycle, GPS tracking, SOS, assistant, reports, statistics, payments, requests, cards, and violations are registered under `/api/v1`.
+- Parent-approved refund workflow and complaint forwarding are represented in the shared request workflow.
+- WebSocket updates use the authenticated session at `/api/v1/ws`; location, SOS, and notification events are delivered to connected accounts. Run a single Uvicorn worker for the in-memory broker.
+- Alembic's shared metadata includes registered models. The integration migration adds the new fields and normalizes the guardian-waiting status.
+- `scripts/seed_demo.py` includes clearly fake demo identities and sample data. Run it only in development/test mode.
 
-Shafiq's async subscription, payment, digital-card, student-request, and violation module is now
-ported to `app/modules/subscriptions/router.py` and registered in the shared API. It uses
-Mahmoud's session auth, Nabil's `lines`/`line_id`, and the frontend subscription states. The
-original submissions remain under `submission_drafts/ahmed-shafiq/` as review references.
+## Setup
 
-## Not ready to claim as a complete live system
+From `mohamed-ali/backend`, create and activate a Python 3.11+ environment, install `requirements.txt`, copy `.env.example` to `.env`, and start PostgreSQL using `docker compose up -d db`. Then run `alembic upgrade head`, `python scripts/seed_demo.py`, and `uvicorn app.main:app --reload`.
 
-- The initial Alembic revision now creates the registered shared model metadata for a fresh
-  database. It has not been applied to a live team database. The revision's downgrade drops that
-  initial schema and must not be used against a database containing retained data.
-- Parent-child approvals require a verified guardian-to-student account link. The current auth
-  schema only stores guardian contact text, so the parent endpoints return no linked children until
-  that relationship is designed and provisioned.
-- Abdullah documented decisions needed for attendance, occupancy, and finance reports. The
-  affected reports return `503 POLICY_REQUIRED` until those business rules are confirmed.
-- Statistics overviews now read SOS, event, violation, request, and GPS state from the shared tables.
-  The assistant request limiter has a persisted table, and development mode uses a clearly labeled
-  local FAQ response when the external AI service is unavailable.
-- Development mode provides explicit sample report rules, fake payment instructions, an ephemeral
-  QR signing key, and a local assistant fallback. Production still requires owner-approved report
-  rules, bank details, durable QR signing keys, SMS delivery, and the external AI service.
-- The frontend is intentionally configured for mock mode by default. Setting it to live mode
-  before its full endpoint set exists will produce API errors for unfinished features.
-- The demo seed has not been run against a live PostgreSQL instance in this environment. Real GPS
-  devices, real SMS, external AI, and Windows PDF export still need their production services.
+The API docs are at `/docs`, live health is `/api/v1/health/live`, and database readiness is `/api/v1/health/ready`. Demo accounts and the development OTP behavior are documented in `README.md`.
 
-## Local setup
+## Verification limits
 
-Copy `.env.example` to `.env`, install `requirements.txt`, start PostgreSQL with
-`docker compose up -d db`, then run `alembic upgrade head` and
-`uvicorn app.main:app --reload`. The initial migration creates registered shared model tables on a fresh database. Confirm the
-team database is empty or backed up before applying it; this revision has not been applied here.
+Static Python compilation and whitespace validation pass in this checkout. The app, migrations, database seed, endpoint behavior, and frontend connection were not run here because this environment has no installed backend dependencies or PostgreSQL/Docker service. Report policy values are demo-only; production requires owner-approved policies, bank details, durable QR keys, SMS, and external AI credentials. The WebSocket broker is process-local and is suitable only for a single-worker demo unless replaced with shared pub/sub.
