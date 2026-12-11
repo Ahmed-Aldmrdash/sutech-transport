@@ -35,7 +35,7 @@ PHONE_PREFIX = ("010", "011", "012", "015")
 
 class UserCreate(BaseModel):
     name: str = Field(min_length=1, max_length=200)
-    name_ar: str | None = Field(default=None, min_length=1, max_length=200)
+    name_ar: str | None = Field(..., min_length=1, max_length=200)
     phone: str = Field(pattern=r"^01[0125]\d{8}$")
     role: str
 

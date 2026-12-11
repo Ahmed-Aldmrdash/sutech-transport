@@ -1,10 +1,10 @@
 """Pydantic schemas for operations and tracking."""
 
 import uuid
-from datetime import date, datetime
+from datetime import date, datetime, time
 from typing import Optional
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.modules.operations.models import (
     AbsenceReason,
@@ -73,21 +73,42 @@ class LineDetailOut(LineOut):
 class StopIn(BaseModel):
     ar_name: str = Field(min_length=1, max_length=255)
     en_name: Optional[str] = Field(default=None, max_length=255)
-    order: int = Field(ge=1)
+    order: int = Field(default=1, ge=1)
     pickup_time: Optional[str] = Field(default=None, pattern=r"^\d{2}:\d{2}$")
     lat: Optional[float] = None
     lng: Optional[float] = None
     note: Optional[str] = None
 
 
+class LineCreateStopIn(BaseModel):
+    ar_name: str = Field(alias="name_ar", min_length=1, max_length=255)
+    en_name: str = Field(alias="name_en", min_length=1, max_length=255)
+    pickup_time: str = Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+
+
+class LineCreateDriverIn(BaseModel):
+    name_ar: str = Field(min_length=1, max_length=60)
+    name_en: str = Field(min_length=1, max_length=60)
+    phone: str = Field(pattern=r"^01[0125]\d{8}$")
+
+
 class LineCreate(BaseModel):
     code: str = Field(min_length=1, max_length=20)
-    ar_name: str
-    en_name: Optional[str] = None
-    price_piasters: int = Field(default=1_500_000, ge=0)
-    bus_type: Optional[BusType] = None
-    total_seats: int = Field(default=0, ge=0)
-    stops: list[StopIn] = []
+    ar_name: str = Field(alias="name_ar", min_length=1, max_length=255)
+    en_name: str = Field(alias="name_en", min_length=1, max_length=255)
+    bus_type: BusType
+    plate: str = Field(min_length=1, max_length=20)
+    driver: LineCreateDriverIn
+    stops: list[LineCreateStopIn] = Field(min_length=2)
+
+    @model_validator(mode="after")
+    def validate_stop_schedule(self):
+        times = [time.fromisoformat(stop.pickup_time) for stop in self.stops]
+        if any(value >= time(8, 30) for value in times):
+            raise ValueError("stop pickup times must be before campus arrival at 08:30")
+        if any(current <= previous for previous, current in zip(times, times[1:])):
+            raise ValueError("stop pickup times must increase in stop order")
+        return self
 
 
 class LineUpdate(BaseModel):
@@ -165,7 +186,7 @@ class AssignmentIn(BaseModel):
 
 
 class ReturnTimeIn(BaseModel):
-    line_ids: list[uuid.UUID] = []
+    line_ids: list[uuid.UUID] = Field(...)
     return_departure_time: str = Field(pattern=r"^\d{2}:\d{2}$")
 
 
@@ -173,38 +194,38 @@ class ReturnTimeIn(BaseModel):
 class DelayIn(BaseModel):
     minutes: int
     reason: DelayReason
-    note: Optional[str] = Field(default=None, max_length=200)
+    note: Optional[str] = Field(..., max_length=200)
 
 
 class ScanIn(BaseModel):
     action: str = Field(pattern="^(board|checkout)$")
     method: ScanMethod
-    qr_token: Optional[str] = None
-    identifier: Optional[str] = None
-    reason: Optional[CheckoutReason] = None
-    note: Optional[str] = Field(default=None, max_length=200)
+    qr_token: Optional[str] = Field(..., min_length=1)
+    identifier: Optional[str] = Field(..., min_length=1, max_length=20)
+    reason: Optional[CheckoutReason] = Field(...)
+    note: Optional[str] = Field(..., max_length=200)
 
 
 class ReplacementIn(BaseModel):
-    bus_id: Optional[uuid.UUID] = None
-    driver_id: Optional[uuid.UUID] = None
+    bus_id: Optional[uuid.UUID] = Field(...)
+    driver_id: Optional[uuid.UUID] = Field(...)
     reason: ReplacementReason
-    note: Optional[str] = None
-    sos_id: Optional[uuid.UUID] = None
+    note: Optional[str] = Field(..., max_length=500)
+    sos_id: Optional[uuid.UUID] = Field(...)
 
 
 # ---- Student inputs ----
 class AbsenceIn(BaseModel):
     service_date: date
     reason: AbsenceReason
-    note: Optional[str] = Field(default=None, max_length=300)
+    note: Optional[str] = Field(..., max_length=300)
 
 
 # ---- Bus company portal ----
 class BusCompanyReplyIn(BaseModel):
     decision: str = Field(pattern="^(confirm|decline)$")
-    bus_ids: list[uuid.UUID] = []
-    note: Optional[str] = Field(default=None, max_length=1000)
+    bus_ids: list[uuid.UUID]
+    note: Optional[str] = Field(..., max_length=1000)
 
 
 # ---- GPS ingest ----

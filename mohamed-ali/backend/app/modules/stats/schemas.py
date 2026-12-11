@@ -36,4 +36,4 @@ class WatchItem(BaseModel):
 class WatchlistResponse(BaseModel):
     items: list[WatchItem]
     date: date
-    max: int
+    max: int = Field(default=20, ge=0, le=20)

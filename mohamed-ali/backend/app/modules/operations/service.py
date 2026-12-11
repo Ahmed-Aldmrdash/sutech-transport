@@ -1312,20 +1312,54 @@ async def _replace_stops(session: AsyncSession, line: Line, stops: list[StopIn])
 async def create_line(session: AsyncSession, user: Account, body: LineCreate) -> dict[str, Any]:
     if await session.scalar(select(Line.id).where(Line.code == body.code)):
         raise err(409, "CONFLICT", "line code already exists")
+    if await session.scalar(select(Bus.id).where(Bus.plate_number == body.plate)):
+        raise err(409, "CONFLICT", "bus plate already exists")
+    driver = Driver(
+        full_name=body.driver.name_ar,
+        name_ar=body.driver.name_ar,
+        name_en=body.driver.name_en,
+        phone_number=body.driver.phone,
+        # The line form does not collect license details. Keep the driver pending
+        # until the company supplies them; never invent legal-document values.
+        license_number=None,
+        license_expires_on=None,
+    )
+    session.add(driver)
+    await session.flush()
+    capacity = SEATS_BY_BUS_TYPE[body.bus_type.value]
+    bus = Bus(
+        plate_number=body.plate,
+        bus_code=f"LINE-{body.code}",
+        bus_type=body.bus_type,
+        capacity=capacity,
+        owner=BusOwner.abu_el_hol,
+        default_driver_id=driver.id,
+    )
+    session.add(bus)
+    stops = [
+        Stop(
+            ar_name=stop.ar_name,
+            en_name=stop.en_name,
+            stop_order=index,
+            pickup_time=time(*map(int, stop.pickup_time.split(":"))),
+        )
+        for index, stop in enumerate(body.stops, start=1)
+    ]
     line = Line(
         code=body.code,
         ar_name=body.ar_name,
         en_name=body.en_name,
-        price_piasters=body.price_piasters,
+        price_piasters=1_500_000,
         bus_type=body.bus_type,
-        total_seats=body.total_seats or SEATS_BY_BUS_TYPE.get(body.bus_type.value if body.bus_type else "", 0),
+        total_seats=capacity,
+        stops=stops,
     )
     session.add(line)
     await session.flush()
-    await _replace_stops(session, line, body.stops)
+    session.add(LineAssignment(line_id=line.id, bus_id=bus.id, driver_id=driver.id, starts_on=cairo_today()))
     record_audit(as_uuid(user.id), "line_created", "operations", body.code)
     await session.commit()
-    return await line_detail(session, user, line.id, "ar")
+    return await admin_line_detail(session, line.id)
 
 
 async def update_line(session: AsyncSession, user: Account, line_id: uuid.UUID, body: LineUpdate) -> dict[str, Any]:

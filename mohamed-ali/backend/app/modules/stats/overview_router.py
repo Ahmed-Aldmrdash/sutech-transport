@@ -32,6 +32,9 @@ ops_guard = require_operation("ops.overview")
 
 def get_overview_provider(session: AsyncSession = Depends(get_db_session)) -> OverviewProvider:
     """Compose the existing shared tables into the overview contract."""
+    if session is None:
+        return DraftOverviewProvider(None)
+
     async def line_ref(value: str) -> LineRef | None:
         try:
             line = await session.get(Line, UUID(value))

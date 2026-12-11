@@ -263,13 +263,20 @@ async def get_admin_trip_riders(
 
 
 # ---- Transport office: CRUD ----
-@router.post("/admin/lines", status_code=201, dependencies=[csrf])
+@router.post("/admin/lines", dependencies=[csrf])
 async def post_admin_line(
     body: LineCreate,
     session: AsyncSession = Depends(get_db_session),
     user: Account = Depends(office),
+    key: str = Header(alias="Idempotency-Key", min_length=1),
 ):
-    return await service.create_line(session, user, body)
+    return await service.run_idempotent(
+        session,
+        service.as_uuid(user.id),
+        key,
+        "POST /admin/lines",
+        lambda: service.create_line(session, user, body),
+    )
 
 
 @router.patch("/admin/lines/{line_id}", dependencies=[csrf])

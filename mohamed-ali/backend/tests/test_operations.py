@@ -86,7 +86,7 @@ def test_return_time_out_of_range_rejected():
 
     for bad_time in ("11:59", "20:01"):
         with pytest.raises(HTTPException) as exc:
-            asyncio.run(ops_service.set_return_time(session, admin, ReturnTimeIn(return_departure_time=bad_time)))
+            asyncio.run(ops_service.set_return_time(session, admin, ReturnTimeIn(line_ids=[], return_departure_time=bad_time)))
         assert exc.value.status_code == 422
         assert exc.value.detail["code"] == "RETURN_TIME_OUT_OF_RANGE"
 
@@ -158,7 +158,7 @@ def test_scan_enforces_bus_capacity_and_checkout_reason(monkeypatch):
                 session,
                 driver_user,
                 trip.id,
-                ScanIn(action="board", method=ScanMethod.manual, identifier="240100101"),
+                    ScanIn(action="board", method=ScanMethod.manual, qr_token=None, identifier="240100101", reason=None, note=None),
             )
         )
     assert exc.value.status_code == 409
@@ -174,7 +174,7 @@ def test_scan_enforces_bus_capacity_and_checkout_reason(monkeypatch):
                 session2,
                 driver_user,
                 trip.id,
-                ScanIn(action="checkout", method=ScanMethod.manual, identifier="240100101"),
+                    ScanIn(action="checkout", method=ScanMethod.manual, qr_token=None, identifier="240100101", reason=None, note=None),
             )
         )
     assert exc2.value.status_code == 422
@@ -224,7 +224,7 @@ def test_qr_scan_rejects_replay_and_wrong_line(monkeypatch):
                 session,
                 driver_user,
                 trip.id,
-                ScanIn(action="board", method=ScanMethod.qr, qr_token=wrong_token),
+                    ScanIn(action="board", method=ScanMethod.qr, qr_token=wrong_token, identifier=None, reason=None, note=None),
             )
         )
     assert exc.value.status_code == 409
@@ -250,7 +250,7 @@ def test_qr_scan_rejects_replay_and_wrong_line(monkeypatch):
                 session2,
                 driver_user,
                 trip.id,
-                ScanIn(action="board", method=ScanMethod.qr, qr_token=valid_token),
+                    ScanIn(action="board", method=ScanMethod.qr, qr_token=valid_token, identifier=None, reason=None, note=None),
             )
         )
     assert exc2.value.status_code == 409
@@ -277,7 +277,7 @@ def test_delay_rejects_invalid_minutes_and_ended_trip():
     with pytest.raises(HTTPException) as exc:
         asyncio.run(
             ops_service.report_delay(
-                session, driver_user, trip.id, DelayIn(minutes=7, reason=DelayReason.traffic)
+                session, driver_user, trip.id, DelayIn(minutes=7, reason=DelayReason.traffic, note=None)
             )
         )
     assert exc.value.status_code == 422
@@ -285,7 +285,7 @@ def test_delay_rejects_invalid_minutes_and_ended_trip():
     with pytest.raises(HTTPException) as exc2:
         asyncio.run(
             ops_service.report_delay(
-                session, driver_user, trip.id, DelayIn(minutes=15, reason=DelayReason.traffic)
+                session, driver_user, trip.id, DelayIn(minutes=15, reason=DelayReason.traffic, note=None)
             )
         )
     assert exc2.value.status_code == 409
@@ -324,7 +324,7 @@ def test_replacement_preserves_trip_id_and_updates_bus():
             session,
             admin,
             trip.id,
-            ReplacementIn(bus_id=new_bus.id, reason=ReplacementReason.breakdown, note="Engine issue"),
+            ReplacementIn(bus_id=new_bus.id, driver_id=None, reason=ReplacementReason.breakdown, note="Engine issue", sos_id=None),
         )
     )
     assert trip.bus_id == new_bus.id

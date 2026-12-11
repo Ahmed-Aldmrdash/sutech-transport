@@ -153,16 +153,13 @@ class AssistantService:
                 ),
             )
         if data.get("status") == "error":
-            if settings.environment in {"development", "test"}:
-                data = _demo_ai_reply(question)
-            else:
-                raise HTTPException(
-                    status_code=503,
-                    detail=error_payload(
-                        "AI_SERVICE_UNAVAILABLE",
-                        "خدمة المساعد الذكي غير متاحة حالياً، يرجى المحاولة لاحقاً.",
-                    ),
-                )
+            raise HTTPException(
+                status_code=503,
+                detail=error_payload(
+                    "AI_SERVICE_UNAVAILABLE",
+                    "خدمة المساعد الذكي غير متاحة حالياً، يرجى المحاولة لاحقاً.",
+                ),
+            )
         raw_answer = data.get("answer")
         if raw_answer is None:
             raw_answer = data.get("response")  # توافق مؤقت: الخدمة ما زالت ترجع response أيضًا

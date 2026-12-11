@@ -54,7 +54,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship, selectinload
 
 from app.db.base import Base
 from app.db.session import get_db_session
-from app.modules.auth.dependencies import get_current_account, require_roles as shared_require_roles
+from app.modules.auth.dependencies import get_current_account, require_roles as shared_require_roles, require_same_origin
 from app.modules.auth.models import Account
 
 log = logging.getLogger(__name__)
@@ -485,9 +485,9 @@ class SubscribeIn(BaseModel):
 
 class BookingWindowUpdateIn(BaseModel):
     action: str = Field(pattern="^(open|extend|close)$")
-    opens_at: Optional[datetime] = None
-    closes_at: Optional[datetime] = None
-    note: Optional[str] = Field(default=None, max_length=500)
+    opens_at: Optional[datetime] = Field(...)
+    closes_at: Optional[datetime] = Field(...)
+    note: Optional[str] = Field(..., max_length=500)
 
 
 class ReceiptFileIn(BaseModel):
@@ -507,34 +507,33 @@ class ReceiptIn(BaseModel):
 
 
 class LineChangeIn(BaseModel):
-    line_id: uuid.UUID
-    stop_id: uuid.UUID
+    line_id: uuid.UUID = Field(alias="to_line_id")
+    stop_id: uuid.UUID = Field(alias="to_stop_id")
     duration: LineChangeDuration
     starts_on: date
-    ends_on: Optional[date] = None
+    ends_on: Optional[date] = Field(...)
     reason: str = Field(min_length=3, max_length=1000)
     student_phone: str
     guardian_name: str
     guardian_phone: str
-    guardian_consent: bool = True
 
 
 class RefundIn(BaseModel):
     guardian_name: str
     guardian_phone: str
-    guardian_consent: bool = True
+    guardian_consent: bool = Field(...)
     subscription_id: uuid.UUID
     reason: RefundReason
     explanation: str = Field(min_length=3, max_length=2000)
-    documents: list[ReceiptFileIn] = Field(default_factory=list)
+    documents: list[ReceiptFileIn] = Field(...)
 
 
 class ComplaintIn(BaseModel):
     category: ComplaintCategory
-    line_id: Optional[uuid.UUID] = None
+    line_id: Optional[uuid.UUID] = Field(...)
     description: str = Field(min_length=3, max_length=2000)
     happened_on: date
-    attachments: list[ReceiptFileIn] = []
+    attachments: list[ReceiptFileIn] = Field(...)
 
 
 class ModelPermitIn(BaseModel):
@@ -552,12 +551,12 @@ class ModelPermitIn(BaseModel):
 
 
 class GuardianDecisionIn(BaseModel):
-    note: Optional[str] = Field(default=None, max_length=500)
+    note: Optional[str] = Field(..., max_length=500)
 
 
 class PaymentDecisionIn(BaseModel):
     decision: str = Field(pattern="^(approve|reject)$")
-    reason: Optional[str] = None
+    reason: Optional[str] = Field(...)
 
 
 class OfficePaymentIn(BaseModel):
@@ -570,24 +569,24 @@ class OfficePaymentIn(BaseModel):
 
 class RequestActionIn(BaseModel):
     action: str = Field(pattern="^(open|approve|reject|resolve|forward)$")
-    note: Optional[str] = Field(default=None, max_length=1000)
-    refund_piasters: Optional[int] = Field(default=None, ge=0)
+    note: Optional[str] = Field(..., max_length=1000)
+    refund_piasters: Optional[int] = Field(..., ge=0)
     forward_to: Optional[str] = Field(default=None, pattern="^(registration|hse|guardian)$")
     action_taken: Optional[bool] = None
 
 
 class ViolationIn(BaseModel):
-    trip_id: Optional[uuid.UUID] = None
-    student_identifier: Optional[str] = None
+    trip_id: Optional[uuid.UUID] = Field(...)
+    student_identifier: Optional[str] = Field(...)
     rule: str = Field(min_length=2, max_length=60)
     description: str = Field(min_length=10, max_length=500)
-    photo: Optional[ReceiptFileIn] = None
+    photo: Optional[ReceiptFileIn] = Field(...)
 
 
 class ViolationActionIn(BaseModel):
     action: str = Field(pattern="^(open|close)$")
-    outcome: Optional[ViolationOutcome] = None
-    note: Optional[str] = Field(default=None, max_length=500)
+    outcome: Optional[ViolationOutcome] = Field(...)
+    note: Optional[str] = Field(..., max_length=500)
 
 
 # =============================================================================
@@ -1571,7 +1570,7 @@ async def create_line_change(session: AsyncSession, user: CurrentUser, body: Lin
         student_phone=body.student_phone,
         guardian_name=body.guardian_name,
         guardian_phone=body.guardian_phone,
-        guardian_consent=body.guardian_consent,
+        guardian_consent=True,
         guardian_user_id=guardian_user,
         status=first_status,
     )
@@ -2469,7 +2468,7 @@ async def api_get_parent_approvals(
 @router.post("/parent/approvals/{request_id}/approve")
 async def api_post_parent_approve(
     request_id: uuid.UUID,
-    body: GuardianDecisionIn = GuardianDecisionIn(),
+    body: GuardianDecisionIn,
     session: AsyncSession = Db,
     lang: str = Depends(get_lang),
     user: CurrentUser = Depends(parent_only),
@@ -2487,7 +2486,7 @@ async def api_post_parent_approve(
 @router.post("/parent/approvals/{request_id}/refuse")
 async def api_post_parent_refuse(
     request_id: uuid.UUID,
-    body: GuardianDecisionIn = GuardianDecisionIn(),
+    body: GuardianDecisionIn,
     session: AsyncSession = Db,
     lang: str = Depends(get_lang),
     user: CurrentUser = Depends(parent_only),
