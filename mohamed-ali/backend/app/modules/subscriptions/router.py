@@ -2314,15 +2314,15 @@ async def api_post_subscription(
     )
 
 
-@router.post("/subscriptions/{sub_id}/cancel")
+@router.post("/subscriptions/{subscription_id}/cancel")
 async def api_post_cancel_subscription(
-    sub_id: uuid.UUID,
+    subscription_id: uuid.UUID,
     session: AsyncSession = Db,
     user: CurrentUser = Depends(student_only),
     key: Optional[str] = Depends(idempotency_key),
 ):
     return await run_idempotent(
-        session, user.id, key, f"POST /subscriptions/{sub_id}/cancel", lambda: cancel_subscription(session, user.id, sub_id)
+        session, user.id, key, f"POST /subscriptions/{subscription_id}/cancel", lambda: cancel_subscription(session, user.id, subscription_id)
     )
 
 
