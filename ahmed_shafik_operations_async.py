@@ -1,6 +1,6 @@
 """
 ==============================================================================
-Muhammad Nabil's task  ->  app/modules/operations/
+ِِAhmed Shafiq's task  ->  app/modules/operations/
 Lines, stops, buses, drivers, timetable, trips, attendance, absences,
 live bus tracking and transport-office operations.
 ==============================================================================
