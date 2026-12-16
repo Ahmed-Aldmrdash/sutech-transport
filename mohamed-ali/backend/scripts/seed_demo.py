@@ -39,6 +39,9 @@ ACCOUNTS = [
     dict(identifier="ADM-1001", phone="01000003100", name="Mariam Hassan", name_ar="مريم حسن", role="super_admin", is_active=True),
     dict(identifier="TRN-1001", phone="01000003101", name="Transport Admin", name_ar="مسؤول النقل", role="transport_admin", is_active=True),
     dict(identifier="FIN-1001", phone="01000003102", name="Finance User", name_ar="مسؤول الحسابات", role="finance", is_active=True),
+    dict(identifier="CLN-1001", phone="01000003106", name="Clinic Office", name_ar="مكتب العيادة", role="clinic", is_active=True),
+    dict(identifier="STA-1001", phone="01000003107", name="Student Affairs Office", name_ar="شؤون الطلاب", role="student_affairs", is_active=True),
+    dict(identifier="SG-1001", phone="01000003108", name="Secretary General Office", name_ar="مكتب الأمين العام", role="secretary_general", is_active=True),
     dict(identifier="BUS-1001", phone="01000003105", name="Abu El Hol Company", name_ar="شركة أبو الهول", role="bus_company", is_active=True),
     dict(identifier="DRV-1001", phone="01000004008", name="Kamal Ezzat", name_ar="كمال عزت", role="driver", is_active=True),
     dict(identifier="SUP-1001", phone="01000004009", name="Nour Adel", name_ar="نور عادل", role="supervisor", is_active=True),
@@ -81,7 +84,7 @@ async def main() -> None:
         line = await upsert(session, Line, {"code": "DEMO-01"}, {
             "ar_name": "خط الجامعة التجريبي", "en_name": "Demo University Line",
             "price_piasters": 1_500_000, "bus_type": BusType.coaster,
-            "total_seats": 30, "is_active": True,
+            "total_seats": 21, "is_active": True,
         })
         stop1 = await upsert(session, Stop, {"line_id": line.id, "stop_order": 1}, {
             "ar_name": "ميدان التجربة", "en_name": "Demo Square", "pickup_time": time(7, 30),
@@ -97,7 +100,7 @@ async def main() -> None:
             "phone_number": "01000004008", "license_expires_on":TODAY+timedelta(days=365), "is_active": True,
         })
         bus = await upsert(session, Bus, {"bus_code": "DEMO-BUS-01"}, {
-            "plate_number": "س و ت 1001", "bus_type": BusType.coaster, "capacity": 30,
+            "plate_number": "س و ت 1001", "bus_type": BusType.coaster, "capacity": 21,
             "owner": BusOwner.university, "default_driver_id": driver.id, "gps_device_id": "DEMO-GPS-01",
             "is_active": True, "is_spare": False,
         })
@@ -107,13 +110,43 @@ async def main() -> None:
             "license_expires_on":TODAY+timedelta(days=300),"is_active":True,
         })
         await upsert(session, Bus, {"bus_code":"DEMO-BUS-COMPANY-01"}, {
-            "plate_number":"س و ت 2001","bus_type":BusType.minibus,"capacity":21,
+            "plate_number":"س و ت 2001","bus_type":BusType.minibus,"capacity":14,
             "owner":BusOwner.abu_el_hol,"default_driver_id":None,
             "gps_device_id":"DEMO-GPS-COMPANY-01","is_active":True,"is_spare":True,
         })
         await upsert(session, LineAssignment, {"line_id": line.id, "bus_id": bus.id}, {
             "driver_id": driver.id, "is_active": True,
         })
+
+        # Fill the demo transport directory with predictable, explicitly synthetic routes.
+        for index in range(2, 24):
+            code = f"DEMO-{index:02d}"
+            demo_line = await upsert(session, Line, {"code": code}, {
+                "ar_name": f"خط تجريبي {index:02d}", "en_name": f"Demo University Line {index:02d}",
+                "price_piasters": 1_500_000, "bus_type": BusType.coaster,
+                "total_seats": 21, "is_active": True,
+            })
+            await upsert(session, Stop, {"line_id": demo_line.id, "stop_order": 1}, {
+                "ar_name": f"نقطة تجريبية {index:02d}", "en_name": f"Demo Stop {index:02d}",
+                "pickup_time": time(7, 30), "lat": 30.0444 + index / 10000, "lng": 31.2357,
+            })
+            await upsert(session, Stop, {"line_id": demo_line.id, "stop_order": 2}, {
+                "ar_name": "بوابة الجامعة", "en_name": "University Gate", "pickup_time": time(8, 20),
+                "lat": 30.0131, "lng": 31.2785,
+            })
+            demo_driver = await upsert(session, Driver, {"license_number": f"DEMO-LIC-{index:04d}"}, {
+                "user_id": None, "full_name": f"Demo Driver {index:02d}", "name_ar": f"سائق تجريبي {index:02d}",
+                "name_en": f"Demo Driver {index:02d}", "phone_number": f"01000005{index:03d}",
+                "license_expires_on": TODAY + timedelta(days=365), "is_active": True,
+            })
+            demo_bus = await upsert(session, Bus, {"bus_code": f"{code}-BUS"}, {
+                "plate_number": f"DEMO {index:02d}", "bus_type": BusType.coaster, "capacity": 21,
+                "owner": BusOwner.university, "default_driver_id": demo_driver.id,
+                "gps_device_id": f"{code}-GPS", "is_active": True, "is_spare": False,
+            })
+            await upsert(session, LineAssignment, {"line_id": demo_line.id, "bus_id": demo_bus.id}, {
+                "driver_id": demo_driver.id, "is_active": True,
+            })
 
         term = await upsert(session, Term, {"name": "Demo Academic Term"}, {
             "starts_on": TODAY - timedelta(days=30), "ends_on": TODAY + timedelta(days=120), "is_current": True,
@@ -199,7 +232,7 @@ async def main() -> None:
         })
         await upsert(session, Violation, {"description": "مخالفة تجريبية لعرض لوحة الإدارة"}, {
             "trip_id": trip.id, "line_id": line.id, "student_id": students[1].id,
-            "reported_by_id": accounts["SUP-1001"].id, "rule": "late_boarding",
+            "reported_by_id": accounts["SUP-1001"].id, "rule": "other",
             "status": ViolationStatus.submitted,
         })
         await upsert(session, SOSReport, {"note": "بلاغ تجريبي للعرض"}, {

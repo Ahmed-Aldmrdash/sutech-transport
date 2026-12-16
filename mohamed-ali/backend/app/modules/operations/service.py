@@ -17,6 +17,7 @@ from sqlalchemy.orm import selectinload
 from app.modules.auth.models import Account
 from app.modules.operations.models import (
     Absence,
+    DEFAULT_ARRIVAL,
     AbsenceStatus,
     Bus,
     BusEventRequest,
@@ -71,7 +72,7 @@ FALLBACK_FIRST_PICKUP = time(7, 0)
 ABSENCE_HORIZON_DAYS = 7
 DELAY_WINDOW = timedelta(minutes=60)
 ALLOWED_DELAY_MINUTES = {5, 10, 15, 20, 30, 45, 60}
-SEATS_BY_BUS_TYPE = {"minibus": 21, "coaster": 28, "midibus": 33, "large_bus": 50}
+SEATS_BY_BUS_TYPE = {"minibus": 14, "coaster": 21, "midibus": 33, "large_bus": 50}
 
 CREW_ROLES = ("driver", "supervisor")
 OFFICE_ROLES = ("transport_admin", "super_admin")
@@ -386,12 +387,26 @@ async def _counts(session: AsyncSession, trip_id: uuid.UUID) -> dict[str, int]:
         select(TripRider.state, func.count()).where(TripRider.trip_id == trip_id).group_by(TripRider.state)
     )
     rows = dict(res.all())
+    from app.modules.community.models import DisciplineRecord
+
+    today = cairo_today()
+    rider_ids = select(TripRider.student_id).where(TripRider.trip_id == trip_id)
+    suspended = await session.scalar(
+        select(func.count(func.distinct(DisciplineRecord.student_id))).where(
+            DisciplineRecord.student_id.in_(rider_ids),
+            DisciplineRecord.action.in_(("suspension", "ban")),
+            DisciplineRecord.starts_on <= today,
+            or_(DisciplineRecord.ends_on.is_(None), DisciplineRecord.ends_on >= today),
+            DisciplineRecord.lifted_at.is_(None),
+        )
+    )
     return {
         "total": sum(rows.values()),
         "waiting": rows.get(RiderState.waiting, 0),
         "boarded": rows.get(RiderState.boarded, 0),
         "checked_out": rows.get(RiderState.checked_out, 0),
         "not_going": rows.get(RiderState.not_going, 0),
+        "suspended": suspended or 0,
         "absent": rows.get(RiderState.absent, 0),
     }
 
@@ -1582,6 +1597,7 @@ async def _event_out(session: AsyncSession, e: BusEventRequest, viewer_role: str
         "status": e.status.value,
         "is_past": e.event_date < cairo_today(),
         "requested_by_name": requester.name if requester else "",
+        "created_at": e.created_at,
         "company_reply": (
             {
                 "buses": reply_buses,

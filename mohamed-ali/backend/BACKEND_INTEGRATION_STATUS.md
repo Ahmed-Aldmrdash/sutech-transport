@@ -8,6 +8,9 @@ The shared backend and the December review features are implemented in this fold
 - Lines, stops, buses, drivers, trips, attendance, absences, GPS tracking, SOS, events and registration, notifications, discipline, announcements, users, assistant, reports, statistics, subscriptions, payments, cards, requests, and violations.
 - Creating a line now follows the frontend form and writes the line, bus, driver, ordered stops, and active assignment together. The form does not collect driver license information, so the driver remains ineligible until the bus company supplies verified license data.
 - Refunds wait for guardian approval; complaints can be forwarded to the agreed offices; HSE handles model permits.
+- Closed the 12 December review gaps: event listing now handles both selected models and matches the frontend response, registration cannot be opened twice, and report route parameters match the contract.
+- Employee accounts can use the contract-approved rider endpoints; free employee subscriptions wait for office approval without a receipt, and transport staff can review only those free requests.
+- Corrected bus seat capacities and response fields for health, student lists, SOS reporters, trip counts, and bus-company event requests. Demo seeding now creates 23 clearly synthetic routes and the missing office role accounts.
 - Authenticated WebSocket at `/api/v1/ws` publishes location, SOS, and notification events. Its broker is process-local, so the demo must use one Uvicorn worker.
 - Alembic revisions create the shared schema and apply the review changes. The fake-data seed is `python -m scripts.seed_demo` and only runs in development/test mode.
 

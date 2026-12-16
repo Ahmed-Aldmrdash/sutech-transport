@@ -578,7 +578,11 @@ class RequestActionIn(BaseModel):
 class ViolationIn(BaseModel):
     trip_id: Optional[uuid.UUID] = Field(...)
     student_identifier: Optional[str] = Field(...)
-    rule: str = Field(min_length=2, max_length=60)
+    rule: Literal[
+        "unapproved_model", "photographing", "bullying", "cleanliness", "smoking", "noise",
+        "unsafe_boarding", "refused_id", "bad_language", "not_subscribed", "distracting_driver",
+        "damage", "seating", "other",
+    ]
     description: str = Field(min_length=10, max_length=500)
     photo: Optional[ReceiptFileIn] = Field(...)
 
@@ -914,18 +918,32 @@ async def create_subscription(session: AsyncSession, user_id: uuid.UUID, body: S
     if route.capacity - taken <= 0:
         raise err(409, "SEAT_UNAVAILABLE", "No seats available on this route")
 
+    account = await session.get(Account, user_id)
+    is_free_employee = bool(account and account.role == "employee")
     s = Subscription(
         user_id=user_id,
         term_id=term.id,
         line_id=body.line_id,
         stop_id=body.stop_id,
-        status=SubscriptionStatus.reserved,
-        price_piasters=route.price,
-        reserved_until=utcnow() + HOLD_DURATION,
+        status=SubscriptionStatus.payment_review if is_free_employee else SubscriptionStatus.reserved,
+        price_piasters=0 if is_free_employee else route.price,
+        reserved_until=None if is_free_employee else utcnow() + HOLD_DURATION,
         start_date=term.starts_on,
         end_date=term.ends_on,
     )
     session.add(s)
+    if is_free_employee:
+        # Employee subscriptions are free but still require office approval; no receipt is requested.
+        session.add(Payment(
+            subscription=s,
+            user_id=user_id,
+            method=PaymentMethod.card_at_office,
+            reference_number=f"EMPLOYEE-FREE-{uuid.uuid4().hex}",
+            amount_piasters=0,
+            paid_on=cairo_today(),
+            payer_name=account.name,
+            status=PaymentStatus.pending_review,
+        ))
     try:
         await session.commit()
     except IntegrityError:
@@ -943,8 +961,21 @@ async def cancel_subscription(session: AsyncSession, user_id: uuid.UUID, sub_id:
     s = await session.scalar(q)
     if not s or s.user_id != user_id:
         raise err(404, "NOT_FOUND")
-    if s.status != SubscriptionStatus.reserved:
+    account = await session.get(Account, user_id)
+    employee_free_pending = (
+        s.status == SubscriptionStatus.payment_review
+        and s.price_piasters == 0
+        and account is not None
+        and account.role == "employee"
+        and any(p.status == PaymentStatus.pending_review and p.amount_piasters == 0 for p in s.payments)
+    )
+    if s.status != SubscriptionStatus.reserved and not employee_free_pending:
         raise err(409, "NOT_CANCELLABLE")
+    if employee_free_pending:
+        for payment in s.payments:
+            if payment.status == PaymentStatus.pending_review:
+                payment.status = PaymentStatus.rejected
+                payment.rejection_reason = "Employee withdrew the free subscription request"
     s.status = SubscriptionStatus.cancelled
     s.cancelled_at = utcnow()
     await session.commit()
@@ -1163,6 +1194,15 @@ async def admin_decide_payment(
     p = await session.scalar(q)
     if not p:
         raise err(404, "NOT_FOUND")
+    account = await session.get(Account, p.user_id)
+    free_employee_request = bool(
+        account and account.role == "employee" and p.amount_piasters == 0
+        and p.method == PaymentMethod.card_at_office
+        and p.subscription.price_piasters == 0
+        and p.subscription.status == SubscriptionStatus.payment_review
+    )
+    if user.role == "transport_admin" and not free_employee_request:
+        raise err(403, "FORBIDDEN")
     if p.status != PaymentStatus.pending_review:
         raise err(409, "PAYMENT_ALREADY_REVIEWED")
 
@@ -1179,8 +1219,13 @@ async def admin_decide_payment(
             raise err(422, "REASON_REQUIRED")
         p.status = PaymentStatus.rejected
         p.rejection_reason = body.reason.strip()
-        sub.status = SubscriptionStatus.reserved
-        sub.reserved_until = now + HOLD_DURATION
+        if free_employee_request:
+            sub.status = SubscriptionStatus.cancelled
+            sub.cancelled_at = now
+            sub.reserved_until = None
+        else:
+            sub.status = SubscriptionStatus.reserved
+            sub.reserved_until = now + HOLD_DURATION
         action, event = "payment_rejected", "payment_rejected"
 
     await record_audit(session, user.id, action, "payments", str(p.id), p.reference_number)
@@ -1189,15 +1234,31 @@ async def admin_decide_payment(
     return await admin_payment_out(session, p, detail=True)
 
 
-async def admin_awaiting_booking(session: AsyncSession, identifier: str) -> dict:
+async def admin_awaiting_booking(session: AsyncSession, identifier: str, viewer_role: str) -> dict:
     await expire_stale_holds(session)
     sid = await user_by_identifier(session, identifier)
     if not sid:
         raise err(404, "STUDENT_NOT_FOUND")
+    account = await session.get(Account, sid)
+    if viewer_role == "transport_admin" and (not account or account.role != "employee"):
+        raise err(403, "FORBIDDEN")
+    statuses = [] if viewer_role == "transport_admin" else [Subscription.status == SubscriptionStatus.reserved]
+    if account and account.role == "employee":
+        pending_free_payment = select(Payment.id).where(
+            Payment.subscription_id == Subscription.id,
+            Payment.status == PaymentStatus.pending_review,
+            Payment.amount_piasters == 0,
+            Payment.method == PaymentMethod.card_at_office,
+        ).exists()
+        statuses.append(
+            (Subscription.status == SubscriptionStatus.payment_review)
+            & (Subscription.price_piasters == 0)
+            & pending_free_payment
+        )
     q = (
         select(Subscription)
         .options(selectinload(Subscription.term), selectinload(Subscription.payments))
-        .where(Subscription.user_id == sid, Subscription.status == SubscriptionStatus.reserved)
+        .where(Subscription.user_id == sid, or_(*statuses))
         .limit(1)
     )
     sub = await session.scalar(q)
@@ -1596,14 +1657,16 @@ async def create_refund(session: AsyncSession, user: CurrentUser, body: RefundIn
         raise err(422, "DOCUMENTS_REQUIRED")
 
     guardian_user = await guardian_user_for(session, user.id)
-    if not guardian_user:
-        raise err(409, "GUARDIAN_ACCOUNT_REQUIRED")
-    guardian_account = await session.get(Account, guardian_user)
-    if not guardian_account or guardian_account.phone != body.guardian_phone:
-        raise err(422, "GUARDIAN_MISMATCH")
-    if not body.guardian_consent:
-        raise err(422, "GUARDIAN_CONSENT_REQUIRED")
-    first_status = RequestStatus.awaiting_guardian
+    if guardian_user:
+        guardian_account = await session.get(Account, guardian_user)
+        if not guardian_account or guardian_account.phone != body.guardian_phone:
+            raise err(422, "GUARDIAN_MISMATCH")
+        if not body.guardian_consent:
+            raise err(422, "GUARDIAN_CONSENT_REQUIRED")
+        first_status = RequestStatus.awaiting_guardian
+    else:
+        # Finance reviews the request directly and contacts the guardian offline.
+        first_status = RequestStatus.submitted
     r = Request(
         reference=await _next_reference(session),
         kind=RequestKind.refund,
@@ -2127,7 +2190,11 @@ async def _violation_out(session: AsyncSession, v: Violation) -> dict:
         "line": ({"line_id": str(v.line_id), "code": route.code, "name": route.name} if route else None),
         "student": ({"student_id": str(v.student_id), "name": student["name"], "identifier": student["identifier"]} if v.student_id and student else None),
         "reported_by": {"name": reporter["name"], "role": "driver"},
-        "rule": v.rule,
+        "rule": v.rule if v.rule in {
+            "unapproved_model", "photographing", "bullying", "cleanliness", "smoking", "noise",
+            "unsafe_boarding", "refused_id", "bad_language", "not_subscribed", "distracting_driver",
+            "damage", "seating", "other",
+        } else "other",
         "description": v.description,
         "photo_name": os.path.basename(v.photo_storage_key) if v.photo_storage_key else "",
         "status": v.status.value,
@@ -2251,6 +2318,7 @@ async def admin_act_violation(
 router = APIRouter(tags=["subscriptions-payments-requests"])
 Db = Depends(get_db_session)
 
+rider_only = require_roles("student", "employee")
 student_only = require_roles("student")
 parent_only = require_roles("parent")
 crew_only = require_roles("driver", "supervisor")
@@ -2282,9 +2350,9 @@ async def api_get_uploaded_file(
 @router.get("/booking-window")
 async def api_get_booking_window(
     session: AsyncSession = Db,
-    user: CurrentUser = Depends(require_roles("student", "transport_admin", "super_admin")),
+    user: CurrentUser = Depends(require_roles("student", "employee", "transport_admin", "super_admin")),
 ):
-    return await get_booking_window(session, is_admin=(user.role != "student"))
+    return await get_booking_window(session, is_admin=(user.role in {"transport_admin", "super_admin"}))
 
 
 @router.put("/admin/booking-window")
@@ -2297,7 +2365,7 @@ async def api_put_booking_window(
 
 
 @router.get("/subscriptions/me")
-async def api_get_my_subscription(session: AsyncSession = Db, user: CurrentUser = Depends(student_only)):
+async def api_get_my_subscription(session: AsyncSession = Db, user: CurrentUser = Depends(rider_only)):
     return await my_subscription(session, user.id)
 
 
@@ -2305,7 +2373,7 @@ async def api_get_my_subscription(session: AsyncSession = Db, user: CurrentUser 
 async def api_post_subscription(
     body: SubscribeIn,
     session: AsyncSession = Db,
-    user: CurrentUser = Depends(student_only),
+    user: CurrentUser = Depends(rider_only),
     key: Optional[str] = Depends(idempotency_key),
 ):
     return await run_idempotent(
@@ -2317,7 +2385,7 @@ async def api_post_subscription(
 async def api_post_cancel_subscription(
     subscription_id: uuid.UUID,
     session: AsyncSession = Db,
-    user: CurrentUser = Depends(student_only),
+    user: CurrentUser = Depends(rider_only),
     key: Optional[str] = Depends(idempotency_key),
 ):
     return await run_idempotent(
@@ -2350,7 +2418,7 @@ async def api_post_receipt(
 
 # ---- Digital Card -------------------------------------------------------------------------------
 @router.get("/card/me")
-async def api_get_my_card(session: AsyncSession = Db, user: CurrentUser = Depends(student_only)):
+async def api_get_my_card(session: AsyncSession = Db, user: CurrentUser = Depends(rider_only)):
     return await my_card(session, user.id)
 
 
@@ -2360,7 +2428,7 @@ async def api_get_my_requests(
     kind: Optional[str] = None,
     session: AsyncSession = Db,
     lang: str = Depends(get_lang),
-    user: CurrentUser = Depends(student_only),
+    user: CurrentUser = Depends(rider_only),
 ):
     return await my_requests(session, user.id, kind, lang)
 
@@ -2375,7 +2443,7 @@ async def api_get_request(
     request_id: uuid.UUID,
     session: AsyncSession = Db,
     lang: str = Depends(get_lang),
-    user: CurrentUser = Depends(student_only),
+    user: CurrentUser = Depends(rider_only),
 ):
     return await get_my_request(session, user.id, request_id, lang)
 
@@ -2411,7 +2479,7 @@ async def api_post_complaint(
     body: ComplaintIn,
     session: AsyncSession = Db,
     lang: str = Depends(get_lang),
-    user: CurrentUser = Depends(student_only),
+    user: CurrentUser = Depends(rider_only),
     key: Optional[str] = Depends(idempotency_key),
 ):
     return await run_idempotent(
@@ -2526,16 +2594,16 @@ async def api_patch_admin_payment(
     payment_id: uuid.UUID,
     body: PaymentDecisionIn,
     session: AsyncSession = Db,
-    user: CurrentUser = Depends(finance_office),
+    user: CurrentUser = Depends(require_roles("finance", "super_admin", "transport_admin")),
 ):
     return await admin_decide_payment(session, user, payment_id, body)
 
 
 @router.get("/admin/bookings/awaiting-payment")
 async def api_get_awaiting_booking(
-    identifier: str, session: AsyncSession = Db, user: CurrentUser = Depends(finance_office)
+    identifier: str, session: AsyncSession = Db, user: CurrentUser = Depends(require_roles("finance", "super_admin", "transport_admin"))
 ):
-    return await admin_awaiting_booking(session, identifier)
+    return await admin_awaiting_booking(session, identifier, user.role)
 
 
 @router.post("/admin/payments/office", status_code=201)

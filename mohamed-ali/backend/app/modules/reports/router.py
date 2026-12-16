@@ -147,12 +147,12 @@ async def list_available_reports(
 
 
 @router.get(
-    "/admin/reports/{report_type}",
+    "/admin/reports/{type}",
     response_model=ReportJsonResponse,
     summary="عرض التقرير (JSON) أو تصديره (XLSX / PDF)",
 )
 async def get_or_export_report(
-    report_type: str,
+    type: str,
     request: Request,
     actor: tuple[UUID, str] = Depends(require_reports_get_actor),
     format: ReportFormat = Query(default="json"),
@@ -182,7 +182,7 @@ async def get_or_export_report(
         result = await service.generate_report(
             actor_id=actor_id,
             actor_role=actor_role,
-            raw_report_type=report_type,
+            raw_report_type=type,
             params=params,
             lang=lang,
             ip_address=ip_address,

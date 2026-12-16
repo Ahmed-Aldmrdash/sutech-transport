@@ -41,7 +41,7 @@ from app.modules.operations.schemas import (
 
 router = APIRouter(tags=["operations"])
 
-student_only = require_roles("student")
+rider_only = require_roles("student", "employee")
 parent_only = require_roles("parent")
 crew_only = require_roles("driver", "supervisor")
 office = require_roles("transport_admin", "super_admin")
@@ -85,7 +85,7 @@ async def get_line(
 @router.get("/absences/me")
 async def get_my_absences(
     session: AsyncSession = Depends(get_db_session),
-    user: Account = Depends(student_only),
+    user: Account = Depends(rider_only),
 ):
     return await service.my_absences(session, service.as_uuid(user.id))
 
@@ -94,7 +94,7 @@ async def get_my_absences(
 async def post_absence(
     body: AbsenceIn,
     session: AsyncSession = Depends(get_db_session),
-    user: Account = Depends(student_only),
+    user: Account = Depends(rider_only),
     key: Optional[str] = Depends(idempotency_key),
 ):
     uid = service.as_uuid(user.id)
@@ -107,7 +107,7 @@ async def post_absence(
 async def post_cancel_absence(
     absence_id: uuid.UUID,
     session: AsyncSession = Depends(get_db_session),
-    user: Account = Depends(student_only),
+    user: Account = Depends(rider_only),
     key: Optional[str] = Depends(idempotency_key),
 ):
     uid = service.as_uuid(user.id)
@@ -127,7 +127,7 @@ async def get_my_attendance(
     outcome: Optional[str] = None,
     session: AsyncSession = Depends(get_db_session),
     lang: str = Depends(get_lang),
-    user: Account = Depends(student_only),
+    user: Account = Depends(rider_only),
 ):
     return await service.my_attendance(session, service.as_uuid(user.id), lang, page, page_size, outcome)
 
@@ -136,7 +136,7 @@ async def get_my_attendance(
 async def get_next_trip(
     session: AsyncSession = Depends(get_db_session),
     lang: str = Depends(get_lang),
-    user: Account = Depends(student_only),
+    user: Account = Depends(rider_only),
 ):
     return await service.next_trip_for_student(session, service.as_uuid(user.id), lang)
 

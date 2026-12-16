@@ -13,8 +13,8 @@ from app.common.audit import write_audit
 from app.modules.auth.dependencies import get_current_account, require_operation, require_roles, require_same_origin
 from app.modules.auth.models import Account
 from app.modules.auth.service import normalize_identifier
-from app.modules.operations.models import Bus, BusEventRequest, BusType, Driver, EventRequestStatus, cairo_today
-from app.modules.subscriptions.router import Request, RequestKind, RequestStatus
+from app.modules.operations.models import Bus, BusEventRequest, BusType, Driver, EventRequestStatus, Line, Stop, cairo_today
+from app.modules.subscriptions.router import Request, RequestKind, RequestStatus, Subscription, Term
 from app.modules.community.models import (
     Announcement, ComplaintForward, DisciplineRecord, EventRegistrationWindow,
     EventStudentRegistration, Notification,
@@ -267,15 +267,43 @@ async def users_update(user_id: UUID, body: UserUpdate, session: AsyncSession = 
         "masked_phone":mask_phone(a.phone),"active":a.is_active,"is_you":a.id==actor.id,"added_at":a.created_at}
 
 @router.get("/admin/students", operation_id="ops.students")
-async def students_list(q: str | None = None, page: int = Query(1,ge=1), page_size: int = Query(20,ge=1,le=100),
+async def students_list(q: str | None = None, line_id: UUID | None = None,
+                        standing: Literal["good", "warned", "suspended", "banned"] | None = None,
+                        rider_type: Literal["student", "employee"] | None = None,
+                        page: int = Query(1,ge=1), page_size: int = Query(25,ge=1,le=100),
                         session: AsyncSession = Depends(get_db_session),
                         _: Account = Depends(require_operation("ops.students"))):
-    stmt=select(Account).where(Account.role.in_(["student","employee"]))
-    if q: stmt=stmt.where(or_(Account.name.ilike(f"%{q}%"),Account.identifier.ilike(f"%{q}%")))
-    rows=list((await session.scalars(stmt.order_by(Account.identifier).offset((page-1)*page_size).limit(page_size))).all())
-    total=await session.scalar(select(func.count()).select_from(Account).where(Account.role.in_(["student","employee"])))
-    return {"items":[{"student_id":str(a.id),"identifier":a.identifier,"name":a.name,"role":a.role,"active":a.is_active} for a in rows],
-        "total":total or 0,"page":page,"page_size":page_size}
+    term=await session.scalar(select(Term).where(Term.is_current.is_(True)).limit(1))
+    if not term:
+        return {"items":[],"total":0,"page":page,"page_size":page_size}
+    stmt=select(Account,Subscription).join(Subscription,Subscription.user_id==Account.id).where(
+        Account.role.in_(["student","employee"]),Subscription.term_id==term.id)
+    if q: stmt=stmt.where(or_(Account.name.ilike(f"%{q}%"),Account.name_ar.ilike(f"%{q}%"),Account.identifier.ilike(f"%{q}%")))
+    if line_id: stmt=stmt.where(Subscription.line_id==line_id)
+    if rider_type: stmt=stmt.where(Account.role==rider_type)
+    rows=list((await session.execute(stmt.order_by(Account.name,Account.identifier,Subscription.created_at.desc()))).all())
+    latest_by_account={}
+    for account,subscription in rows:
+        latest_by_account.setdefault(account.id,(account,subscription))
+    items=[]
+    for account,subscription in latest_by_account.values():
+        line_out=None
+        stop_name=None
+        if subscription:
+            line=await session.get(Line,subscription.line_id)
+            stop=await session.get(Stop,subscription.stop_id)
+            if line:
+                line_out={"line_id":str(line.id),"code":line.code,"name":line.ar_name}
+            stop_name=stop.ar_name if stop else None
+        standing_value=(await _discipline(session,account.id))["standing"]
+        if standing and standing != standing_value:
+            continue
+        items.append({"student_id":str(account.id),"rider_type":account.role,"identifier":account.identifier,
+            "name":account.name,"line":line_out,"stop_name":stop_name,
+            "subscription_status":subscription.status.value,"standing":standing_value})
+    total=len(items)
+    items=items[(page-1)*page_size:page*page_size]
+    return {"items":items,"total":total,"page":page,"page_size":page_size}
 
 @router.get("/admin/students/{student_id}", operation_id="ops.student")
 async def student_detail(student_id: UUID, session: AsyncSession = Depends(get_db_session),
@@ -374,12 +402,14 @@ async def discipline_lift(record_id:UUID,body:DisciplineLift,session:AsyncSessio
 
 @router.post("/admin/events/{event_id}/registration",operation_id="events.openRegistration",dependencies=[Depends(require_same_origin)])
 async def open_event_registration(event_id:UUID,body:EventRegistrationOpen,session:AsyncSession=Depends(get_db_session),actor:Account=Depends(require_operation("events.openRegistration")),key:str=Header(alias="Idempotency-Key",min_length=1)):
-    event=await session.get(BusEventRequest,event_id)
+    event=await session.scalar(select(BusEventRequest).where(BusEventRequest.id==event_id).with_for_update())
     if not event: fail(404,"EVENT_NOT_FOUND","Event not found")
     now=datetime.now(timezone.utc)
     if body.closes_at<=now or body.closes_at >= _event_starts_at_utc(event):
         fail(422,"REGISTRATION_CLOSE_INVALID","Registration must close before the event starts")
-    win=await session.scalar(select(EventRegistrationWindow).where(EventRegistrationWindow.event_id==event_id))
+    win=await session.scalar(select(EventRegistrationWindow).where(EventRegistrationWindow.event_id==event_id).with_for_update())
+    if win and win.is_open and win.closes_at>now:
+        fail(409,"REGISTRATION_ALREADY_OPEN","Registration is already open")
     if win: win.opens_at=now;win.closes_at=body.closes_at;win.places=body.places;win.is_open=True;win.closed_reason=None
     else: session.add(EventRegistrationWindow(event_id=event_id,opens_at=now,closes_at=body.closes_at,places=body.places,is_open=True))
     await session.commit(); return await event_registration_view(session,event_id)
@@ -409,17 +439,21 @@ async def close_event_registration(event_id:UUID,session:AsyncSession=Depends(ge
 @router.get("/student/events",operation_id="events.listForStudent")
 async def list_student_events(session:AsyncSession=Depends(get_db_session),actor:Account=Depends(require_operation("events.listForStudent"))):
     now=datetime.now(timezone.utc)
-    rows=list((await session.scalars(select(BusEventRequest,EventRegistrationWindow).join(
+    rows=list((await session.execute(select(BusEventRequest,EventRegistrationWindow).join(
         EventRegistrationWindow,EventRegistrationWindow.event_id==BusEventRequest.id).where(
         EventRegistrationWindow.is_open.is_(True),EventRegistrationWindow.closes_at>now,
         BusEventRequest.event_date>=date.today()).order_by(BusEventRequest.event_date))).all())
     items=[]
     for event,win in rows:
         count=await session.scalar(select(func.count()).select_from(EventStudentRegistration).where(EventStudentRegistration.event_id==event.id))
-        mine=await session.scalar(select(EventStudentRegistration.id).where(EventStudentRegistration.event_id==event.id,EventStudentRegistration.student_id==actor.id))
+        registration=await session.scalar(select(EventStudentRegistration).where(
+            EventStudentRegistration.event_id==event.id,EventStudentRegistration.student_id==actor.id))
+        count=count or 0
         items.append({"event_id":str(event.id),"title":event.title,"kind":event.kind,"event_date":event.event_date,
-            "departs_at":event.departs_at,"destination":event.destination,"places":event.seats_requested,
-            "registered":count or 0,"is_registered":bool(mine),"closes_at":win.closes_at})
+            "departs_at":event.departs_at,"returns_at":event.returns_at,"pickup":event.pickup,"destination":event.destination,
+            "registration":{"status":"full" if count>=win.places else "open","closes_at":win.closes_at,
+                "places":win.places,"registered_count":count},
+            "my_registration":{"registered_at":registration.created_at,"phone":registration.phone or ""} if registration else None})
     return {"items":items}
 
 @router.post("/student/events/{event_id}/registration",status_code=201,operation_id="events.register",dependencies=[Depends(require_same_origin)])

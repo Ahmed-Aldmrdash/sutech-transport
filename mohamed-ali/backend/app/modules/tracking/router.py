@@ -16,7 +16,7 @@ from app.modules.tracking import service as tracking_service
 
 router = APIRouter(tags=["tracking"])
 
-student_only = require_roles("student")
+rider_only = require_roles("student", "employee")
 parent_only = require_roles("parent")
 
 
@@ -56,7 +56,7 @@ async def post_gps_ingest(
 async def get_my_tracking(
     session: AsyncSession = Depends(get_db_session),
     lang: str = Depends(get_lang),
-    user: Account = Depends(student_only),
+    user: Account = Depends(rider_only),
 ):
     return await tracking_service.tracking_for_student(session, ops_service.as_uuid(user.id), lang)
 

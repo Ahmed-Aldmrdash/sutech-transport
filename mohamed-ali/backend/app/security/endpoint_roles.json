@@ -302,11 +302,13 @@
   ],
   "finance.reviewPayment": [
     "finance",
-    "super_admin"
+    "super_admin",
+    "transport_admin"
   ],
   "finance.findAwaitingPayment": [
     "finance",
-    "super_admin"
+    "super_admin",
+    "transport_admin"
   ],
   "finance.recordOfficePayment": [
     "finance",

@@ -71,6 +71,7 @@ def serialize_sos(report: SOSReport) -> dict[str, object]:
             "id": report.raised_by_id,
             "role": report.raised_by_role,
             "name": report.raised_by_name,
+            "phone": report.raised_by_phone,
         },
         "location": location,
         "riders_on_board": report.riders_on_board,
