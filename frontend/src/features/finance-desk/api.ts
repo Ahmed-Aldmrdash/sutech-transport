@@ -22,7 +22,7 @@ import {
 
 const TAG = "finance";
 const FINANCE = [Role.SuperAdmin, Role.Finance];
-const PAYMENT_REVIEWERS = [...FINANCE, Role.TransportAdmin];
+const PAYMENT_REVIEWERS = [...FINANCE, Role.Transport];
 
 export const listOfficePaymentsEndpoint = defineEndpoint({
   id: "finance.listPayments",
