@@ -17,6 +17,10 @@ from app.modules.reports.schemas import (
 )
 
 
+# openpyxl turns a string that starts with one of these into a formula.
+FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+
+
 def generate_excel_report(
     *,
     title: str,
@@ -92,6 +96,8 @@ def generate_excel_report(
             raw_val = row_data.get(col.key)
             formatted_val = format_cell_for_export(raw_val, col, for_pdf=False)
             cell = ws.cell(row=current_row, column=col_idx, value=formatted_val)
+            if isinstance(formatted_val, str) and formatted_val[:1] in FORMULA_PREFIXES:
+                cell.data_type = "s"  # text from users must stay literal, never a formula
             cell.font = body_font
             cell.border = cell_border
             if row_offset % 2 == 1:
@@ -130,6 +136,16 @@ def generate_excel_report(
             + [len(str(r.get(col.key, ""))) for r in rows[:200]]
         )
         ws.column_dimensions[col_letter].width = min(max(max_len + 6, 14), 40)
+
+    # The merged filter line must not be cut off: wrap it and give the row enough height.
+    merged_width = sum(
+        ws.column_dimensions[get_column_letter(i)].width for i in range(1, total_cols + 1)
+    ) if columns else 14
+    meta_lines = max(1, -(-len(str(ws["A2"].value)) // max(int(merged_width), 1)))
+    ws["A2"].alignment = Alignment(
+        horizontal="right" if lang == "ar" else "left", vertical="center", wrap_text=True
+    )
+    ws.row_dimensions[2].height = max(22, 14 * meta_lines + 8)
 
     buffer = BytesIO()
     wb.save(buffer)

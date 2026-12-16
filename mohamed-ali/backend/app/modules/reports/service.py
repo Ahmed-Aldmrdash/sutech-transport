@@ -52,13 +52,29 @@ class ExportedFileResult:
 
 # مصفوفة الصلاحيات المعتمدة في العقد الرسمي
 ROLE_REPORT_PERMISSIONS: dict[str, set[ReportType]] = {
-    "super_admin": {"roster", "payments", "attendance", "seat_occupancy"},
+    "super_admin": {"roster", "payments", "attendance", "seat_occupancy", "finance_summary"},
     "transport_admin": {"roster", "attendance", "seat_occupancy"},
-    "finance": {"payments", "seat_occupancy"},
-    "secretary_general": {"roster", "payments", "attendance", "seat_occupancy"},
+    "finance": {"roster", "payments", "seat_occupancy", "finance_summary"},
+    "secretary_general": {
+        "roster", "payments", "attendance", "seat_occupancy", "finance_summary"
+    },
 }
 
-VALID_REPORT_TYPES: set[str] = {"roster", "payments", "attendance", "seat_occupancy"}
+# تسميات خلايا تقرير المدفوعات حسب لغة الطلب (frontend/src/features/reports/mock.ts).
+PAYMENT_STATUS_LABELS: dict[str, tuple[str, str]] = {
+    "pending_review": ("مستني المراجعة", "Waiting for review"),
+    "approved": ("اتقبل", "Approved"),
+    "rejected": ("اترفض", "Rejected"),
+}
+PAYMENT_METHOD_LABELS: dict[str, tuple[str, str]] = {
+    "bank_deposit": ("إيداع بنكي", "Bank deposit"),
+    "bank_transfer": ("تحويل بنكي", "Bank transfer"),
+    "card_at_office": ("فيزا في مكتب A045", "Visa at office A045"),
+}
+
+VALID_REPORT_TYPES: set[str] = {
+    "roster", "payments", "attendance", "seat_occupancy", "finance_summary"
+}
 MAX_ATTENDANCE_DAYS = 31
 
 
@@ -116,6 +132,14 @@ class ReportsService:
                 "Seat Occupancy Report",
                 "مقارنة سعة الباصات بعدد المشتركين ومتوسط الركاب اليومي ونسبة الإشغال.",
                 "Bus capacity vs active subscriptions, average daily riders, and occupancy rate.",
+                True,
+            ),
+            (
+                "finance_summary",
+                "الملخص المالي",
+                "Finance summary",
+                "لكل خط: اللي اتحصّل، اللي لسه مدفعش، والاستردادات في الفترة، مع الإجمالي والصافي.",
+                "Per line: collected, not paid yet and refunds in the period, with totals and net.",
                 True,
             ),
         ]
@@ -196,14 +220,26 @@ class ReportsService:
             effective_to: date | None = None
         else:
             effective_to = params.to_date or today
-            effective_from = params.from_date or (effective_to - timedelta(days=30))
+            if report_type == "attendance":
+                # Agreement: attendance "this week so far". Week starts Sunday
+                # (frontend/src/features/reports/mock.ts periodOf: today - getUTCDay()).
+                default_from = today - timedelta(days=(today.weekday() + 1) % 7)
+            else:
+                # Agreement (Reports changes, Nov 13): "this month so far".
+                default_from = today.replace(day=1)
+            if params.from_date:
+                effective_from = params.from_date
+            elif params.to_date and params.to_date < default_from:
+                effective_from = params.to_date  # same rule as the frontend reference mock
+            else:
+                effective_from = default_from
 
         # الخطوة 5: التحقق من الحد الأقصى لفترة تقرير الحضور (422 REPORT_RANGE_TOO_LONG)
         if (
             report_type == "attendance"
             and effective_from is not None
             and effective_to is not None
-            and (effective_to - effective_from).days > MAX_ATTENDANCE_DAYS
+            and (effective_to - effective_from).days + 1 > MAX_ATTENDANCE_DAYS
         ):
             raise ReportsDomainError(
                 status_code=422,
@@ -233,7 +269,7 @@ class ReportsService:
             total = len(all_rows)
             start_idx = (params.page - 1) * params.page_size
             end_idx = start_idx + params.page_size
-            paged_rows = all_rows[start_idx:end_idx]
+            paged_rows = self._localize_rows(report_type, all_rows, lang)[start_idx:end_idx]
             json_summary = self._build_summary(
                 report_type=report_type,
                 rows=all_rows,
@@ -262,6 +298,7 @@ class ReportsService:
             )
 
         # تجهيز ملخص التصدير (تحويل أي مبالغ مالية من قرش إلى جنيه EGP)
+        export_rows = self._localize_rows(report_type, all_rows, lang)
         export_summary = self._build_summary(
             report_type=report_type,
             rows=all_rows,
@@ -293,7 +330,7 @@ class ReportsService:
             file_bytes = generate_excel_report(
                 title=title,
                 columns=columns,
-                rows=all_rows,
+                rows=export_rows,
                 filters=applied_filters,
                 summary=export_summary,
                 lang=lang,
@@ -303,7 +340,7 @@ class ReportsService:
             file_bytes = generate_pdf_report(
                 title=title,
                 columns=columns,
-                rows=all_rows,
+                rows=export_rows,
                 filters=applied_filters,
                 summary=export_summary,
                 lang=lang,
@@ -357,6 +394,7 @@ class ReportsService:
 
         raw_items, total = await self.repo.list_audit_logs(
             area=params.area,
+            q=params.q,
             page=params.page,
             page_size=params.page_size,
         )
@@ -364,10 +402,11 @@ class ReportsService:
         items: list[AuditLogItemResponse] = []
         for row in raw_items:
             changes = row.get("changes") or {}
+            # target نص مطلوب في العقد، فالسطر الذي لا هدف له يرسل نصاً فارغاً بدل null.
             target = (
                 changes.get("filename")
                 or changes.get("reference")
-                or (str(row["entity_id"]) if row.get("entity_id") else None)
+                or (str(row["entity_id"]) if row.get("entity_id") else "")
             )
             detail = changes.get("detail") or changes.get("note")
 
@@ -394,7 +433,9 @@ class ReportsService:
                 )
             )
 
-        return AuditLogListResponse(items=items, total=total)
+        return AuditLogListResponse(
+            items=items, total=total, page=params.page, page_size=params.page_size
+        )
 
     # ------------------------------------------------------------------
     # دوال مساعدة داخلية لبناء الأعمدة والملخصات وتحميل الشعار
@@ -420,10 +461,30 @@ class ReportsService:
             return await self.repo.fetch_attendance_rows(
                 line=line, from_date=from_date, to_date=to_date, lang=lang
             )
+        if report_type == "finance_summary":
+            assert from_date is not None and to_date is not None
+            return self._with_finance_total(
+                await self.repo.fetch_finance_summary_rows(
+                    line=line, from_date=from_date, to_date=to_date, lang=lang
+                ),
+                lang,
+            )
         assert from_date is not None and to_date is not None
         return await self.repo.fetch_seat_occupancy_rows(
             line=line, from_date=from_date, to_date=to_date, lang=lang
         )
+
+    @staticmethod
+    def _with_finance_total(rows: list[dict[str, Any]], lang: str) -> list[dict[str, Any]]:
+        """Finance summary: the last row is the total (frontend mock: `rows: [...rows, total]`)."""
+        keys = (
+            "subscribers", "paid_count", "collected", "pending_review", "not_paid",
+            "refunds_requested", "refunds_approved", "refunds_rejected", "refunded", "net",
+        )
+        total: dict[str, Any] = {k: sum(int(r.get(k) or 0) for r in rows) for k in keys}
+        total["line"] = "الإجمالي" if lang == "ar" else "Total"
+        total["line_name"] = ""
+        return [*rows, total]
 
     def _get_report_title(self, report_type: ReportType, lang: str) -> str:
         titles: dict[ReportType, tuple[str, str]] = {
@@ -431,6 +492,7 @@ class ReportsService:
             "payments": ("تقرير المدفوعات والتحصيل", "Payments & Collections Report"),
             "attendance": ("تقرير الحضور والغياب اليومي", "Daily Attendance Report"),
             "seat_occupancy": ("تقرير إشغال المقاعد", "Seat Occupancy Report"),
+            "finance_summary": ("الملخص المالي", "Finance summary"),
         }
         ar, en = titles[report_type]
         return ar if lang == "ar" else en
@@ -471,6 +533,21 @@ class ReportsService:
                 ReportColumnSchema(key="absent_count", label="غابوا" if is_ar else "Absent", kind="number"),
                 ReportColumnSchema(key="attendance_rate", label="نسبة الحضور %" if is_ar else "Attendance %", kind="percent"),
             ]
+        if report_type == "finance_summary":
+            return [
+                ReportColumnSchema(key="line", label="الخط" if is_ar else "Line", kind="text"),
+                ReportColumnSchema(key="line_name", label="اسم الخط" if is_ar else "Line name", kind="text"),
+                ReportColumnSchema(key="subscribers", label="المشتركين" if is_ar else "Subscribers", kind="number"),
+                ReportColumnSchema(key="paid_count", label="دفعوا" if is_ar else "Paid", kind="number"),
+                ReportColumnSchema(key="collected", label="اللي اتحصّل" if is_ar else "Collected", kind="money"),
+                ReportColumnSchema(key="pending_review", label="مستني المراجعة" if is_ar else "Waiting for review", kind="number"),
+                ReportColumnSchema(key="not_paid", label="حاجزين ومدفعوش" if is_ar else "Booked, not paid", kind="number"),
+                ReportColumnSchema(key="refunds_requested", label="استردادات اتطلبت" if is_ar else "Refunds asked", kind="number"),
+                ReportColumnSchema(key="refunds_approved", label="اتوافق عليها" if is_ar else "Refunds approved", kind="number"),
+                ReportColumnSchema(key="refunds_rejected", label="اترفضت" if is_ar else "Refunds rejected", kind="number"),
+                ReportColumnSchema(key="refunded", label="المسترد" if is_ar else "Refunded", kind="money"),
+                ReportColumnSchema(key="net", label="الصافي" if is_ar else "Net", kind="money"),
+            ]
         return [
             ReportColumnSchema(key="line_code", label="الخط" if is_ar else "Line", kind="text"),
             ReportColumnSchema(key="line_name", label="اسم الخط" if is_ar else "Line Name", kind="text"),
@@ -481,6 +558,29 @@ class ReportsService:
             ReportColumnSchema(key="occupancy_rate", label="نسبة الإشغال %" if is_ar else "Occupancy %", kind="percent"),
         ]
 
+    def _localize_rows(
+        self, report_type: ReportType, rows: list[dict[str, Any]], lang: str
+    ) -> list[dict[str, Any]]:
+        """كتابة خلايا الحالة والطريقة في تقرير المدفوعات بلغة الطلب.
+
+        القيمة غير المعروفة تبقى كما هي، فلا نختلق تسمية لحالة أو طريقة لا يعرفها المصدر.
+        """
+        if report_type != "payments":
+            return rows
+        index = 0 if lang == "ar" else 1
+        localized: list[dict[str, Any]] = []
+        for row in rows:
+            copy = dict(row)
+            for key, labels in (
+                ("status", PAYMENT_STATUS_LABELS),
+                ("method", PAYMENT_METHOD_LABELS),
+            ):
+                value = copy.get(key)
+                if isinstance(value, str) and value in labels:
+                    copy[key] = labels[value][index]
+            localized.append(copy)
+        return localized
+
     def _build_summary(
         self,
         *,
@@ -490,16 +590,26 @@ class ReportsService:
         for_export: bool,
     ) -> list[ReportSummaryItem]:
         is_ar = lang == "ar"
+        _ = for_export  # الملخص نصي في JSON وفي الملفات، فلم يبق فرق بين الحالتين
+        currency = "ج.م" if is_ar else "EGP"
+
+        def count(value: int) -> str:
+            # العقد يطلب value نصاً بأرقام لاتينية (summary.value: string).
+            return f"{int(value):,}"
+
+        def money(piasters: int) -> str:
+            return f"{piasters_to_egp(piasters):,.2f} {currency}"
+
         if report_type == "roster":
             distinct_lines = len({r.get("line_code") for r in rows if r.get("line_code")})
             return [
                 ReportSummaryItem(
                     label="إجمالي الطلاب المشتركين" if is_ar else "Total Subscribed Students",
-                    value=len(rows),
+                    value=count(len(rows)),
                 ),
                 ReportSummaryItem(
                     label="عدد الخطوط" if is_ar else "Active Lines",
-                    value=distinct_lines,
+                    value=count(distinct_lines),
                 ),
             ]
 
@@ -514,25 +624,18 @@ class ReportsService:
                 for r in rows
                 if r.get("status") == "pending_review"
             )
-            if for_export:
-                approved_val: int | float | str = f"{piasters_to_egp(approved_piasters):,.2f} EGP"
-                pending_val: int | float | str = f"{piasters_to_egp(pending_piasters):,.2f} EGP"
-            else:
-                approved_val = approved_piasters
-                pending_val = pending_piasters
-
             return [
                 ReportSummaryItem(
                     label="إجمالي العمليات" if is_ar else "Total Transactions",
-                    value=len(rows),
+                    value=count(len(rows)),
                 ),
                 ReportSummaryItem(
                     label="إجمالي المعتمد" if is_ar else "Total Approved",
-                    value=approved_val,
+                    value=money(approved_piasters),
                 ),
                 ReportSummaryItem(
                     label="تحت المراجعة" if is_ar else "Pending Review",
-                    value=pending_val,
+                    value=money(pending_piasters),
                 ),
             ]
 
@@ -541,17 +644,26 @@ class ReportsService:
             total_absent = sum(int(r.get("absent_count") or 0) for r in rows)
             total_not_going = sum(int(r.get("not_going_count") or 0) for r in rows)
             return [
-                ReportSummaryItem(label="إجمالي الركاب" if is_ar else "Total Rode", value=total_rode),
-                ReportSummaryItem(label="إجمالي الغياب" if is_ar else "Total Absent", value=total_absent),
-                ReportSummaryItem(label="مش رايحين" if is_ar else "Not Going", value=total_not_going),
+                ReportSummaryItem(label="إجمالي الركاب" if is_ar else "Total Rode", value=count(total_rode)),
+                ReportSummaryItem(label="إجمالي الغياب" if is_ar else "Total Absent", value=count(total_absent)),
+                ReportSummaryItem(label="مش رايحين" if is_ar else "Not Going", value=count(total_not_going)),
+            ]
+
+        if report_type == "finance_summary":
+            total = rows[-1] if rows else {}
+            return [
+                ReportSummaryItem(label="اللي اتحصّل" if is_ar else "Collected", value=money(int(total.get("collected") or 0))),
+                ReportSummaryItem(label="المسترد" if is_ar else "Refunded", value=money(int(total.get("refunded") or 0))),
+                ReportSummaryItem(label="الصافي" if is_ar else "Net", value=money(int(total.get("net") or 0))),
+                ReportSummaryItem(label="حاجزين ومدفعوش" if is_ar else "Booked, not paid", value=count(int(total.get("not_paid") or 0))),
             ]
 
         total_seats = sum(int(r.get("seats_total") or 0) for r in rows)
         total_sub = sum(int(r.get("subscribed_count") or 0) for r in rows)
         overall_rate = round((total_sub / total_seats) * 100.0, 1) if total_seats > 0 else 0.0
         return [
-            ReportSummaryItem(label="إجمالي المقاعد" if is_ar else "Total Seats", value=total_seats),
-            ReportSummaryItem(label="إجمالي المشتركين" if is_ar else "Total Subscribed", value=total_sub),
+            ReportSummaryItem(label="إجمالي المقاعد" if is_ar else "Total Seats", value=count(total_seats)),
+            ReportSummaryItem(label="إجمالي المشتركين" if is_ar else "Total Subscribed", value=count(total_sub)),
             ReportSummaryItem(label="نسبة الإشغال الكلية" if is_ar else "Overall Occupancy", value=f"{overall_rate}%"),
         ]
 

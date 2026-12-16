@@ -34,7 +34,7 @@ class SOSLocation(StrictModel):
 
 class SOSActor(StrictModel):
     id: str
-    role: Literal["driver", "supervisor"]
+    role: Literal["driver", "supervisor", "student", "employee"]
     name: str
 
 

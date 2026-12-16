@@ -7,7 +7,9 @@ from uuid import UUID
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 
 
-ReportType = Literal["roster", "payments", "attendance", "seat_occupancy"]
+ReportType = Literal[
+    "roster", "payments", "attendance", "seat_occupancy", "finance_summary"
+]
 ReportFormat = Literal["json", "xlsx", "pdf"]
 ColumnKind = Literal["text", "number", "money", "date", "time", "percent"]
 AuditArea = Literal[
@@ -18,6 +20,10 @@ AuditArea = Literal[
     "emergencies",
     "events",
     "users",
+    "booking",
+    "discipline",
+    "lines",
+    "fleet",
     "timetable",
     "reports",
 ]
@@ -69,7 +75,7 @@ class ReportAppliedFilters(BaseModel):
 
 class ReportSummaryItem(BaseModel):
     label: str
-    value: int | float | str
+    value: str
 
 
 class ReportJsonResponse(BaseModel):
@@ -87,6 +93,7 @@ class ReportJsonResponse(BaseModel):
 
 class AuditQueryParams(BaseModel):
     area: AuditArea | None = None
+    q: str | None = Field(default=None, max_length=60)
     page: int = Field(default=1, ge=1)
     page_size: int = Field(default=25, ge=1, le=200)
 
@@ -103,10 +110,12 @@ class AuditLogItemResponse(BaseModel):
     actor: AuditActorSchema
     action: str
     area: AuditArea
-    target: str | None = None
+    target: str = ""
     detail: str | None = None
 
 
 class AuditLogListResponse(BaseModel):
     items: list[AuditLogItemResponse]
     total: int = Field(ge=0)
+    page: int = Field(ge=1)
+    page_size: int = Field(ge=1)

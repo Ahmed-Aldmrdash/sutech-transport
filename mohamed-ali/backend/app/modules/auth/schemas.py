@@ -46,6 +46,7 @@ class UserResponse(BaseModel):
     role: Literal[
         "super_admin", "transport_admin", "finance", "clinic", "student_affairs",
         "secretary_general", "bus_company", "driver", "supervisor", "student", "parent",
+        "hse", "registration", "employee",
     ]
     name: str
     name_ar: str | None = None

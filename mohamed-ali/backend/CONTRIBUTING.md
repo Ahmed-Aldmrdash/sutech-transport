@@ -1,27 +1,28 @@
-# Backend team workflow
+# Backend contribution workflow
 
-The backend lives in this folder. Keep each feature's code inside its own module under `app/modules/` so parallel work stays isolated.
+The shared backend uses FastAPI, Python 3.11+, async SQLAlchemy 2, asyncpg, and PostgreSQL 18. Keep feature work inside the existing module that owns that behavior, and use `../frontend/openapi.json` as the contract.
 
-## Module ownership
+## Module map
 
-| Owner | Module folder | Scope |
-| --- | --- | --- |
-| Mahmoud | `app/modules/auth/` | OTP login, sessions, permissions, security controls |
-| Muhammad Nabil | `app/modules/operations/` | Lines, stops, buses, timetables, basic transport notifications |
-| Ahmed | `app/modules/subscriptions/`, `payments/`, and `card/` | Seat reservations, receipts, digital cards and QR behavior |
-| Abdullah | `app/modules/reports/` and `app/modules/assistant/` | Reports and the chat API integration |
-| Muhammad Ali | `app/core/`, `app/db/`, `app/api/`, `app/common/` | Application foundation, shared database setup, API assembly, OpenAPI and integration |
+| Module | Responsibility |
+| --- | --- |
+| `app/modules/auth/` | OTP, session authentication, roles, CSRF |
+| `app/modules/operations/` | Lines, buses, drivers, trips, timetables, attendance, absences, events |
+| `app/modules/tracking/` | GPS ingestion and rider tracking |
+| `app/modules/sos/` | SOS creation, visibility, and handling |
+| `app/modules/subscriptions/` | Subscriptions, payments, cards, requests, complaints, refunds, permits, violations |
+| `app/modules/community/` | Users, announcements, notifications, discipline, event registration |
+| `app/modules/assistant/` | Assistant API integration and history |
+| `app/modules/reports/`, `app/modules/stats/` | Reports, dashboards, and watchlists |
+| `app/api/v1/`, `app/db/`, `app/common/` | Application setup, shared database, API assembly, common schemas and errors |
 
-These folders establish ownership boundaries only; feature behavior is implemented by the named owner. The current assignment does not yet name owners for trips, attendance, absences, GPS, SOS, student/parent requests, or the remaining admin endpoints. Agree on an owner before starting those areas. The old `operations` model draft includes both catalog and trip data, so keep new trip endpoints separate or agree on ownership before expanding that module.
+## Rules for changes
 
-## Keep parallel changes independent
+1. Match paths, roles, request bodies, response fields, error codes, timestamps, and idempotency requirements to the frontend contract.
+2. Use the existing async database session and shared authentication. Do not add MySQL, a separate JWT login, or a duplicate router for an existing operation.
+3. Put shared ORM models on the common SQLAlchemy metadata and add a reviewed Alembic revision for schema changes.
+4. Add state-changing routes with the shared CSRF/origin dependency and enforce ownership and role checks inside the route's policy.
+5. Keep fake values visibly fake and restrict the demo seed to development/test.
+6. Before review, run compilation, the applicable tests, Alembic upgrade on a fresh PostgreSQL database, and compare generated OpenAPI against `../frontend/openapi.json`.
 
-1. Branch from the latest `main` using a short name such as `backend-transport` or `backend-payments`.
-2. Put feature code and feature schemas/models in that owner's module. A typical module can contain `router.py`, `schemas.py`, `models.py`, and `service.py` as needed. Package names intentionally match the earlier model draft to make selective review and reuse easier.
-3. Use the shared `Base` in `app/db/base.py` and the `get_db_session` dependency from `app/db/session.py`. Services own their transactions and explicitly commit writes.
-4. Do not edit `app/api/v1/router.py`, shared error handling, database configuration, or Alembic environment files from a feature branch. Submit a router that the integration owner can register.
-5. Do not create Alembic revisions in parallel feature branches. The integration owner generates and reviews migrations after merging model changes, keeping one migration history.
-6. Match the API agreement and `../frontend/openapi.json`: `/api/v1`, `snake_case`, UTC timestamps, agreed status values, error codes, and idempotency behavior.
-7. Open a pull request into `main` and describe routes, models, migration needs, and any dependency on another module.
-
-The AI team's existing `../assistant/` directory is separate from `app/modules/assistant/`. The latter is only the future HTTP integration point; do not copy or change the existing assistant implementation as part of the foundation.
+See [BACKEND_INTEGRATION_STATUS.md](BACKEND_INTEGRATION_STATUS.md) for the current integration and test environment limitations.

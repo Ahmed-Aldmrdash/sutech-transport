@@ -17,7 +17,7 @@ class ReportExport(BaseModel):
     __tablename__ = "report_exports"
     __table_args__ = (
         CheckConstraint(
-            "report_type IN ('roster', 'payments', 'attendance', 'seat_occupancy')",
+            "report_type IN ('roster', 'payments', 'attendance', 'seat_occupancy', 'finance_summary')",
             name="ck_report_exports_report_type",
         ),
         CheckConstraint(
@@ -32,7 +32,7 @@ class ReportExport(BaseModel):
 
     requested_by: Mapped[UUID] = mapped_column(
         PG_UUID(as_uuid=True),
-        ForeignKey("users.id", ondelete="RESTRICT"),
+        ForeignKey("auth_accounts.id", ondelete="RESTRICT"),
         nullable=False,
         index=True,
     )
@@ -75,7 +75,7 @@ class AuditLog(BaseModel):
 
     actor_id: Mapped[UUID | None] = mapped_column(
         PG_UUID(as_uuid=True),
-        ForeignKey("users.id", ondelete="SET NULL"),
+        ForeignKey("auth_accounts.id", ondelete="SET NULL"),
         nullable=True,
         index=True,
     )
