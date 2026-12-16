@@ -22,6 +22,7 @@ import {
 
 const TAG = "finance";
 const FINANCE = [Role.SuperAdmin, Role.Finance];
+const PAYMENT_REVIEWERS = [...FINANCE, Role.TransportAdmin];
 
 export const listOfficePaymentsEndpoint = defineEndpoint({
   id: "finance.listPayments",
@@ -55,12 +56,12 @@ export const reviewPaymentEndpoint = defineEndpoint({
   method: HttpMethod.Patch,
   path: "/admin/payments/{payment_id}",
   summary:
-    "Approve or reject a waiting receipt. Approving activates the subscription (the card " +
-    "works at once); rejecting needs a `reason` the student sees and gives the seat a fresh " +
-    "24-hour hold. The student gets a notification either way; logged in the audit log. " +
+    "Finance reviews receipts; Transport Admin can approve or reject a free employee " +
+    "subscription without a receipt. Approving activates the subscription; rejecting needs a " +
+    "`reason` the rider sees. The rider gets a notification either way; logged in the audit log. " +
     "Errors: PAYMENT_ALREADY_REVIEWED (409), REASON_REQUIRED (422), NOT_FOUND (404).",
   tag: TAG,
-  access: FINANCE,
+  access: PAYMENT_REVIEWERS,
   idempotent: true,
   params: paymentParamsSchema,
   body: reviewPaymentBodySchema,
@@ -72,11 +73,11 @@ export const findAwaitingPaymentEndpoint = defineEndpoint({
   method: HttpMethod.Get,
   path: "/admin/bookings/awaiting-payment",
   summary:
-    "At the cashier (A045): the booking of the student with this university ID, when it is " +
-    "waiting for a payment. Errors: STUDENT_NOT_FOUND (404), NOT_AWAITING_PAYMENT (409), " +
+    "At the cashier (A045): a booking waiting for payment, or an employee's free subscription " +
+    "request waiting for office approval. Errors: STUDENT_NOT_FOUND (404), NOT_AWAITING_PAYMENT (409), " +
     "HOLD_EXPIRED (409).",
   tag: TAG,
-  access: FINANCE,
+  access: PAYMENT_REVIEWERS,
   query: awaitingPaymentQuerySchema,
   response: awaitingPaymentSchema,
 });
