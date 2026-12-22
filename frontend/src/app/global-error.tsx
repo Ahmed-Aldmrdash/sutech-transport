@@ -29,7 +29,7 @@ export default function GlobalError({ reset }: { error: Error; reset: () => void
             أعد المحاولة · Try again
           </button>
           <p style={{ marginTop: 32, fontSize: 12, color: "#6b6375" }}>
-            تصميم وتطوير فريق Movento · Created by Team Movento
+            تصميم وتطوير فريق SUWay · Created by Team SUWay
           </p>
         </main>
       </body>

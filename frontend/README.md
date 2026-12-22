@@ -1,6 +1,6 @@
 # SUtech Transport — front end
 
-Created by **Team Movento** (تصميم وتطوير فريق Movento).
+Created by **Team SUWay** (تصميم وتطوير فريق SUWay).
 
 The production PWA for SUtech university transport: students, parents, drivers and supervisors,
 and every university office (transport, finance, clinic, student affairs, secretary general,

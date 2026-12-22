@@ -9,7 +9,7 @@
 Students book a seat, pay and ride with a digital card. Parents follow the bus. Drivers and supervisors run the trip.
 Every university office gets its own desk. Arabic and English, light and dark, installable on any phone.
 
-**Created by Team Movento**
+**Created by Team SUWay**
 
 <br>
 
@@ -219,7 +219,7 @@ The AI assistant has its own guide in [assistant/README.md](assistant/README.md)
 
 ## 👥 Team
 
-Created by **Team Movento**, a student project of the **Data Science & AI Technology** program at
+Created by **Team SUWay**, a student project of the **Data Science & AI Technology** program at
 **El Sewedy University of Technology (SUTech)**, submitted to the university's Projects Unit, Fall 2026.
 
 **Supervisor:** Dr. Nehal Anees Mansour
@@ -249,7 +249,7 @@ Created by **Team Movento**, a student project of the **Data Science & AI Techno
 
 **SUTech Transportation System** · El Sewedy University of Technology · 2026
 
-Created by **Team Movento**
+Created by **Team SUWay**
 
 <sub>All names, IDs and phone numbers in the demo are made up.</sub>
 

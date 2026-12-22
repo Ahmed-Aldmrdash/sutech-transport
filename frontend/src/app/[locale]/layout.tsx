@@ -1,6 +1,6 @@
 /**
  * SUTech Transportation System, front end.
- * Created by Team Movento (تصميم وتطوير فريق Movento).
+ * Created by Team SUWay (تصميم وتطوير فريق SUWay).
  */
 import type { Metadata, Viewport } from "next";
 import { Montserrat, Tajawal } from "next/font/google";
