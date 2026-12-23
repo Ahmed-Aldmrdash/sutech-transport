@@ -127,8 +127,8 @@ function changesOf(before: FleetDriver, body: DriverBody): { ar: string; en: str
     if (from !== to) parts.push({ ar: `${ar}: ${from} ← ${to}`, en: `${en}: ${from} → ${to}` });
   };
   add("الاسم", "name", before.name_en, body.name_en);
-  add("الاسم بالعربي", "Arabic name", before.name_ar, body.name_ar);
-  add("الموبايل", "mobile", before.phone, body.phone);
+  add("الاسم بالعربية", "Arabic name", before.name_ar, body.name_ar);
+  add("الهاتف", "mobile", before.phone, body.phone);
   add("رقم الرخصة", "licence number", before.license_number, body.license_number);
   add("انتهاء الرخصة", "licence expiry", before.license_expires_on, body.license_expires_on);
   if (parts.length === 0) return null;

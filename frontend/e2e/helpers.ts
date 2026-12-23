@@ -33,7 +33,7 @@ export function isPhone(page: Page): boolean {
 
 /** Mock mode shows each new code on the code step, in place of the SMS. */
 export async function shownCode(page: Page): Promise<string> {
-  const text = await page.getByText(/(Demo code|كود التجربة): \d+/).textContent();
+  const text = await page.getByText(/(Demo code|رمز التجربة): \d+/).textContent();
   return /\d{4,6}/.exec(text ?? "")?.[0] ?? "";
 }
 

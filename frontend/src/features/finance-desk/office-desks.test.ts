@@ -165,7 +165,7 @@ describe("violation desk (mock server)", () => {
     const student = await listNotifications({ page_size: 50 });
     const warning = student.items.find((item) => item.kind === NotificationKind.ViolationDecision);
     expect(warning?.title).toMatch(/إنذار/);
-    expect(warning?.body).toMatch(/مزيكا أو أفلام بصوت عالي/);
+    expect(warning?.body).toMatch(/تشغيل الموسيقى أو الأفلام بصوت مرتفع/);
     expect(warning?.link).toBeNull();
 
     await signIn("01000002001");

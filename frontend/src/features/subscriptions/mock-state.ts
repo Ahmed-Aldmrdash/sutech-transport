@@ -16,7 +16,7 @@ export const MOCK_HOLD_MS = 24 * MS_PER_HOUR;
 
 export const MOCK_TERM = {
   term_id: "2026-fall",
-  nameAr: "الترم الأول 2026/2027",
+  nameAr: "الفصل الدراسي الأول 2026/2027",
   nameEn: "Fall 2026",
   starts_on: "2026-09-26",
   ends_on: "2027-01-21",

@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { useEffect } from "react";
 import { BrandPattern } from "@/components/brand/brand-pattern";
 import { Logo } from "@/components/brand/logo";
+import { TeamCredit } from "@/components/brand/team-credit";
 import { LocaleSwitcher } from "@/components/layout/locale-switcher";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { Alert } from "@/components/ui/alert";
@@ -86,6 +87,7 @@ export function LoginScreen({ next, reason, savedCodeStep }: LoginScreenProps) {
             ) : null}
             <LoginForm next={next} savedCodeStep={savedCodeStep} />
             <p className="mt-8 text-center text-body-sm text-ink-muted">{t("login.help")}</p>
+            <TeamCredit className="mt-6" />
           </div>
         </main>
       </div>

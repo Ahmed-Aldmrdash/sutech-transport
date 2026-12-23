@@ -31,10 +31,10 @@ const RECENT_DAYS = 5;
 const ABSENT_MARKED_AFTER_MINUTES = 0;
 
 const REASON_TEXT: Record<AbsenceReason, { ar: string; en: string }> = {
-  [AbsenceReason.Sick]: { ar: "تعبان", en: "Not feeling well" },
-  [AbsenceReason.NoLectures]: { ar: "مفيش محاضرات", en: "No lectures today" },
+  [AbsenceReason.Sick]: { ar: "مريض", en: "Not feeling well" },
+  [AbsenceReason.NoLectures]: { ar: "لا توجد محاضرات", en: "No lectures today" },
   [AbsenceReason.Personal]: { ar: "ظرف شخصي", en: "Personal reason" },
-  [AbsenceReason.Other]: { ar: "سبب تاني", en: "Other reason" },
+  [AbsenceReason.Other]: { ar: "سبب آخر", en: "Other reason" },
 };
 
 /** Where the child is after each kind of event. */

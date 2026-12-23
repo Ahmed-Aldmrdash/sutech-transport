@@ -142,8 +142,8 @@ describe("complaints: forwarded by the Transportation office, never a violation"
     // Opened, forwarded to HSE, the guardian told (in Arabic, the app's default).
     expect(office.map((event) => event.note)).toEqual([
       null,
-      "شكواك اتحولت لإدارة السلامة والصحة المهنية (HSE).",
-      "مكتب النقل بلّغ ولي الأمر.",
+      "أُحيلت شكواك إلى إدارة السلامة والصحة المهنية (HSE).",
+      "أبلغ مكتب النقل ولي الأمر.",
     ]);
 
     // Closing with an action tells the guardian what was done.

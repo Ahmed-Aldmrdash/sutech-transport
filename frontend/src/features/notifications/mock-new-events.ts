@@ -50,12 +50,12 @@ function driverMoves(userId: string, language: string, now: number): Draft[] {
             kind: NotificationKind.CrewAssignment,
             title: localized(
               language,
-              `مكتب النقل نقلك لخط ${line.code} النهارده`,
+              `نقلك مكتب النقل إلى خط ${line.code} اليوم`,
               `You're on line ${line.code} today`,
             ),
             body: localized(
               language,
-              `هتسوق أتوبيس ${plate}. افتح الرحلة عشان تشوف المحطات والطلاب.`,
+              `ستقود الحافلة ${plate}. افتح الرحلة لعرض المحطات والطلاب.`,
               `You'll drive bus ${plate}. Open the trip to see its stops and students.`,
             ),
             created_at: new Date(replacement.at).toISOString(),
@@ -70,12 +70,12 @@ function driverMoves(userId: string, language: string, now: number): Draft[] {
             kind: NotificationKind.CrewAssignment,
             title: localized(
               language,
-              `رحلة خط ${line.code} راحت لسواق تاني`,
+              `أُسندت رحلة خط ${line.code} إلى سائق آخر`,
               `Line ${line.code}'s trip went to another driver`,
             ),
             body: localized(
               language,
-              "مكتب النقل هيكلمك لو محتاجك على أتوبيس تاني النهارده.",
+              "سيتواصل معك مكتب النقل إذا احتاج إليك على حافلة أخرى اليوم.",
               "The Transportation office will call you if it needs you on another bus today.",
             ),
             created_at: new Date(replacement.at).toISOString(),
@@ -101,17 +101,17 @@ function crewPresses(userId: string, language: string, now: number): Draft[] {
     if (!onThisBus) return [];
     const way =
       trip.direction === TripDirection.Outbound
-        ? { ar: "رحلة الصبح", en: "The morning trip" }
+        ? { ar: "رحلة الصباح", en: "The morning trip" }
         : { ar: "رحلة العودة", en: "The return trip" };
     const drafts: Draft[] = [];
     if (trip.startedAt !== null && trip.startedBy && trip.startedBy !== userId) {
       drafts.push({
         notification_id: `ntf_start_${trip.tripId}`,
         kind: NotificationKind.TripStarted,
-        title: localized(language, `${way.ar} بدأت`, `${way.en} started`),
+        title: localized(language, `بدأت ${way.ar}`, `${way.en} started`),
         body: localized(
           language,
-          "زميلك على الأتوبيس بدأها. مش محتاج تدوس بدء.",
+          "بدأها زميلك على الحافلة، فلا حاجة إلى الضغط على «بدء».",
           "Your crew mate on the bus started it. No need to press start.",
         ),
         created_at: new Date(trip.startedAt).toISOString(),
@@ -122,10 +122,10 @@ function crewPresses(userId: string, language: string, now: number): Draft[] {
       drafts.push({
         notification_id: `ntf_end_${trip.tripId}`,
         kind: NotificationKind.TripStarted,
-        title: localized(language, `${way.ar} خلصت`, `${way.en} ended`),
+        title: localized(language, `انتهت ${way.ar}`, `${way.en} ended`),
         body: localized(
           language,
-          "زميلك على الأتوبيس قفلها.",
+          "أنهاها زميلك على الحافلة.",
           "Your crew mate on the bus ended it.",
         ),
         created_at: new Date(trip.endedAt).toISOString(),
@@ -150,12 +150,12 @@ export function studentLineMoves(userId: string, language: string): Draft[] {
     kind: NotificationKind.LineChanged,
     title: localized(
       language,
-      `خطك اتغير لخط ${move.lineCode}`,
+      `تغيّر خطك إلى خط ${move.lineCode}`,
       `You're on line ${move.lineCode} now`,
     ),
     body: localized(
       language,
-      `محطتك ${move.stop.nameAr}، ميعادها ${formatClockTime(move.stop.time, "ar")}.`,
+      `محطتك ${move.stop.nameAr}، وموعدها ${formatClockTime(move.stop.time, "ar")}.`,
       `Your stop is ${move.stop.nameEn}, at ${formatClockTime(move.stop.time, "en")}.`,
     ),
     created_at: new Date(move.at).toISOString(),
@@ -172,12 +172,12 @@ export function guardianLineMoves(guardianId: string, language: string): Draft[]
       kind: NotificationKind.LineChanged,
       title: localized(
         language,
-        `خط ${name.ar} اتغير لخط ${move.lineCode}`,
+        `تغيّر خط ${name.ar} إلى خط ${move.lineCode}`,
         `${name.en} is on line ${move.lineCode} now`,
       ),
       body: localized(
         language,
-        `المحطة ${move.stop.nameAr}، ميعادها ${formatClockTime(move.stop.time, "ar")}.`,
+        `المحطة ${move.stop.nameAr}، وموعدها ${formatClockTime(move.stop.time, "ar")}.`,
         `The stop is ${move.stop.nameEn}, at ${formatClockTime(move.stop.time, "en")}.`,
       ),
       created_at: new Date(move.at).toISOString(),
@@ -192,10 +192,10 @@ export function guardianLineMoves(guardianId: string, language: string): Draft[]
 const ACTION_TEXT: Record<DisciplineAction, { ar: string; en: string }> = {
   [DisciplineAction.Warning]: { ar: "إنذار", en: "a warning" },
   [DisciplineAction.Suspension]: {
-    ar: "إيقاف مؤقت عن الأتوبيسات",
+    ar: "إيقاف مؤقت عن الحافلات",
     en: "a suspension from the buses",
   },
-  [DisciplineAction.Ban]: { ar: "حظر من الأتوبيسات", en: "a ban from the buses" },
+  [DisciplineAction.Ban]: { ar: "حظر من الحافلات", en: "a ban from the buses" },
 };
 
 function disciplineDrafts(
@@ -209,7 +209,7 @@ function disciplineDrafts(
     const what = ACTION_TEXT[record.action];
     const until = record.endsOn
       ? {
-          ar: ` لحد ${formatCalendarDate(record.endsOn, "ar")}`,
+          ar: ` حتى ${formatCalendarDate(record.endsOn, "ar")}`,
           en: ` until ${formatCalendarDate(record.endsOn, "en")}`,
         }
       : { ar: "", en: "" };
@@ -220,13 +220,13 @@ function disciplineDrafts(
         title: who
           ? localized(
               language,
-              `${who.ar} خد ${what.ar}${until.ar}`,
+              `صدر بحق ${who.ar} ${what.ar}${until.ar}`,
               `${who.en} got ${what.en}${until.en}`,
             )
-          : localized(language, `إنت خدت ${what.ar}${until.ar}`, `You got ${what.en}${until.en}`),
+          : localized(language, `صدر بحقك ${what.ar}${until.ar}`, `You got ${what.en}${until.en}`),
         body: localized(
           language,
-          `السبب: ${record.reason}. لو عندك سؤال، كلّم مكتب النقل أو شؤون الطلاب.`,
+          `السبب: ${record.reason}. إن كان لديك سؤال، فتواصل مع مكتب النقل أو شؤون الطلاب.`,
           `Reason: ${record.reason}. Questions go to the Transportation office or Student Affairs.`,
         ),
         created_at: new Date(record.createdAt).toISOString(),
@@ -240,17 +240,17 @@ function disciplineDrafts(
         title: who
           ? localized(
               language,
-              `اترفع ${what.ar} عن ${who.ar}`,
+              `رُفع ${what.ar} عن ${who.ar}`,
               `${who.en}'s ${what.en.replace(/^an? /, "")} was lifted`,
             )
           : localized(
               language,
-              `اترفع ${what.ar} عنك`,
+              `رُفع ${what.ar} عنك`,
               `Your ${what.en.replace(/^an? /, "")} was lifted`,
             ),
         body: localized(
           language,
-          "تقدر تركب الأتوبيس عادي من النهارده.",
+          "يمكنك ركوب الحافلة كالمعتاد بدءًا من اليوم.",
           "You can ride the bus as usual from today.",
         ),
         created_at: new Date(record.liftedAt).toISOString(),
@@ -305,11 +305,11 @@ export function bookingWindowNotifications(studentId: string, language: string):
         notification_id: `ntf_bw_${change.at}`,
         kind: NotificationKind.BookingWindow,
         title: extended
-          ? localized(language, "مكتب النقل مدّ الحجز", "Booking was extended")
-          : localized(language, "الحجز فتح", "Booking is open"),
+          ? localized(language, "مدّد مكتب النقل فترة الحجز", "Booking was extended")
+          : localized(language, "فُتح الحجز", "Booking is open"),
         body: localized(
           language,
-          `احجز كرسيك قبل ${formatDateTime(until, "ar")}. بعدها الحجز بيقفل حتى لو فيه أماكن.`,
+          `احجز مقعدك قبل ${formatDateTime(until, "ar")}. بعد ذلك يُغلق الحجز حتى لو توفرت مقاعد.`,
           `Book your seat before ${formatDateTime(until, "en")}. After that booking closes, even with free seats.`,
         ),
         created_at: new Date(change.at).toISOString(),

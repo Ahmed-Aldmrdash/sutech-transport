@@ -36,7 +36,7 @@ export function guardianComplaintNotifications(guardianId: string, language: str
           kind: NotificationKind.ComplaintForwarded,
           title: localized(
             language,
-            `مكتب النقل بيبلّغك بشكوى من ${name} (${about})`,
+            `يبلغك مكتب النقل بشكوى من ${name} (${about})`,
             `The Transportation office is telling you about ${name}'s complaint (${about})`,
           ),
           body: toGuardian.note,
@@ -50,7 +50,7 @@ export function guardianComplaintNotifications(guardianId: string, language: str
           kind: NotificationKind.ComplaintAction,
           title: localized(
             language,
-            `مكتب النقل اتخذ إجراء بخصوص ${name} (${about})`,
+            `اتخذ مكتب النقل إجراءً بخصوص ${name} (${about})`,
             `The Transportation office took action about ${name} (${about})`,
           ),
           body: localized(language, office.note.ar, office.note.en),

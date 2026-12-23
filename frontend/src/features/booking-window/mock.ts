@@ -130,7 +130,7 @@ registerMock(updateBookingWindowEndpoint, ({ body }, { token, language }) => {
         ar: `حتى ${formatDateTime(new Date(next.closesAt).toISOString(), "ar")}`,
         en: `Until ${formatDateTime(new Date(next.closesAt).toISOString(), "en")}`,
       }
-    : { ar: "الحجز مقفول", en: "Booking closed" };
+    : { ar: "الحجز مغلق", en: "Booking closed" };
   recordAudit(
     actor,
     audit,

@@ -20,20 +20,23 @@ import { NotificationKind, NotificationTarget, type AppNotification } from "./sc
 type Draft = Omit<AppNotification, "read_at">;
 
 const RULE_NAME: Record<ConductRule, { ar: string; en: string }> = {
-  unapproved_model: { ar: "مجسم من غير تصريح", en: "a project model without approval" },
-  photographing: { ar: "تصوير راكب من غير إذنه", en: "photographing a passenger" },
+  unapproved_model: { ar: "إدخال مجسم دون تصريح", en: "a project model without approval" },
+  photographing: { ar: "تصوير راكب دون إذنه", en: "photographing a passenger" },
   bullying: { ar: "تنمّر أو سخرية من راكب", en: "bullying or mocking a passenger" },
-  cleanliness: { ar: "رجل على الكراسي أو أكل وشرب", en: "feet on seats, eating or drinking" },
+  cleanliness: {
+    ar: "وضع القدمين على المقاعد أو تناول الطعام والشراب",
+    en: "feet on seats, eating or drinking",
+  },
   smoking: { ar: "تدخين", en: "smoking" },
-  noise: { ar: "مزيكا أو أفلام بصوت عالي", en: "loud music or films" },
-  unsafe_boarding: { ar: "ركوب أو نزول مش آمن", en: "unsafe boarding" },
-  refused_id: { ar: "رفض يطلّع الكارنيه", en: "refusing to show the student ID" },
+  noise: { ar: "تشغيل الموسيقى أو الأفلام بصوت مرتفع", en: "loud music or films" },
+  unsafe_boarding: { ar: "الركوب أو النزول بطريقة غير آمنة", en: "unsafe boarding" },
+  refused_id: { ar: "رفض إظهار البطاقة", en: "refusing to show the student ID" },
   bad_language: { ar: "ألفاظ أو تصرفات غير لائقة", en: "offensive language or behaviour" },
-  not_subscribed: { ar: "ركوب من غير اشتراك", en: "riding without a subscription" },
-  distracting_driver: { ar: "شغل السواق عن الطريق", en: "distracting the driver" },
-  damage: { ar: "بوظان في الباص أو الكراسي", en: "damaging the bus or seats" },
-  seating: { ar: "عدم الالتزام بمكان القعدة", en: "not keeping the assigned seat" },
-  other: { ar: "مخالفة لقواعد الباص", en: "breaking the bus rules" },
+  not_subscribed: { ar: "الركوب دون اشتراك", en: "riding without a subscription" },
+  distracting_driver: { ar: "إشغال السائق عن الطريق", en: "distracting the driver" },
+  damage: { ar: "إتلاف الحافلة أو المقاعد", en: "damaging the bus or seats" },
+  seating: { ar: "عدم الالتزام بمكان الجلوس", en: "not keeping the assigned seat" },
+  other: { ar: "مخالفة قواعد الحافلة", en: "breaking the bus rules" },
 };
 
 interface Decision {
@@ -64,7 +67,7 @@ function about(violation: MockViolation): { ar: string; en: string } {
   const rule = RULE_NAME[violation.rule];
   const day = cairoNow(new Date(violation.createdAt)).date;
   return {
-    ar: `${rule.ar} في الباص يوم ${formatCalendarDate(day, "ar")}`,
+    ar: `${rule.ar} في الحافلة يوم ${formatCalendarDate(day, "ar")}`,
     en: `${rule.en} on the bus, ${formatCalendarDate(day, "en")}`,
   };
 }
@@ -81,23 +84,23 @@ export function studentViolationNotifications(studentId: string, language: strin
         title: isWarning
           ? localized(
               language,
-              "شؤون الطلاب سجّلت إنذار في ملفك",
+              "سجّلت شؤون الطلاب إنذارًا في ملفك",
               "Student Affairs recorded a warning on your file",
             )
           : localized(
               language,
-              "شؤون الطلاب حوّلت بلاغ عنك للتحقيق",
+              "أحالت شؤون الطلاب بلاغًا بحقك إلى التحقيق",
               "Student Affairs sent a report about you for investigation",
             ),
         body: isWarning
           ? localized(
               language,
-              `بسبب ${what.ar}. لو عندك سؤال، كلّم شؤون الطلاب.`,
+              `بسبب ${what.ar}. إن كان لديك سؤال، فتواصل مع شؤون الطلاب.`,
               `For ${what.en}. If you have a question, talk to Student Affairs.`,
             )
           : localized(
               language,
-              `بسبب ${what.ar}. شؤون الطلاب هتتواصل معاك.`,
+              `بسبب ${what.ar}. ستتواصل معك شؤون الطلاب.`,
               `For ${what.en}. Student Affairs will contact you.`,
             ),
         created_at: new Date(closedAt).toISOString(),
@@ -121,17 +124,17 @@ export function guardianViolationNotifications(guardianId: string, language: str
         title: isWarning
           ? localized(
               language,
-              `شؤون الطلاب سجّلت إنذار لـ ${name.ar}`,
+              `سجّلت شؤون الطلاب إنذارًا لـ ${name.ar}`,
               `Student Affairs warned ${name.en}`,
             )
           : localized(
               language,
-              `بلاغ عن ${name.ar} اتحوّل للتحقيق`,
+              `أُحيل بلاغ بحق ${name.ar} إلى التحقيق`,
               `A report about ${name.en} went to investigation`,
             ),
         body: localized(
           language,
-          `بسبب ${what.ar}. لو عندك سؤال، كلّم شؤون الطلاب.`,
+          `بسبب ${what.ar}. إن كان لديك سؤال، فتواصل مع شؤون الطلاب.`,
           `For ${what.en}. If you have a question, talk to Student Affairs.`,
         ),
         created_at: new Date(closedAt).toISOString(),

@@ -95,7 +95,7 @@ function seedEvents(today: string): MockBusEvent[] {
       createdAt: daysAgoAt(4, "11:05"),
       reply: {
         busIds: ["bus_spare_2", "bus_ln_03"],
-        note: { ar: "السواقين هيكونوا هناك 7:30.", en: "The drivers will be there at 7:30." },
+        note: { ar: "سيكون السائقون هناك الساعة 7:30.", en: "The drivers will be there at 7:30." },
         by: COMPANY_DESK,
         at: daysAgoAt(3, "09:40"),
       },
@@ -144,7 +144,7 @@ function seedEvents(today: string): MockBusEvent[] {
       reply: {
         busIds: [],
         note: {
-          ar: "كل الباصات الاحتياطية عندها صيانة اليوم ده.",
+          ar: "جميع الحافلات الاحتياطية في الصيانة في ذلك اليوم.",
           en: "All our spare buses are in maintenance that day.",
         },
         by: COMPANY_DESK,

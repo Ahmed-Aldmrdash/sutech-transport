@@ -32,9 +32,9 @@ const MOCK_ANNOUNCEMENTS = [
     kind: AnnouncementKind.Delay,
     lineId: "ln_05",
     publishedAt: "2026-11-02T05:10:00Z",
-    titleAr: "خط 5 متأخر حوالي 10 دقايق",
+    titleAr: "خط 5 متأخر نحو 10 دقائق",
     titleEn: "Line 5 is running about 10 minutes late",
-    bodyAr: "زحمة على الدائري. الباص هيعدي على المحطات متأخر حوالي 10 دقايق النهارده.",
+    bodyAr: "ازدحام على الطريق الدائري. ستمر الحافلة على المحطات متأخرة نحو 10 دقائق اليوم.",
     bodyEn:
       "Heavy traffic on the Ring Road. The bus will reach each stop about 10 minutes late today.",
   },
@@ -43,9 +43,9 @@ const MOCK_ANNOUNCEMENTS = [
     kind: AnnouncementKind.Delay,
     lineId: "ln_07",
     publishedAt: "2026-11-02T05:20:00Z",
-    titleAr: "خط 7 متأخر حوالي 15 دقيقة",
+    titleAr: "خط 7 متأخر نحو 15 دقيقة",
     titleEn: "Line 7 is running about 15 minutes late",
-    bodyAr: "زحمة على طريق السويس. الباص هيعدي على المحطات متأخر حوالي ربع ساعة النهارده.",
+    bodyAr: "ازدحام على طريق السويس. ستمر الحافلة على المحطات متأخرة نحو ربع ساعة اليوم.",
     bodyEn:
       "Heavy traffic on the Suez road. The bus will reach each stop about a quarter of an hour " +
       "late today.",
@@ -57,7 +57,7 @@ const MOCK_ANNOUNCEMENTS = [
     titleAr: "العودة من الجامعة 4:30",
     titleEn: "Buses leave campus at 4:30 PM",
     bodyAr:
-      "كل الباصات بتطلع من الجامعة الساعة 4:30 العصر. لو ميعاد خطك اتغير هتلاقيه في صفحة الخط.",
+      "تغادر جميع الحافلات الجامعة الساعة 4:30 عصرًا. إذا تغيّر موعد خطك فستجده في صفحة الخط.",
     bodyEn:
       "Every bus leaves campus at 4:30 PM. If your line's time changes, you'll see it on the " +
       "line's page.",
@@ -66,9 +66,9 @@ const MOCK_ANNOUNCEMENTS = [
     id: "ann_arrival_window",
     kind: AnnouncementKind.Official,
     publishedAt: "2026-11-01T09:00:00Z",
-    titleAr: "الوصول للجامعة 8:30",
+    titleAr: "الوصول إلى الجامعة 8:30",
     titleEn: "Buses reach campus at 8:30",
-    bodyAr: "كل الخطوط بتوصل الجامعة الصبح الساعة 8:30. الباص بيستنى في المحطة دقيقتين بس.",
+    bodyAr: "تصل جميع الخطوط إلى الجامعة صباحًا الساعة 8:30. تنتظر الحافلة في المحطة دقيقتين فقط.",
     bodyEn:
       "Every line reaches campus at 8:30 in the morning. The bus waits at each stop for two " +
       "minutes only.",
@@ -80,8 +80,8 @@ const MOCK_ANNOUNCEMENTS = [
     titleAr: "طرق الدفع المعتمدة",
     titleEn: "Accepted ways to pay",
     bodyAr:
-      "الدفع بإيداع أو تحويل على حساب الجامعة في البنك الأهلي وترفع الإيصال هنا، أو بالفيزا في " +
-      "مكتب الحسابات A045. مفيش أي طريقة دفع تانية معتمدة.",
+      "يكون الدفع بالإيداع أو التحويل إلى حساب الجامعة في البنك الأهلي ورفع الإيصال هنا، أو بالبطاقة البنكية في " +
+      "مكتب الحسابات A045. لا توجد أي طريقة دفع أخرى معتمدة.",
     bodyEn:
       "Pay by deposit or transfer to the university's National Bank of Egypt account and upload " +
       "the receipt here, or by Visa at the Accounting office, room A045. No other method is accepted.",
@@ -93,7 +93,7 @@ const MOCK_ANNOUNCEMENTS = [
     titleAr: "تحذير من شركات النقل الخارجية",
     titleEn: "Warning about outside transport companies",
     bodyAr:
-      "الجامعة مالهاش علاقة بأي شركة نقل بتقول إنها تبعها. اتعامل مع إدارة النقل بالجامعة بس.",
+      "لا تربط الجامعة أي علاقة بأي شركة نقل تدّعي تبعيتها لها. تعامل مع إدارة النقل بالجامعة فقط.",
     bodyEn:
       "The university has no link to any transport company claiming to work on its behalf. " +
       "Deal only with the university's Transportation office.",
@@ -106,10 +106,10 @@ function lineOf(item: (typeof MOCK_ANNOUNCEMENTS)[number], language: string) {
 }
 
 const DELAY_REASON_TEXT: Record<DelayReason, { ar: string; en: string }> = {
-  [DelayReason.Traffic]: { ar: "زحمة على الطريق", en: "Heavy traffic on the road" },
-  [DelayReason.Breakdown]: { ar: "عطل بسيط في الباص", en: "A minor problem with the bus" },
-  [DelayReason.Weather]: { ar: "الجو", en: "The weather" },
-  [DelayReason.RoadClosed]: { ar: "طريق مقفول", en: "A closed road" },
+  [DelayReason.Traffic]: { ar: "ازدحام على الطريق", en: "Heavy traffic on the road" },
+  [DelayReason.Breakdown]: { ar: "عطل بسيط في الحافلة", en: "A minor problem with the bus" },
+  [DelayReason.Weather]: { ar: "الطقس", en: "The weather" },
+  [DelayReason.RoadClosed]: { ar: "طريق مغلق", en: "A closed road" },
   [DelayReason.Other]: { ar: "ظرف على الطريق", en: "Something on the way" },
 };
 
@@ -126,12 +126,12 @@ function crewDelayAnnouncements(language: string): Announcement[] {
         kind: AnnouncementKind.Delay,
         title: localized(
           language,
-          `خط ${line.code} متأخر حوالي ${minutes} دقيقة`,
+          `خط ${line.code} متأخر نحو ${minutes} دقيقة`,
           `Line ${line.code} is running about ${minutes} minutes late`,
         ),
         body: localized(
           language,
-          `${reason.ar}. الباص هيعدي على المحطات متأخر حوالي ${minutes} دقيقة.${delay.note ? ` ${delay.note}` : ""}`,
+          `${reason.ar}. ستمر الحافلة على المحطات متأخرة نحو ${minutes} دقيقة.${delay.note ? ` ${delay.note}` : ""}`,
           `${reason.en}. The bus will reach each stop about ${minutes} minutes late.${delay.note ? ` ${delay.note}` : ""}`,
         ),
         line: toLineSummary(line, language),
@@ -166,10 +166,10 @@ function emergencyAnnouncements(language: string, withSos: boolean): Announcemen
       `ann_${sos.id}`,
       sos.lineId,
       sos.createdAt,
-      localized(language, `باص خط ${code} واقف على الطريق`, `Line ${code}'s bus has stopped`),
+      localized(language, `حافلة خط ${code} متوقفة على الطريق`, `Line ${code}'s bus has stopped`),
       localized(
         language,
-        "إدارة النقل بتتابع مع الباص دلوقتي، وهنبلغكم بأي جديد.",
+        "تتابع إدارة النقل الحافلة الآن، وسنبلغكم بأي مستجدات.",
         "The Transportation office is following up with the bus now and will update you.",
       ),
     );
@@ -179,10 +179,10 @@ function emergencyAnnouncements(language: string, withSos: boolean): Announcemen
         `ann_${sos.id}_closed`,
         sos.lineId,
         closed.at,
-        localized(language, `باص خط ${code}: الموقف اتحل`, `Line ${code}'s bus: all sorted`),
+        localized(language, `حافلة خط ${code}: حُل الموقف`, `Line ${code}'s bus: all sorted`),
         localized(
           language,
-          "إدارة النقل حلّت الموقف. شكرًا على صبركم.",
+          "حلّت إدارة النقل الموقف. شكرًا لصبركم.",
           "The Transportation office has handled it. Thank you for your patience.",
         ),
       );
@@ -198,10 +198,10 @@ function emergencyAnnouncements(language: string, withSos: boolean): Announcemen
       `ann_${replacement.replacementId}`,
       lineId,
       replacement.at,
-      localized(language, `تغيير في باص خط ${code} النهارده`, `Line ${code} has a change today`),
+      localized(language, `تغيير في حافلة خط ${code} اليوم`, `Line ${code} has a change today`),
       localized(
         language,
-        `الباص دلوقتي ${bus.plate} والسواق ${name} (${formatPhone(driver.phone)}).`,
+        `الحافلة الآن ${bus.plate} والسائق ${name} (${formatPhone(driver.phone)}).`,
         `The bus is now ${bus.plate} with driver ${name} (${formatPhone(driver.phone)}).`,
       ),
     );
@@ -231,12 +231,12 @@ function returnTimeAnnouncements(language: string): Announcement[] {
           kind: AnnouncementKind.ServiceChange,
           title: localized(
             language,
-            `ميعاد العودة اتغير: الباصات هتطلع من الجامعة الساعة ${clock(first.time)}`,
+            `تغيّر موعد العودة: ستغادر الحافلات الجامعة الساعة ${clock(first.time)}`,
             `New return time: buses leave campus at ${clock(first.time)}`,
           ),
           body: localized(
             language,
-            "الميعاد الجديد لكل الخطوط. خليك في الباص قبل الميعاد بخمس دقايق.",
+            "الموعد الجديد لجميع الخطوط. كن في الحافلة قبل الموعد بخمس دقائق.",
             "The new time is for every line. Be on the bus five minutes before it.",
           ),
           line: null,
@@ -253,12 +253,12 @@ function returnTimeAnnouncements(language: string): Announcement[] {
           kind: AnnouncementKind.ServiceChange,
           title: localized(
             language,
-            `خط ${line.code} هيطلع من الجامعة الساعة ${clock(time)}`,
+            `سيغادر خط ${line.code} الجامعة الساعة ${clock(time)}`,
             `Line ${line.code} now leaves campus at ${clock(time)}`,
           ),
           body: localized(
             language,
-            "ده الميعاد الجديد للعودة. خليك في الباص قبل الميعاد بخمس دقايق.",
+            "هذا هو موعد العودة الجديد. كن في الحافلة قبل الموعد بخمس دقائق.",
             "This is the new return time. Be on the bus five minutes before it.",
           ),
           line: toLineSummary(line, language),

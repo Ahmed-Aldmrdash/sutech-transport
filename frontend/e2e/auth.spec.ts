@@ -58,13 +58,13 @@ test.describe("sign-in", () => {
 
   test("works in Arabic with Arabic digits", async ({ page }) => {
     await page.goto("/ar/login");
-    await page.getByLabel("الرقم الجامعي أو رقم الموظف أو الموبايل").fill("٢٤٠١٠٠١٠١");
-    await page.getByRole("button", { name: "ابعت الكود" }).click();
+    await page.getByLabel("الرقم الجامعي أو الرقم الوظيفي أو رقم الهاتف").fill("٢٤٠١٠٠١٠١");
+    await page.getByRole("button", { name: "أرسل الرمز" }).click();
     await expect(page.getByText("010•••••001")).toBeVisible();
     const arabicCode = (await shownCode(page)).replace(/\d/g, (digit) =>
       String.fromCharCode(0x0660 + Number(digit)),
     );
-    await page.getByLabel("كود الدخول").fill(arabicCode);
+    await page.getByLabel("رمز الدخول").fill(arabicCode);
     await expect(page).toHaveURL(/\/ar\/student$/);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("أهلًا، زياد");
   });
@@ -108,16 +108,16 @@ test.describe("sign-in", () => {
 
     // The server itself renders the code step, so a full page load never flashes step 1.
     const html = await (await page.request.get("/ar/login")).text();
-    expect(html).toContain("اكتب الكود");
+    expect(html).toContain("أدخل الرمز");
     expect(html).not.toContain("تسجيل الدخول</h1>");
 
     await page.getByRole("button", { name: "Switch to Arabic" }).filter({ visible: true }).click();
     await expect(page).toHaveURL(/\/ar\/login$/);
-    await expect(page.getByRole("heading", { name: "اكتب الكود" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "أدخل الرمز" })).toBeVisible();
 
     await page.reload();
-    await expect(page.getByRole("heading", { name: "اكتب الكود" })).toBeVisible();
-    await page.getByLabel("كود الدخول").fill(code);
+    await expect(page.getByRole("heading", { name: "أدخل الرمز" })).toBeVisible();
+    await page.getByLabel("رمز الدخول").fill(code);
     await expect(page).toHaveURL(/\/ar\/student$/);
 
     await page.goto("/ar/login?reason=signed-out");

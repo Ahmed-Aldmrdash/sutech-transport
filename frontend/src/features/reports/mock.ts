@@ -54,35 +54,35 @@ const TITLES: Record<ReportType, { title: Text; description: Text }> = {
   [ReportType.Roster]: {
     title: ["كشف المشتركين", "Subscribers roster"],
     description: [
-      "كل طالب مشترك على كل خط، بمحطته وميعاد ركوبه.",
+      "كل طالب مشترك على كل خط، بمحطته وموعد ركوبه.",
       "Every subscribed student on each line, with their stop and pickup time.",
     ],
   },
   [ReportType.Payments]: {
     title: ["تقرير المدفوعات", "Payments report"],
     description: [
-      "الإيصالات والدفع بالفيزا في الفترة، بالمبلغ والحالة.",
+      "الإيصالات والدفع بالبطاقة البنكية خلال الفترة، بالمبلغ والحالة.",
       "Receipts and Visa payments in the period, with amount and status.",
     ],
   },
   [ReportType.Attendance]: {
     title: ["تقرير الحضور", "Attendance report"],
     description: [
-      "مين ركب ومين غاب كل يوم على كل خط (شهر بالكتير).",
+      "من ركب ومن غاب كل يوم على كل خط (شهر واحد بحد أقصى).",
       "Who rode and who missed the bus each day on each line (a month at most).",
     ],
   },
   [ReportType.FinanceSummary]: {
     title: ["الملخص المالي", "Finance summary"],
     description: [
-      "لكل خط: اللي اتحصّل، اللي لسه مدفعش، والاستردادات في الفترة، مع الإجمالي والصافي.",
+      "لكل خط: المحصَّل، وغير المدفوع، والاستردادات خلال الفترة، مع الإجمالي والصافي.",
       "Per line: collected, not paid yet and refunds in the period, with totals and net.",
     ],
   },
   [ReportType.SeatOccupancy]: {
-    title: ["إشغال الكراسي", "Seat occupancy"],
+    title: ["إشغال المقاعد", "Seat occupancy"],
     description: [
-      "عدد الكراسي والمشتركين ومتوسط الركاب لكل خط في الفترة.",
+      "عدد المقاعد والمشتركين ومتوسط الركاب لكل خط خلال الفترة.",
       "Seats, subscribers and average riders per line in the period.",
     ],
   },
@@ -91,13 +91,13 @@ const TITLES: Record<ReportType, { title: Text; description: Text }> = {
 const PAYMENT_METHOD: Record<MockPayment["method"], Text> = {
   bank_deposit: ["إيداع بنكي", "Bank deposit"],
   bank_transfer: ["تحويل بنكي", "Bank transfer"],
-  card_at_office: ["فيزا في مكتب A045", "Visa at office A045"],
+  card_at_office: ["بطاقة بنكية في مكتب A045", "Visa at office A045"],
 };
 
 const PAYMENT_STATUS: Record<MockPayment["status"], Text> = {
-  pending_review: ["مستني المراجعة", "Waiting for review"],
-  approved: ["اتقبل", "Approved"],
-  rejected: ["اترفض", "Rejected"],
+  pending_review: ["بانتظار المراجعة", "Waiting for review"],
+  approved: ["مقبول", "Approved"],
+  rejected: ["مرفوض", "Rejected"],
 };
 
 function hashOf(text: string): number {
@@ -210,12 +210,12 @@ function roster(lines: MockLineSource[], language: string): Built {
       column("identifier", ColumnKind.Text, ["الرقم الجامعي", "University ID"]),
       column("name", ColumnKind.Text, ["الاسم", "Name"]),
       column("stop", ColumnKind.Text, ["المحطة", "Stop"]),
-      column("pickup_time", ColumnKind.Time, ["ميعاد الركوب", "Pickup time"]),
+      column("pickup_time", ColumnKind.Time, ["موعد الركوب", "Pickup time"]),
     ],
     rows,
     summary: [
       { label: ["الخطوط", "Lines"], value: (lang) => numberIn(lang, lines.length) },
-      { label: ["المشتركين", "Subscribers"], value: (lang) => numberIn(lang, rows.length) },
+      { label: ["المشتركون", "Subscribers"], value: (lang) => numberIn(lang, rows.length) },
     ],
   };
 }
@@ -314,13 +314,16 @@ function payments(lines: MockLineSource[], period: Period, language: string): Bu
     summary: [
       { label: ["عدد المدفوعات", "Payments"], value: (lang) => numberIn(lang, found.length) },
       {
-        label: ["اللي اتحصّل", "Collected"],
+        label: ["المحصَّل", "Collected"],
         value: (lang) =>
           lang === "en"
             ? `EGP ${numberIn(lang, collected / PERCENT)}`
             : `${numberIn(lang, collected / PERCENT)} ج.م`,
       },
-      { label: ["مستني المراجعة", "Waiting for review"], value: (lang) => numberIn(lang, waiting) },
+      {
+        label: ["بانتظار المراجعة", "Waiting for review"],
+        value: (lang) => numberIn(lang, waiting),
+      },
     ],
   };
 }
@@ -390,24 +393,24 @@ function financeSummary(lines: MockLineSource[], period: Period, language: strin
     columns: [
       column("line", ColumnKind.Text, ["الخط", "Line"]),
       column("line_name", ColumnKind.Text, ["اسم الخط", "Line name"]),
-      column("subscribers", ColumnKind.Number, ["المشتركين", "Subscribers"]),
+      column("subscribers", ColumnKind.Number, ["المشتركون", "Subscribers"]),
       column("paid_count", ColumnKind.Number, ["دفعوا", "Paid"]),
-      column("collected", ColumnKind.Money, ["اللي اتحصّل", "Collected"]),
-      column("pending_review", ColumnKind.Number, ["مستني المراجعة", "Waiting for review"]),
-      column("not_paid", ColumnKind.Number, ["حاجزين ومدفعوش", "Booked, not paid"]),
-      column("refunds_requested", ColumnKind.Number, ["استردادات اتطلبت", "Refunds asked"]),
-      column("refunds_approved", ColumnKind.Number, ["اتوافق عليها", "Refunds approved"]),
-      column("refunds_rejected", ColumnKind.Number, ["اترفضت", "Refunds rejected"]),
+      column("collected", ColumnKind.Money, ["المحصَّل", "Collected"]),
+      column("pending_review", ColumnKind.Number, ["بانتظار المراجعة", "Waiting for review"]),
+      column("not_paid", ColumnKind.Number, ["حاجزون لم يدفعوا", "Booked, not paid"]),
+      column("refunds_requested", ColumnKind.Number, ["استردادات مطلوبة", "Refunds asked"]),
+      column("refunds_approved", ColumnKind.Number, ["معتمدة", "Refunds approved"]),
+      column("refunds_rejected", ColumnKind.Number, ["مرفوضة", "Refunds rejected"]),
       column("refunded", ColumnKind.Money, ["المسترد", "Refunded"]),
       column("net", ColumnKind.Money, ["الصافي", "Net"]),
     ],
     rows: [...rows, total],
     summary: [
-      { label: ["اللي اتحصّل", "Collected"], value: money(total.collected) },
+      { label: ["المحصَّل", "Collected"], value: money(total.collected) },
       { label: ["المسترد", "Refunded"], value: money(total.refunded) },
       { label: ["الصافي", "Net"], value: money(total.net) },
       {
-        label: ["حاجزين ومدفعوش", "Booked, not paid"],
+        label: ["حاجزون لم يدفعوا", "Booked, not paid"],
         value: (lang) => numberIn(lang, total.not_paid),
       },
     ],
@@ -462,9 +465,9 @@ function attendance(lines: MockLineSource[], period: Period, language: string): 
     columns: [
       column("date", ColumnKind.Date, ["اليوم", "Day"]),
       column("line", ColumnKind.Text, ["الخط", "Line"]),
-      column("subscribers", ColumnKind.Number, ["المشتركين", "Subscribers"]),
+      column("subscribers", ColumnKind.Number, ["المشتركون", "Subscribers"]),
       column("rode", ColumnKind.Number, ["ركبوا", "Rode"]),
-      column("not_going", ColumnKind.Number, ["قالوا مش رايحين", "Said not going"]),
+      column("not_going", ColumnKind.Number, ["أبلغوا بعدم الحضور", "Said not going"]),
       column("absent", ColumnKind.Number, ["غابوا", "Absent"]),
       column("rate", ColumnKind.Percent, ["نسبة الحضور", "Attendance"]),
     ],
@@ -515,9 +518,9 @@ function seatOccupancy(lines: MockLineSource[], period: Period, language: string
     columns: [
       column("line", ColumnKind.Text, ["الخط", "Line"]),
       column("line_name", ColumnKind.Text, ["اسم الخط", "Line name"]),
-      column("seats", ColumnKind.Number, ["الكراسي", "Seats"]),
-      column("subscribers", ColumnKind.Number, ["المشتركين", "Subscribers"]),
-      column("free_seats", ColumnKind.Number, ["كراسي فاضية", "Free seats"]),
+      column("seats", ColumnKind.Number, ["المقاعد", "Seats"]),
+      column("subscribers", ColumnKind.Number, ["المشتركون", "Subscribers"]),
+      column("free_seats", ColumnKind.Number, ["مقاعد شاغرة", "Free seats"]),
       column("average_riders", ColumnKind.Number, [
         "متوسط الركاب في اليوم",
         "Average riders a day",
@@ -526,8 +529,8 @@ function seatOccupancy(lines: MockLineSource[], period: Period, language: string
     ],
     rows,
     summary: [
-      { label: ["الكراسي", "Seats"], value: (lang) => numberIn(lang, seats) },
-      { label: ["المشتركين", "Subscribers"], value: (lang) => numberIn(lang, subscribers) },
+      { label: ["المقاعد", "Seats"], value: (lang) => numberIn(lang, seats) },
+      { label: ["المشتركون", "Subscribers"], value: (lang) => numberIn(lang, subscribers) },
       {
         label: ["متوسط الإشغال", "Average occupancy"],
         value: (lang) => `${numberIn(lang, percentOf(riders, seats))}%`,

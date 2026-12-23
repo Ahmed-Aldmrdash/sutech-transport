@@ -123,7 +123,7 @@ export const DESK_SEED_PAYMENTS: Record<string, MockPayment[]> = {
         status: "rejected",
         at: "2026-11-09T12:40:00Z",
         reason: {
-          ar: "رقم العملية مش ظاهر في كشف الحساب. اتأكد منه وارفع الإيصال تاني.",
+          ar: "رقم العملية غير ظاهر في كشف الحساب. تحقق منه وارفع الإيصال مجددًا.",
           en: "The reference number doesn't appear on the bank statement. Check it and upload again.",
         },
       },
