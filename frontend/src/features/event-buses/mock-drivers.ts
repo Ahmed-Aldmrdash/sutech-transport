@@ -1,7 +1,7 @@
 import { recordAudit } from "@/features/admin-system/mock-log";
 import { AuditAction } from "@/features/admin-system/schema";
 import { requireMockActor } from "@/features/auth/mock-token";
-import { allReplacements } from "@/features/crew/mock-state";
+import { allReplacements, isMockServiceDay } from "@/features/crew/mock-state";
 import { localized } from "@/features/lines/mock-builders";
 import {
   MOCK_SPARE_BUSES,
@@ -179,6 +179,19 @@ function busyToday(now: number): Set<string> {
   );
 }
 
+/** A line's regular driver is on their own bus on a day the lines run. */
+function drivesLineToday(driverId: string, now: number): boolean {
+  const { date, weekday } = cairoNow(new Date(now));
+  return (
+    isMockServiceDay(date, weekday) &&
+    allMockLines().some((line) => lineDriverId(line.lineId) === driverId)
+  );
+}
+
+function driverBusy(): never {
+  throw new MockHttpError(HTTP.Conflict, DriverErrorCode.DriverBusy, "Drives a bus today.");
+}
+
 registerMock(changeBusDriverEndpoint, ({ params, body }, { token, language }) => {
   const account = requireMockActor(token, COMPANY_ACTOR);
   const now = Date.now();
@@ -192,6 +205,7 @@ registerMock(changeBusDriverEndpoint, ({ params, body }, { token, language }) =>
   if (!allMockDriverIds().includes(incoming)) {
     throw new MockHttpError(HTTP.NotFound, DriverErrorCode.DriverNotFound, "No such driver.");
   }
+  if (incoming !== bus.driverId && drivesLineToday(incoming, now)) driverBusy();
   if (!spareDriverIds().includes(incoming)) {
     throw new MockHttpError(
       HTTP.Unprocessable,
@@ -200,9 +214,7 @@ registerMock(changeBusDriverEndpoint, ({ params, body }, { token, language }) =>
     );
   }
   const busy = busyToday(now);
-  if (busy.has(incoming) || busy.has(bus.driverId)) {
-    throw new MockHttpError(HTTP.Conflict, DriverErrorCode.DriverBusy, "Drives a bus today.");
-  }
+  if (busy.has(incoming) || busy.has(bus.driverId)) driverBusy();
   // The bus's driver id stays with the bus (a line's driver is "drv_<line>"), so the two
   // drivers swap records: the spare takes the bus, the bus's driver becomes the spare.
   const outgoing = toFleetDriver(bus.driverId, now, language);

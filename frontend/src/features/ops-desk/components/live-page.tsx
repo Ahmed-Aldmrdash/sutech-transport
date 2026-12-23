@@ -12,6 +12,7 @@ import { GpsState, gpsStateOf } from "@/features/tracking/gps-state";
 import type { Locale } from "@/i18n/routing";
 import { formatNumber, formatTime } from "@/lib/format";
 import { useAsync } from "@/lib/hooks/use-async";
+import { useNow } from "@/lib/hooks/use-now";
 import { getLiveBuses } from "../api";
 import { LiveBusStatus, type LiveBus, type LiveBuses } from "../schema";
 import { FleetMap, type FleetMapBus } from "./fleet-map";
@@ -20,6 +21,8 @@ import { LiveBusList } from "./live-bus-list";
 
 /** Positions move every few seconds; the WebSocket replaces this once the server has it. */
 const REFRESH_MS = 10_000;
+/** How often the age of each GPS fix moves on between readings. */
+const GPS_TICK_MS = 15_000;
 
 const Filter = {
   All: "all",
@@ -30,15 +33,21 @@ const Filter = {
 } as const;
 type Filter = (typeof Filter)[keyof typeof Filter];
 
-/**
- * A bus on the road whose GPS device hasn't reported for over 5 minutes. Judged against the
- * server's `generated_at`, so a slow phone clock can't hide it.
- */
+/** A bus on the road whose GPS device hasn't reported for over 5 minutes. */
 function isGpsOffline(bus: LiveBus, now: number): boolean {
   return (
     bus.status === LiveBusStatus.OnTheRoad &&
     bus.position !== null &&
     gpsStateOf(bus.position.recorded_at, now) === GpsState.Offline
+  );
+}
+
+/** A bus on the road whose last GPS fix is 2 to 5 minutes old. */
+function isGpsStale(bus: LiveBus, now: number): boolean {
+  return (
+    bus.status === LiveBusStatus.OnTheRoad &&
+    bus.position !== null &&
+    gpsStateOf(bus.position.recorded_at, now) === GpsState.Stale
   );
 }
 
@@ -116,7 +125,10 @@ function LiveView({
   const t = useTranslations("desk.ops.live");
   const locale = useLocale() as Locale;
   const number = (value: number) => formatNumber(value, locale);
-  const now = Date.parse(live.generated_at);
+  // The current time, so a silent device shows even if the readings stop arriving. Never
+  // earlier than the server's reading, so a slow phone clock can't hide it.
+  const clock = useNow(GPS_TICK_MS);
+  const now = Math.max(clock, Date.parse(live.generated_at));
   const shown = live.items.filter(keepFor(filter, now));
   const selected = live.items.find((bus) => bus.line.line_id === selectedId) ?? null;
   const pins = useMemo<FleetMapBus[]>(
@@ -135,7 +147,9 @@ function LiveView({
                     ? "offline"
                     : bus.delay_minutes
                       ? "late"
-                      : null,
+                      : isGpsStale(bus, now)
+                        ? "stale"
+                        : null,
               },
             ]
           : [],

@@ -1,9 +1,13 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { listAudit } from "@/features/admin-system/api";
 import { resetAudit } from "@/features/admin-system/mock-log";
 import { login, requestOtp } from "@/features/auth/api";
 import { resetAuthMock } from "@/features/auth/mock";
+import { getCrewToday, startTrip } from "@/features/crew/api";
 import { resetCrewMock } from "@/features/crew/mock-state";
+import { TripDirection } from "@/features/trips/schema";
+import { sendReplacement } from "@/features/emergencies/api";
+import { ReplacementReason } from "@/features/emergencies/schema";
 import { getLine } from "@/features/lines/api";
 import { resetLinesMock } from "@/features/lines/mock-lines-state";
 import { getOpsFleet } from "@/features/ops-desk/api";
@@ -32,6 +36,9 @@ function bodyOf(driver: FleetDriver, change: Partial<DriverBody> = {}): DriverBo
 }
 
 const LINE_7_DRIVER = "drv_ln_07";
+/** 7 AM in Cairo on a day the lines run, and on a Friday. */
+const SUNDAY = Date.parse("2026-11-08T05:00:00Z");
+const FRIDAY = Date.parse("2026-11-13T05:00:00Z");
 
 beforeEach(() => {
   resetAuthMock();
@@ -39,7 +46,10 @@ beforeEach(() => {
   resetLinesMock();
   resetAudit();
 });
-afterEach(() => tokenStore.set(null));
+afterEach(() => {
+  tokenStore.set(null);
+  vi.useRealTimers();
+});
 
 describe("Abu El Hol edits its drivers (mock server)", () => {
   it("shows licences ending soon or ended", async () => {
@@ -111,9 +121,43 @@ describe("Abu El Hol edits its drivers (mock server)", () => {
     const bus = fleet.items.find((item) => item.bus_id === "bus_ln_07");
     expect(bus?.driver.phone).toBe("01000009099");
     expect(fleet.spare_drivers.some((d) => d.name_en === "Kamal Ezzat")).toBe(true);
+  });
 
-    expect((await errorOf(changeBusDriver("bus_ln_07", { driver_id: "drv_ln_05" }))).code).toBe(
-      DriverErrorCode.DriverNotSpare,
+  it("won't take a line's driver off their bus on a day it runs", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const move = () => errorOf(changeBusDriver("bus_ln_07", { driver_id: "drv_ln_05" }));
+
+    vi.setSystemTime(SUNDAY);
+    await signIn("BUS-1001");
+    expect((await move()).code).toBe(DriverErrorCode.DriverBusy);
+
+    // No lines on Friday, but only a spare driver can take a bus.
+    vi.setSystemTime(FRIDAY);
+    await signIn("BUS-1001");
+    expect((await move()).code).toBe(DriverErrorCode.DriverNotSpare);
+  });
+
+  it("won't move a spare driver who drives a replacement today", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(SUNDAY);
+    await signIn("DRV-1001");
+    const trip = (await getCrewToday()).trips.find(
+      (item) => item.direction === TripDirection.Outbound,
+    );
+    if (!trip) throw new Error("no outbound trip");
+    await startTrip(trip.trip_id);
+    await signIn("TRN-1001");
+    await sendReplacement(trip.trip_id, {
+      bus_id: null,
+      driver_id: "drv_spare_4",
+      reason: ReplacementReason.Other,
+      note: "Covers line 7 today",
+      sos_id: null,
+    });
+
+    await signIn("BUS-1001");
+    expect((await errorOf(changeBusDriver("bus_ln_05", { driver_id: "drv_spare_4" }))).code).toBe(
+      DriverErrorCode.DriverBusy,
     );
   });
 });

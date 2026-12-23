@@ -9,6 +9,7 @@ import { IconButton } from "@/components/ui/icon-button";
 import { Tone } from "@/components/ui/tone";
 import { CallLink, Fact } from "@/features/emergencies/components/sos-facts";
 import { GpsBadge } from "@/features/tracking/components/gps-badge";
+import { gpsAgeMinutes } from "@/features/tracking/gps-state";
 import type { Locale } from "@/i18n/routing";
 import { formatNumber, todayInCairo } from "@/lib/format";
 import { LiveBusStatus, type LiveBus } from "../schema";
@@ -25,12 +26,13 @@ export function LiveBusCard({
   onChanged,
 }: {
   bus: LiveBus;
-  /** The server's time of the reading, for the GPS state. */
+  /** The current time, for the GPS state. */
   now: number;
   onClose: () => void;
   onChanged: () => void;
 }) {
   const t = useTranslations("desk.ops.live");
+  const tGps = useTranslations("tracking.gps");
   const locale = useLocale() as Locale;
   const number = (value: number) => formatNumber(value, locale);
   const canChange =
@@ -70,7 +72,14 @@ export function LiveBusCard({
           </Fact>
           {bus.position ? (
             <Fact label={t("gps")} icon={<SatelliteDish />}>
-              <GpsBadge recordedAt={bus.position.recorded_at} now={now} />
+              <span className="flex flex-col items-start gap-1">
+                <GpsBadge recordedAt={bus.position.recorded_at} now={now} />
+                <span className="text-caption font-normal text-ink-muted">
+                  {tGps("updatedAgo", {
+                    minutes: gpsAgeMinutes(bus.position.recorded_at, now),
+                  })}
+                </span>
+              </span>
             </Fact>
           ) : null}
           <Fact label={t("riders")} icon={<Users />}>

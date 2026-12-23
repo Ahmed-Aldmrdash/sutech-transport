@@ -13304,7 +13304,7 @@
     "/api/v1/tracking/me": {
       "get": {
         "operationId": "tracking.getMine",
-        "summary": "Where the student's bus is now: latest GPS fix, the trail so far, ETA to their stop or to campus, and the bus and driver. trip is null with a reason when there's nothing to follow. Positions come from the GPS device installed in the bus. After the first read, follow the `bus.location` WebSocket event for that trip_id (the app re-reads this every 5 s until the WebSocket is in place).",
+        "summary": "Where the student's bus is now: latest GPS fix, the trail so far, ETA to their stop or to campus, and the bus and driver. trip is null with a reason when there's nothing to follow. Positions come from the GPS device installed in the bus, which sends one every 5-10 seconds. After the first read, follow the `bus.location` WebSocket event for that trip_id { trip_id, lat, lng, heading, speed_kmh, recorded_at } (the app re-reads this every 5 s until the WebSocket is in place). The app works out live (under 2 min), stale (2 to 5 min) or offline (over 5 min) from `recorded_at`; the server keeps answering the last fix when the device goes quiet.",
         "tags": [
           "tracking"
         ],
@@ -13660,7 +13660,7 @@
     "/api/v1/parent/children/{student_id}/tracking": {
       "get": {
         "operationId": "tracking.getChild",
-        "summary": "The same live view for one of the guardian's children. Errors: NOT_YOUR_CHILD (403) for a student who isn't linked to this guardian. Positions come from the GPS device installed in the bus. After the first read, follow the `bus.location` WebSocket event for that trip_id (the app re-reads this every 5 s until the WebSocket is in place).",
+        "summary": "The same live view for one of the guardian's children. Errors: NOT_YOUR_CHILD (403) for a student who isn't linked to this guardian. Positions come from the GPS device installed in the bus, which sends one every 5-10 seconds. After the first read, follow the `bus.location` WebSocket event for that trip_id { trip_id, lat, lng, heading, speed_kmh, recorded_at } (the app re-reads this every 5 s until the WebSocket is in place). The app works out live (under 2 min), stale (2 to 5 min) or offline (over 5 min) from `recorded_at`; the server keeps answering the last fix when the device goes quiet.",
         "tags": [
           "tracking"
         ],
@@ -27986,7 +27986,7 @@
     "/api/v1/bus-company/buses/{bus_id}/driver": {
       "put": {
         "operationId": "busCompany.changeBusDriver",
-        "summary": "Abu El Hol makes a spare driver (no bus) the regular driver of a bus; the bus's driver becomes a spare. The bus keeps its line. Refused while either driver drives a replacement today (DRIVER_BUSY, 409). Logged as bus_driver_changed. Answers the fleet. Errors: BUS_NOT_FOUND, DRIVER_NOT_FOUND (404), DRIVER_NOT_SPARE (422).",
+        "summary": "Abu El Hol makes a spare driver (no bus) the regular driver of a bus; the bus's driver becomes a spare. The bus keeps its line. Refused for a driver who is on another bus today (a line's driver on a day the lines run), and while either driver drives a replacement today (DRIVER_BUSY, 409). Logged as bus_driver_changed. Answers the fleet. Errors: BUS_NOT_FOUND, DRIVER_NOT_FOUND (404), DRIVER_NOT_SPARE (422).",
         "tags": [
           "event-buses"
         ],
@@ -33579,7 +33579,7 @@
     "/api/v1/admin/live": {
       "get": {
         "operationId": "ops.live",
-        "summary": "Every line's bus this morning on one map: latest GPS fix, the last stop passed, share of the trip done, riders scanned, the crew's delay and any open SOS. After the first read, follow `bus.location` on the WebSocket (the app re-reads every 10 s until then).",
+        "summary": "Every line's bus this morning on one map: latest GPS fix, the last stop passed, share of the trip done, riders scanned, the crew's delay and any open SOS. The GPS device in the bus sends a fix every 5-10 seconds. After the first read, follow `bus.location` on the WebSocket { trip_id, lat, lng, heading, speed_kmh, recorded_at } (the app re-reads every 10 s until then). The app works out live (under 2 min), stale (2 to 5 min) or offline (over 5 min) from `recorded_at`.",
         "tags": [
           "operations"
         ],
