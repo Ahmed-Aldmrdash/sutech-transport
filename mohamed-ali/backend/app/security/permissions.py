@@ -17,6 +17,9 @@ ALL_ROLES = frozenset(
         "supervisor",
         "student",
         "parent",
+        "hse",
+        "registration",
+        "employee",
     }
 )
 

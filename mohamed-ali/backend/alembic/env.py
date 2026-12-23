@@ -24,6 +24,10 @@ for module in pkgutil.walk_packages(app.modules.__path__, app.modules.__name__ +
     if module.name.endswith(".models"):
         importlib.import_module(module.name)
 
+# Some legacy feature models are declared beside their router instead of in models.py.
+# Importing the shared API router registers those tables before Alembic reads metadata.
+importlib.import_module("app.api.v1.router")
+
 target_metadata = Base.metadata
 
 

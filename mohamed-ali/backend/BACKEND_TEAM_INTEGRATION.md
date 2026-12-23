@@ -1,26 +1,23 @@
-# Backend team integration bundle
+# Backend team integration
 
-This bundle consolidates the shared backend foundation and the backend contributions available from the repository branches at the time of packaging.
+The shared FastAPI backend is under `app/` and all HTTP APIs are registered beneath `/api/v1`. The authoritative contract is `../frontend/openapi.json`.
 
-## Included
+## Shared implementation
 
-- Muhammad Ali foundation: FastAPI app, shared configuration, async PostgreSQL session, API router, Alembic setup, and module placeholders.
-- Mahmoud: authentication, security helpers, SOS module, and supporting scripts, placed under the shared app structure.
-- Abdullah: assistant and reports modules, placed under the shared app structure.
-- Ahmed Shafiq: original operations and subscriptions/payments/card submissions, preserved as drafts because they are standalone synchronous scripts.
-- Mohamed Nabil: corrected prototype, preserved as a standalone draft because it uses a separate MySQL schema and app.
+- `app/modules/auth/`: OTP, session cookies, and shared role checks.
+- `app/modules/operations/` and `app/modules/tracking/`: routes, trips, buses, attendance, and GPS.
+- `app/modules/sos/`: emergency reports and authorized visibility.
+- `app/modules/subscriptions/`: subscriptions, payments, digital cards, student/parent requests, and violations.
+- `app/modules/community/`: users, announcements, notifications, discipline, and events.
+- `app/modules/assistant/`, `reports/`, and `stats/`: assistant gateway, reports, and dashboards.
+- `app/api/v1/router.py`: shared router registration; `alembic/versions/`: database revisions.
 
-## Integration status
+## Integration workflow
 
-The feature code is collected in one backend directory, but it is not yet a fully integrated, production-ready API.
+1. Keep feature changes in the owning module and follow the exact frontend request/response contract.
+2. Use the shared async SQLAlchemy session and authenticated account/role dependencies. Do not add a second auth system or database.
+3. Add or update Alembic migrations when models change. Review the migration against a fresh PostgreSQL database before merging.
+4. Run `python -m compileall app alembic scripts`, `python -m pytest tests -q`, and compare the generated `/openapi.json` with the frontend contract.
+5. Keep demo-only data and settings clearly labeled; never use real payment, student, or account details in fixtures.
 
-- The foundation uses async SQLAlchemy with PostgreSQL. Ahmed's scripts use synchronous SQLAlchemy and need a deliberate conversion before they can be activated.
-- Mohamed Nabil's prototype uses MySQL and its own API/schema. It needs porting to the shared PostgreSQL models before activation.
-- Mahmoud's SOS module expects an application-provided SOS gateway adapter; configure that adapter before enabling the router.
-- Abdullah's reports module expects route and stop tables/columns that must be reconciled with the operations schema before migrations are generated.
-- Abdullah's assistant routes currently use bearer-token decoding, while the shared authentication contribution uses server-side sessions. Align these auth dependencies before router registration.
-- Feature routers are intentionally not registered in `app/api/v1/router.py` yet. Review paths, auth, request/response schemas, and authorization first.
-- The initial Alembic migration in the foundation is empty. Generate and review migrations after the shared models are finalized.
-- Review each module's third-party imports and add the approved dependencies to `requirements.txt` before running the combined app.
-
-No secrets, environment files, or Python cache files are included.
+For a local environment and known verification limits, see [README.md](README.md) and [BACKEND_INTEGRATION_STATUS.md](BACKEND_INTEGRATION_STATUS.md).

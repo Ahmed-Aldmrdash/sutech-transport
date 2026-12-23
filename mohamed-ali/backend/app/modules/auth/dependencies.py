@@ -10,6 +10,7 @@ from app.modules.auth.models import Account, AuthSession
 from app.modules.auth.service import SESSION_COOKIE, get_session_account
 from app.core.config import settings
 from app.security.csrf import CSRFError, validate_browser_origin
+from app.security.gps import GPS_INGEST_PATH
 from app.security.permissions import ENDPOINT_ROLES, ForbiddenRole, authorize_role
 
 
@@ -59,6 +60,13 @@ def require_roles(*allowed_roles: str):
         return account
 
     return role_guard
+
+
+async def csrf_for_unsafe_methods(request: Request) -> None:
+    """Apply browser-origin CSRF checks to unsafe API methods, except signed GPS ingestion."""
+    if request.method in {"GET", "HEAD", "OPTIONS"} or request.url.path == GPS_INGEST_PATH:
+        return
+    await require_same_origin(request)
 
 
 def require_operation(operation_id: str):

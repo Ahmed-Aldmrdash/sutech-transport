@@ -33,6 +33,7 @@ LONG_SESSION_ROLES = {"student", "parent", "driver", "supervisor"}
 ALL_ROLES = {
     "super_admin", "transport_admin", "finance", "clinic", "student_affairs",
     "secretary_general", "bus_company", "driver", "supervisor", "student", "parent",
+    "hse", "registration", "employee",
 }
 
 

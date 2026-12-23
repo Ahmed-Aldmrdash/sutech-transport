@@ -3,8 +3,6 @@ from __future__ import annotations
 import html
 from typing import Any, Literal
 
-from weasyprint import HTML
-
 from app.modules.reports.generators.formatting import (
     format_cairo_timestamp,
     format_cell_for_export,
@@ -35,9 +33,20 @@ def generate_pdf_report(
     if len(rows) > MAX_PDF_ROWS:
         raise ValueError(f"REPORT_TOO_LARGE_FOR_PDF: row count ({len(rows)}) exceeds {MAX_PDF_ROWS}.")
 
+    # weasyprint needs system libraries on some machines. Import it only when a PDF
+    # is requested so a missing install breaks PDF export, not the whole reports module.
+    # An ImportError here is raised to the caller, never swallowed.
+    from weasyprint import HTML
+
     direction = "rtl" if lang == "ar" else "ltr"
     text_align = "right" if lang == "ar" else "left"
     generated_str = format_cairo_timestamp()
+    if lang == "ar":
+        subtitle = "نظام النقل الذكي - جامعة SUtech"
+        label_line, label_period, label_generated = "الخط:", "الفترة:", "وقت الإصدار (توقيت القاهرة):"
+    else:
+        subtitle = "SUtech Smart Transport"
+        label_line, label_period, label_generated = "Line:", "Period:", "Generated (Cairo):"
 
     line_label = html.escape(filters.line or ("الكل" if lang == "ar" else "All"))
     period_label = (
@@ -70,7 +79,7 @@ def generate_pdf_report(
     for row in rows:
         cells = []
         for col in columns:
-            formatted = format_cell_for_export(row.get(col.key), col, for_pdf=True)
+            formatted = format_cell_for_export(row.get(col.key), col, for_pdf=True, lang=lang)
             css_class = "num" if col.kind in ("money", "number", "percent") else ""
             cells.append(f'<td class="{css_class}">{html.escape(str(formatted))}</td>')
         body_rows_parts.append(f"<tr>{''.join(cells)}</tr>")
@@ -176,6 +185,13 @@ def generate_pdf_report(
   td.num {{
     text-align: center;
     font-variant-numeric: tabular-nums;
+    direction: ltr;
+    unicode-bidi: isolate;
+  }}
+  .ltr {{
+    direction: ltr;
+    unicode-bidi: isolate;
+    display: inline-block;
   }}
   td.empty {{
     text-align: center;
@@ -188,15 +204,15 @@ def generate_pdf_report(
   <div class="header">
     <div>
       <h1 class="report-title">{html.escape(title)}</h1>
-      <div style="font-size: 9pt; color: #64748b;">نظام النقل الذكي - جامعة SUtech</div>
+      <div style="font-size: 9pt; color: #64748b;">{subtitle}</div>
     </div>
     {logo_html}
   </div>
 
   <div class="meta-bar">
-    <strong>الخط:</strong> {line_label} &nbsp;|&nbsp;
-    <strong>الفترة:</strong> {html.escape(period_label)} &nbsp;|&nbsp;
-    <strong>وقت الإصدار (توقيت القاهرة):</strong> {html.escape(generated_str)}
+    <strong>{label_line}</strong> {line_label} &nbsp;|&nbsp;
+    <strong>{label_period}</strong> {html.escape(period_label)} &nbsp;|&nbsp;
+    <strong>{label_generated}</strong> <span class="ltr">{html.escape(generated_str)}</span>
   </div>
 
   <div class="summary-grid">{summary_cards_html}</div>
