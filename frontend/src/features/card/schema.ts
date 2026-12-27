@@ -1,3 +1,4 @@
+import { fileUrl } from "@/lib/api/file-url";
 import { z } from "zod";
 import { isoDateTime } from "@/lib/api/iso-datetime";
 import { clockTimeSchema, lineSummarySchema } from "@/features/lines/schema";
@@ -21,7 +22,7 @@ export const studentCardSchema = z.object({
     identifier: z.string(),
     faculty: z.string().nullable(),
     level: z.number().int().nullable(),
-    photo_url: z.url().nullable(),
+    photo_url: fileUrl().nullable(),
   }),
   line: lineSummarySchema,
   stop: z.object({ name: z.string(), pickup_time: clockTimeSchema.nullable() }),

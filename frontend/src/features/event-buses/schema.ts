@@ -284,8 +284,8 @@ export const busDriverBodySchema = z.object({ driver_id: z.string().min(1) });
 export type BusDriverBody = z.infer<typeof busDriverBodySchema>;
 
 export const fleetBusSchema = eventBusSchema.extend({
-  /** The bus's regular driver with their licence. */
-  driver: fleetDriverSchema,
+  /** The bus's regular driver with their licence; null for a spare bus nobody drives yet. */
+  driver: fleetDriverSchema.nullable(),
   line: lineSummarySchema.nullable(),
   today: z.enum([FleetBusState.OnLine, FleetBusState.Replacement, FleetBusState.Spare]),
   /** Replacement: the line it covers today. */

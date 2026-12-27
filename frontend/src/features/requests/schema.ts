@@ -1,3 +1,4 @@
+import { fileUrl } from "@/lib/api/file-url";
 import { z } from "zod";
 import { isoDateTime } from "@/lib/api/iso-datetime";
 import { busTypeSchema, clockTimeSchema, lineSummarySchema } from "@/features/lines/schema";
@@ -217,7 +218,7 @@ export const attachmentSchema = z.object({
   content_type: z.string(),
   size_bytes: z.number().int().nonnegative(),
   /** A short-lived link to open the file (the student who sent it and the office). */
-  url: z.url().nullable(),
+  url: fileUrl().nullable(),
 });
 export type Attachment = z.infer<typeof attachmentSchema>;
 

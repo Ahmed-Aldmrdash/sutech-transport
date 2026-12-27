@@ -55,7 +55,7 @@ describe("Abu El Hol edits its drivers (mock server)", () => {
   it("shows licences ending soon or ended", async () => {
     await signIn("BUS-1001");
     const fleet = await getFleet();
-    const states = fleet.items.map((bus) => bus.driver.license_state);
+    const states = fleet.items.map((bus) => bus.driver?.license_state);
     expect(states).toContain(LicenseState.Expiring);
     expect(states).toContain(LicenseState.Expired);
     expect(fleet.spare_drivers.length).toBeGreaterThanOrEqual(2);
@@ -64,7 +64,7 @@ describe("Abu El Hol edits its drivers (mock server)", () => {
   it("edits a line's driver: the office sees who changed it and students see the mobile", async () => {
     await signIn("BUS-1001");
     const fleet = await getFleet();
-    const driver = fleet.items.find((bus) => bus.driver.driver_id === LINE_7_DRIVER)?.driver;
+    const driver = fleet.items.find((bus) => bus.driver?.driver_id === LINE_7_DRIVER)?.driver;
     if (!driver) throw new Error("line 7's driver is missing");
     const saved = await updateDriver(LINE_7_DRIVER, bodyOf(driver, { phone: "01000009077" }));
     expect(saved.phone).toBe("01000009077");
@@ -72,9 +72,9 @@ describe("Abu El Hol edits its drivers (mock server)", () => {
 
     await signIn("TRN-1001");
     const office = await getOpsFleet();
-    const bus = office.items.find((item) => item.driver.driver_id === LINE_7_DRIVER);
+    const bus = office.items.find((item) => item.driver?.driver_id === LINE_7_DRIVER);
     expect(bus?.driver_phone).toBe("01000009077");
-    expect(bus?.driver.updated_by_company_at).not.toBeNull();
+    expect(bus?.driver?.updated_by_company_at).not.toBeNull();
     expect((await errorOf(updateDriver(LINE_7_DRIVER, bodyOf(driver)))).code).toBe(
       ServerErrorCode.Forbidden,
     );
@@ -93,7 +93,7 @@ describe("Abu El Hol edits its drivers (mock server)", () => {
     await signIn("BUS-1001");
     const fleet = await getFleet();
     const [first, second] = fleet.items;
-    if (!first || !second) throw new Error("fleet too small");
+    if (!first?.driver || !second?.driver) throw new Error("fleet too small");
     expect(
       (
         await errorOf(
@@ -119,7 +119,7 @@ describe("Abu El Hol edits its drivers (mock server)", () => {
 
     const fleet = await changeBusDriver("bus_ln_07", { driver_id: added.driver_id });
     const bus = fleet.items.find((item) => item.bus_id === "bus_ln_07");
-    expect(bus?.driver.phone).toBe("01000009099");
+    expect(bus?.driver?.phone).toBe("01000009099");
     expect(fleet.spare_drivers.some((d) => d.name_en === "Kamal Ezzat")).toBe(true);
   });
 

@@ -1,3 +1,4 @@
+import { fileUrl } from "@/lib/api/file-url";
 import { z } from "zod";
 import { isoDateTime } from "@/lib/api/iso-datetime";
 import { lineSummarySchema } from "@/features/lines/schema";
@@ -50,7 +51,7 @@ export const deskViolationSchema = violationSchema.extend({
   }),
   line: lineSummarySchema.nullable(),
   /** A short-lived link to the photo. */
-  photo_url: z.url().nullable(),
+  photo_url: fileUrl().nullable(),
   opened_by_name: z.string().nullable(),
   decision: z
     .object({
