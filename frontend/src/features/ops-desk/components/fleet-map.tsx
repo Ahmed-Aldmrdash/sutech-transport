@@ -20,8 +20,8 @@ export interface FleetMapBus {
   code: string;
   label: string;
   position: GeoPoint;
-  /** An open SOS, a disconnected GPS device or a delay: drawn in red, grey or amber. */
-  alert: "sos" | "offline" | "late" | null;
+  /** An open SOS (red), a disconnected GPS device (grey), a delay or a late fix (amber). */
+  alert: "sos" | "offline" | "late" | "stale" | null;
 }
 
 interface FleetMapProps {
@@ -46,10 +46,10 @@ function pinHtml(bus: FleetMapBus, selected: boolean): string {
       ? "var(--sut-danger)"
       : bus.alert === "offline"
         ? "var(--sut-ink-muted)"
-        : bus.alert === "late"
+        : bus.alert === "late" || bus.alert === "stale"
           ? "var(--sut-warning)"
           : "var(--sut-coral)";
-  const ink = bus.alert === "late" ? "#1F1F1F" : "#FFFFFF";
+  const ink = bus.alert === "late" || bus.alert === "stale" ? "#1F1F1F" : "#FFFFFF";
   const ring = selected ? "0 0 0 4px var(--sut-brand)" : "0 0 0 2px var(--color-white)";
   return `<span style="display:flex;min-width:36px;height:28px;padding:0 6px;align-items:center;justify-content:center;border-radius:9999px;background:${background};color:${ink};font:700 13px/1 system-ui;box-shadow:${ring},0 2px 6px rgb(0 0 0/.35)">${bus.code}</span>`;
 }

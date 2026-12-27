@@ -96,14 +96,18 @@ export function FleetPage() {
                       header: tDrivers("actions"),
                       cell: (bus) => (
                         <span className="flex flex-wrap gap-2">
-                          <Button
-                            variant="secondary"
-                            size="sm"
-                            iconStart={<Pencil />}
-                            onClick={() => setDialog({ kind: "edit", driver: bus.driver })}
-                          >
-                            {tDrivers("editButton")}
-                          </Button>
+                          {bus.driver ? (
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              iconStart={<Pencil />}
+                              onClick={() =>
+                                bus.driver && setDialog({ kind: "edit", driver: bus.driver })
+                              }
+                            >
+                              {tDrivers("editButton")}
+                            </Button>
+                          ) : null}
                           <Button
                             variant="secondary"
                             size="sm"
@@ -260,8 +264,14 @@ export function FleetTable({
           header: t("desk.events.table.driver"),
           cell: (bus) => (
             <span className="flex flex-col items-start gap-1">
-              <CallLink name={bus.driver_name} phone={bus.driver_phone} />
-              <DriverBadges driver={bus.driver} />
+              {bus.driver ? (
+                <>
+                  <CallLink name={bus.driver_name} phone={bus.driver_phone} />
+                  <DriverBadges driver={bus.driver} />
+                </>
+              ) : (
+                <span className="text-ink-muted">{t("desk.company.drivers.noDriver")}</span>
+              )}
             </span>
           ),
         },

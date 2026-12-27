@@ -63,8 +63,11 @@ export const getLiveBusesEndpoint = defineEndpoint({
   path: "/admin/live",
   summary:
     "Every line's bus this morning on one map: latest GPS fix, the last stop passed, share " +
-    "of the trip done, riders scanned, the crew's delay and any open SOS. After the first " +
-    "read, follow `bus.location` on the WebSocket (the app re-reads every 10 s until then).",
+    "of the trip done, riders scanned, the crew's delay and any open SOS. The GPS device " +
+    "in the bus sends a fix every 5-10 seconds. After the first read, follow `bus.location` " +
+    "on the WebSocket { trip_id, lat, lng, heading, speed_kmh, recorded_at } (the app " +
+    "re-reads every 10 s until then). The app works out live (under 2 min), stale (2 to 5 " +
+    "min) or offline (over 5 min) from `recorded_at`.",
   tag: TAG,
   access: TRANSPORT,
   response: liveBusesSchema,

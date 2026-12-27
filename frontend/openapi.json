@@ -2166,14 +2166,9 @@
                           ]
                         },
                         "photo_url": {
-                          "anyOf": [
-                            {
-                              "type": "string",
-                              "format": "uri"
-                            },
-                            {
-                              "type": "null"
-                            }
+                          "type": [
+                            "string",
+                            "null"
                           ]
                         }
                       },
@@ -3263,14 +3258,9 @@
                                       "maximum": 9007199254740991
                                     },
                                     "url": {
-                                      "anyOf": [
-                                        {
-                                          "type": "string",
-                                          "format": "uri"
-                                        },
-                                        {
-                                          "type": "null"
-                                        }
+                                      "type": [
+                                        "string",
+                                        "null"
                                       ]
                                     }
                                   },
@@ -3466,14 +3456,9 @@
                                       "maximum": 9007199254740991
                                     },
                                     "url": {
-                                      "anyOf": [
-                                        {
-                                          "type": "string",
-                                          "format": "uri"
-                                        },
-                                        {
-                                          "type": "null"
-                                        }
+                                      "type": [
+                                        "string",
+                                        "null"
                                       ]
                                     }
                                   },
@@ -4277,14 +4262,9 @@
                                     "maximum": 9007199254740991
                                   },
                                   "url": {
-                                    "anyOf": [
-                                      {
-                                        "type": "string",
-                                        "format": "uri"
-                                      },
-                                      {
-                                        "type": "null"
-                                      }
+                                    "type": [
+                                      "string",
+                                      "null"
                                     ]
                                   }
                                 },
@@ -4480,14 +4460,9 @@
                                     "maximum": 9007199254740991
                                   },
                                   "url": {
-                                    "anyOf": [
-                                      {
-                                        "type": "string",
-                                        "format": "uri"
-                                      },
-                                      {
-                                        "type": "null"
-                                      }
+                                    "type": [
+                                      "string",
+                                      "null"
                                     ]
                                   }
                                 },
@@ -5171,14 +5146,9 @@
                                     "maximum": 9007199254740991
                                   },
                                   "url": {
-                                    "anyOf": [
-                                      {
-                                        "type": "string",
-                                        "format": "uri"
-                                      },
-                                      {
-                                        "type": "null"
-                                      }
+                                    "type": [
+                                      "string",
+                                      "null"
                                     ]
                                   }
                                 },
@@ -5374,14 +5344,9 @@
                                     "maximum": 9007199254740991
                                   },
                                   "url": {
-                                    "anyOf": [
-                                      {
-                                        "type": "string",
-                                        "format": "uri"
-                                      },
-                                      {
-                                        "type": "null"
-                                      }
+                                    "type": [
+                                      "string",
+                                      "null"
                                     ]
                                   }
                                 },
@@ -6139,14 +6104,9 @@
                                     "maximum": 9007199254740991
                                   },
                                   "url": {
-                                    "anyOf": [
-                                      {
-                                        "type": "string",
-                                        "format": "uri"
-                                      },
-                                      {
-                                        "type": "null"
-                                      }
+                                    "type": [
+                                      "string",
+                                      "null"
                                     ]
                                   }
                                 },
@@ -6342,14 +6302,9 @@
                                     "maximum": 9007199254740991
                                   },
                                   "url": {
-                                    "anyOf": [
-                                      {
-                                        "type": "string",
-                                        "format": "uri"
-                                      },
-                                      {
-                                        "type": "null"
-                                      }
+                                    "type": [
+                                      "string",
+                                      "null"
                                     ]
                                   }
                                 },
@@ -7118,14 +7073,9 @@
                                     "maximum": 9007199254740991
                                   },
                                   "url": {
-                                    "anyOf": [
-                                      {
-                                        "type": "string",
-                                        "format": "uri"
-                                      },
-                                      {
-                                        "type": "null"
-                                      }
+                                    "type": [
+                                      "string",
+                                      "null"
                                     ]
                                   }
                                 },
@@ -7321,14 +7271,9 @@
                                     "maximum": 9007199254740991
                                   },
                                   "url": {
-                                    "anyOf": [
-                                      {
-                                        "type": "string",
-                                        "format": "uri"
-                                      },
-                                      {
-                                        "type": "null"
-                                      }
+                                    "type": [
+                                      "string",
+                                      "null"
                                     ]
                                   }
                                 },
@@ -8096,14 +8041,9 @@
                                     "maximum": 9007199254740991
                                   },
                                   "url": {
-                                    "anyOf": [
-                                      {
-                                        "type": "string",
-                                        "format": "uri"
-                                      },
-                                      {
-                                        "type": "null"
-                                      }
+                                    "type": [
+                                      "string",
+                                      "null"
                                     ]
                                   }
                                 },
@@ -8299,14 +8239,9 @@
                                     "maximum": 9007199254740991
                                   },
                                   "url": {
-                                    "anyOf": [
-                                      {
-                                        "type": "string",
-                                        "format": "uri"
-                                      },
-                                      {
-                                        "type": "null"
-                                      }
+                                    "type": [
+                                      "string",
+                                      "null"
                                     ]
                                   }
                                 },
@@ -9088,14 +9023,9 @@
                                     "maximum": 9007199254740991
                                   },
                                   "url": {
-                                    "anyOf": [
-                                      {
-                                        "type": "string",
-                                        "format": "uri"
-                                      },
-                                      {
-                                        "type": "null"
-                                      }
+                                    "type": [
+                                      "string",
+                                      "null"
                                     ]
                                   }
                                 },
@@ -9291,14 +9221,9 @@
                                     "maximum": 9007199254740991
                                   },
                                   "url": {
-                                    "anyOf": [
-                                      {
-                                        "type": "string",
-                                        "format": "uri"
-                                      },
-                                      {
-                                        "type": "null"
-                                      }
+                                    "type": [
+                                      "string",
+                                      "null"
                                     ]
                                   }
                                 },
@@ -9986,14 +9911,9 @@
                                               "maximum": 9007199254740991
                                             },
                                             "url": {
-                                              "anyOf": [
-                                                {
-                                                  "type": "string",
-                                                  "format": "uri"
-                                                },
-                                                {
-                                                  "type": "null"
-                                                }
+                                              "type": [
+                                                "string",
+                                                "null"
                                               ]
                                             }
                                           },
@@ -10189,14 +10109,9 @@
                                               "maximum": 9007199254740991
                                             },
                                             "url": {
-                                              "anyOf": [
-                                                {
-                                                  "type": "string",
-                                                  "format": "uri"
-                                                },
-                                                {
-                                                  "type": "null"
-                                                }
+                                              "type": [
+                                                "string",
+                                                "null"
                                               ]
                                             }
                                           },
@@ -10911,14 +10826,9 @@
                                     "maximum": 9007199254740991
                                   },
                                   "url": {
-                                    "anyOf": [
-                                      {
-                                        "type": "string",
-                                        "format": "uri"
-                                      },
-                                      {
-                                        "type": "null"
-                                      }
+                                    "type": [
+                                      "string",
+                                      "null"
                                     ]
                                   }
                                 },
@@ -11114,14 +11024,9 @@
                                     "maximum": 9007199254740991
                                   },
                                   "url": {
-                                    "anyOf": [
-                                      {
-                                        "type": "string",
-                                        "format": "uri"
-                                      },
-                                      {
-                                        "type": "null"
-                                      }
+                                    "type": [
+                                      "string",
+                                      "null"
                                     ]
                                   }
                                 },
@@ -11841,14 +11746,9 @@
                                     "maximum": 9007199254740991
                                   },
                                   "url": {
-                                    "anyOf": [
-                                      {
-                                        "type": "string",
-                                        "format": "uri"
-                                      },
-                                      {
-                                        "type": "null"
-                                      }
+                                    "type": [
+                                      "string",
+                                      "null"
                                     ]
                                   }
                                 },
@@ -12044,14 +11944,9 @@
                                     "maximum": 9007199254740991
                                   },
                                   "url": {
-                                    "anyOf": [
-                                      {
-                                        "type": "string",
-                                        "format": "uri"
-                                      },
-                                      {
-                                        "type": "null"
-                                      }
+                                    "type": [
+                                      "string",
+                                      "null"
                                     ]
                                   }
                                 },
@@ -13304,7 +13199,7 @@
     "/api/v1/tracking/me": {
       "get": {
         "operationId": "tracking.getMine",
-        "summary": "Where the student's bus is now: latest GPS fix, the trail so far, ETA to their stop or to campus, and the bus and driver. trip is null with a reason when there's nothing to follow. Positions come from the GPS device installed in the bus. After the first read, follow the `bus.location` WebSocket event for that trip_id (the app re-reads this every 5 s until the WebSocket is in place).",
+        "summary": "Where the student's bus is now: latest GPS fix, the trail so far, ETA to their stop or to campus, and the bus and driver. trip is null with a reason when there's nothing to follow. Positions come from the GPS device installed in the bus, which sends one every 5-10 seconds. After the first read, follow the `bus.location` WebSocket event for that trip_id { trip_id, lat, lng, heading, speed_kmh, recorded_at } (the app re-reads this every 5 s until the WebSocket is in place). The app works out live (under 2 min), stale (2 to 5 min) or offline (over 5 min) from `recorded_at`; the server keeps answering the last fix when the device goes quiet.",
         "tags": [
           "tracking"
         ],
@@ -13660,7 +13555,7 @@
     "/api/v1/parent/children/{student_id}/tracking": {
       "get": {
         "operationId": "tracking.getChild",
-        "summary": "The same live view for one of the guardian's children. Errors: NOT_YOUR_CHILD (403) for a student who isn't linked to this guardian. Positions come from the GPS device installed in the bus. After the first read, follow the `bus.location` WebSocket event for that trip_id (the app re-reads this every 5 s until the WebSocket is in place).",
+        "summary": "The same live view for one of the guardian's children. Errors: NOT_YOUR_CHILD (403) for a student who isn't linked to this guardian. Positions come from the GPS device installed in the bus, which sends one every 5-10 seconds. After the first read, follow the `bus.location` WebSocket event for that trip_id { trip_id, lat, lng, heading, speed_kmh, recorded_at } (the app re-reads this every 5 s until the WebSocket is in place). The app works out live (under 2 min), stale (2 to 5 min) or offline (over 5 min) from `recorded_at`; the server keeps answering the last fix when the device goes quiet.",
         "tags": [
           "tracking"
         ],
@@ -19672,14 +19567,9 @@
                             ]
                           },
                           "file_url": {
-                            "anyOf": [
-                              {
-                                "type": "string",
-                                "format": "uri"
-                              },
-                              {
-                                "type": "null"
-                              }
+                            "type": [
+                              "string",
+                              "null"
                             ]
                           },
                           "file_content_type": {
@@ -19934,14 +19824,9 @@
                       ]
                     },
                     "file_url": {
-                      "anyOf": [
-                        {
-                          "type": "string",
-                          "format": "uri"
-                        },
-                        {
-                          "type": "null"
-                        }
+                      "type": [
+                        "string",
+                        "null"
                       ]
                     },
                     "file_content_type": {
@@ -20081,14 +19966,13 @@
       },
       "patch": {
         "operationId": "finance.reviewPayment",
-        "summary": "Finance reviews receipts; Transport Admin can approve or reject a free employee subscription without a receipt. Approving activates the subscription; rejecting needs a `reason` the rider sees. The rider gets a notification either way; logged in the audit log. Errors: PAYMENT_ALREADY_REVIEWED (409), REASON_REQUIRED (422), NOT_FOUND (404).",
+        "summary": "Approve or reject a waiting receipt. Approving activates the subscription (the card works at once); rejecting needs a `reason` the student sees and gives the seat a fresh 24-hour hold. The student gets a notification either way; logged in the audit log. Errors: PAYMENT_ALREADY_REVIEWED (409), REASON_REQUIRED (422), NOT_FOUND (404).",
         "tags": [
           "finance"
         ],
         "x-roles": [
           "super_admin",
-          "finance",
-          "transport_admin"
+          "finance"
         ],
         "parameters": [
           {
@@ -20255,14 +20139,9 @@
                       ]
                     },
                     "file_url": {
-                      "anyOf": [
-                        {
-                          "type": "string",
-                          "format": "uri"
-                        },
-                        {
-                          "type": "null"
-                        }
+                      "type": [
+                        "string",
+                        "null"
                       ]
                     },
                     "file_content_type": {
@@ -20348,14 +20227,13 @@
     "/api/v1/admin/bookings/awaiting-payment": {
       "get": {
         "operationId": "finance.findAwaitingPayment",
-        "summary": "At the cashier (A045): a booking waiting for payment, or an employee's free subscription request waiting for office approval. Errors: STUDENT_NOT_FOUND (404), NOT_AWAITING_PAYMENT (409), HOLD_EXPIRED (409).",
+        "summary": "At the cashier (A045): the booking of the student with this university ID, when it is waiting for a payment. Errors: STUDENT_NOT_FOUND (404), NOT_AWAITING_PAYMENT (409), HOLD_EXPIRED (409).",
         "tags": [
           "finance"
         ],
         "x-roles": [
           "super_admin",
-          "finance",
-          "transport_admin"
+          "finance"
         ],
         "parameters": [
           {
@@ -20648,14 +20526,9 @@
                       ]
                     },
                     "file_url": {
-                      "anyOf": [
-                        {
-                          "type": "string",
-                          "format": "uri"
-                        },
-                        {
-                          "type": "null"
-                        }
+                      "type": [
+                        "string",
+                        "null"
                       ]
                     },
                     "file_content_type": {
@@ -21378,14 +21251,9 @@
                                         "maximum": 9007199254740991
                                       },
                                       "url": {
-                                        "anyOf": [
-                                          {
-                                            "type": "string",
-                                            "format": "uri"
-                                          },
-                                          {
-                                            "type": "null"
-                                          }
+                                        "type": [
+                                          "string",
+                                          "null"
                                         ]
                                       }
                                     },
@@ -21581,14 +21449,9 @@
                                         "maximum": 9007199254740991
                                       },
                                       "url": {
-                                        "anyOf": [
-                                          {
-                                            "type": "string",
-                                            "format": "uri"
-                                          },
-                                          {
-                                            "type": "null"
-                                          }
+                                        "type": [
+                                          "string",
+                                          "null"
                                         ]
                                       }
                                     },
@@ -22543,14 +22406,9 @@
                                         "maximum": 9007199254740991
                                       },
                                       "url": {
-                                        "anyOf": [
-                                          {
-                                            "type": "string",
-                                            "format": "uri"
-                                          },
-                                          {
-                                            "type": "null"
-                                          }
+                                        "type": [
+                                          "string",
+                                          "null"
                                         ]
                                       }
                                     },
@@ -22746,14 +22604,9 @@
                                         "maximum": 9007199254740991
                                       },
                                       "url": {
-                                        "anyOf": [
-                                          {
-                                            "type": "string",
-                                            "format": "uri"
-                                          },
-                                          {
-                                            "type": "null"
-                                          }
+                                        "type": [
+                                          "string",
+                                          "null"
                                         ]
                                       }
                                     },
@@ -23775,14 +23628,9 @@
                                               "maximum": 9007199254740991
                                             },
                                             "url": {
-                                              "anyOf": [
-                                                {
-                                                  "type": "string",
-                                                  "format": "uri"
-                                                },
-                                                {
-                                                  "type": "null"
-                                                }
+                                              "type": [
+                                                "string",
+                                                "null"
                                               ]
                                             }
                                           },
@@ -23978,14 +23826,9 @@
                                               "maximum": 9007199254740991
                                             },
                                             "url": {
-                                              "anyOf": [
-                                                {
-                                                  "type": "string",
-                                                  "format": "uri"
-                                                },
-                                                {
-                                                  "type": "null"
-                                                }
+                                              "type": [
+                                                "string",
+                                                "null"
                                               ]
                                             }
                                           },
@@ -24785,14 +24628,9 @@
                                         "maximum": 9007199254740991
                                       },
                                       "url": {
-                                        "anyOf": [
-                                          {
-                                            "type": "string",
-                                            "format": "uri"
-                                          },
-                                          {
-                                            "type": "null"
-                                          }
+                                        "type": [
+                                          "string",
+                                          "null"
                                         ]
                                       }
                                     },
@@ -24988,14 +24826,9 @@
                                         "maximum": 9007199254740991
                                       },
                                       "url": {
-                                        "anyOf": [
-                                          {
-                                            "type": "string",
-                                            "format": "uri"
-                                          },
-                                          {
-                                            "type": "null"
-                                          }
+                                        "type": [
+                                          "string",
+                                          "null"
                                         ]
                                       }
                                     },
@@ -25796,14 +25629,9 @@
                                         "maximum": 9007199254740991
                                       },
                                       "url": {
-                                        "anyOf": [
-                                          {
-                                            "type": "string",
-                                            "format": "uri"
-                                          },
-                                          {
-                                            "type": "null"
-                                          }
+                                        "type": [
+                                          "string",
+                                          "null"
                                         ]
                                       }
                                     },
@@ -25999,14 +25827,9 @@
                                         "maximum": 9007199254740991
                                       },
                                       "url": {
-                                        "anyOf": [
-                                          {
-                                            "type": "string",
-                                            "format": "uri"
-                                          },
-                                          {
-                                            "type": "null"
-                                          }
+                                        "type": [
+                                          "string",
+                                          "null"
                                         ]
                                       }
                                     },
@@ -26622,14 +26445,9 @@
                             ]
                           },
                           "photo_url": {
-                            "anyOf": [
-                              {
-                                "type": "string",
-                                "format": "uri"
-                              },
-                              {
-                                "type": "null"
-                              }
+                            "type": [
+                              "string",
+                              "null"
                             ]
                           },
                           "opened_by_name": {
@@ -26913,14 +26731,9 @@
                       ]
                     },
                     "photo_url": {
-                      "anyOf": [
-                        {
-                          "type": "string",
-                          "format": "uri"
-                        },
-                        {
-                          "type": "null"
-                        }
+                      "type": [
+                        "string",
+                        "null"
                       ]
                     },
                     "opened_by_name": {
@@ -27170,14 +26983,9 @@
                       ]
                     },
                     "photo_url": {
-                      "anyOf": [
-                        {
-                          "type": "string",
-                          "format": "uri"
-                        },
-                        {
-                          "type": "null"
-                        }
+                      "type": [
+                        "string",
+                        "null"
                       ]
                     },
                     "opened_by_name": {
@@ -27988,7 +27796,7 @@
     "/api/v1/bus-company/buses/{bus_id}/driver": {
       "put": {
         "operationId": "busCompany.changeBusDriver",
-        "summary": "Abu El Hol makes a spare driver (no bus) the regular driver of a bus; the bus's driver becomes a spare. The bus keeps its line. Refused while either driver drives a replacement today (DRIVER_BUSY, 409). Logged as bus_driver_changed. Answers the fleet. Errors: BUS_NOT_FOUND, DRIVER_NOT_FOUND (404), DRIVER_NOT_SPARE (422).",
+        "summary": "Abu El Hol makes a spare driver (no bus) the regular driver of a bus; the bus's driver becomes a spare. The bus keeps its line. Refused for a driver who is on another bus today (a line's driver on a day the lines run), and while either driver drives a replacement today (DRIVER_BUSY, 409). Logged as bus_driver_changed. Answers the fleet. Errors: BUS_NOT_FOUND, DRIVER_NOT_FOUND (404), DRIVER_NOT_SPARE (422).",
         "tags": [
           "event-buses"
         ],
@@ -28056,64 +27864,71 @@
                             "type": "string"
                           },
                           "driver": {
-                            "type": "object",
-                            "properties": {
-                              "driver_id": {
-                                "type": "string"
-                              },
-                              "name": {
-                                "type": "string"
-                              },
-                              "name_ar": {
-                                "type": "string"
-                              },
-                              "name_en": {
-                                "type": "string"
-                              },
-                              "phone": {
-                                "type": "string"
-                              },
-                              "license_number": {
-                                "type": "string"
-                              },
-                              "license_expires_on": {
-                                "type": "string",
-                                "format": "date",
-                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
-                              },
-                              "license_state": {
-                                "type": "string",
-                                "enum": [
-                                  "ok",
-                                  "expiring",
-                                  "expired"
-                                ]
-                              },
-                              "updated_by_company_at": {
-                                "anyOf": [
-                                  {
-                                    "type": "string",
-                                    "format": "date-time",
-                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "driver_id": {
+                                    "type": "string"
                                   },
-                                  {
-                                    "type": "null"
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "name_ar": {
+                                    "type": "string"
+                                  },
+                                  "name_en": {
+                                    "type": "string"
+                                  },
+                                  "phone": {
+                                    "type": "string"
+                                  },
+                                  "license_number": {
+                                    "type": "string"
+                                  },
+                                  "license_expires_on": {
+                                    "type": "string",
+                                    "format": "date",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                  },
+                                  "license_state": {
+                                    "type": "string",
+                                    "enum": [
+                                      "ok",
+                                      "expiring",
+                                      "expired"
+                                    ]
+                                  },
+                                  "updated_by_company_at": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "format": "date-time",
+                                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
                                   }
-                                ]
+                                },
+                                "required": [
+                                  "driver_id",
+                                  "name",
+                                  "name_ar",
+                                  "name_en",
+                                  "phone",
+                                  "license_number",
+                                  "license_expires_on",
+                                  "license_state",
+                                  "updated_by_company_at"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
                               }
-                            },
-                            "required": [
-                              "driver_id",
-                              "name",
-                              "name_ar",
-                              "name_en",
-                              "phone",
-                              "license_number",
-                              "license_expires_on",
-                              "license_state",
-                              "updated_by_company_at"
-                            ],
-                            "additionalProperties": false
+                            ]
                           },
                           "line": {
                             "anyOf": [
@@ -30803,64 +30618,71 @@
                             "type": "string"
                           },
                           "driver": {
-                            "type": "object",
-                            "properties": {
-                              "driver_id": {
-                                "type": "string"
-                              },
-                              "name": {
-                                "type": "string"
-                              },
-                              "name_ar": {
-                                "type": "string"
-                              },
-                              "name_en": {
-                                "type": "string"
-                              },
-                              "phone": {
-                                "type": "string"
-                              },
-                              "license_number": {
-                                "type": "string"
-                              },
-                              "license_expires_on": {
-                                "type": "string",
-                                "format": "date",
-                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
-                              },
-                              "license_state": {
-                                "type": "string",
-                                "enum": [
-                                  "ok",
-                                  "expiring",
-                                  "expired"
-                                ]
-                              },
-                              "updated_by_company_at": {
-                                "anyOf": [
-                                  {
-                                    "type": "string",
-                                    "format": "date-time",
-                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "driver_id": {
+                                    "type": "string"
                                   },
-                                  {
-                                    "type": "null"
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "name_ar": {
+                                    "type": "string"
+                                  },
+                                  "name_en": {
+                                    "type": "string"
+                                  },
+                                  "phone": {
+                                    "type": "string"
+                                  },
+                                  "license_number": {
+                                    "type": "string"
+                                  },
+                                  "license_expires_on": {
+                                    "type": "string",
+                                    "format": "date",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                  },
+                                  "license_state": {
+                                    "type": "string",
+                                    "enum": [
+                                      "ok",
+                                      "expiring",
+                                      "expired"
+                                    ]
+                                  },
+                                  "updated_by_company_at": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "format": "date-time",
+                                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
                                   }
-                                ]
+                                },
+                                "required": [
+                                  "driver_id",
+                                  "name",
+                                  "name_ar",
+                                  "name_en",
+                                  "phone",
+                                  "license_number",
+                                  "license_expires_on",
+                                  "license_state",
+                                  "updated_by_company_at"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
                               }
-                            },
-                            "required": [
-                              "driver_id",
-                              "name",
-                              "name_ar",
-                              "name_en",
-                              "phone",
-                              "license_number",
-                              "license_expires_on",
-                              "license_state",
-                              "updated_by_company_at"
-                            ],
-                            "additionalProperties": false
+                            ]
                           },
                           "line": {
                             "anyOf": [
@@ -33581,7 +33403,7 @@
     "/api/v1/admin/live": {
       "get": {
         "operationId": "ops.live",
-        "summary": "Every line's bus this morning on one map: latest GPS fix, the last stop passed, share of the trip done, riders scanned, the crew's delay and any open SOS. After the first read, follow `bus.location` on the WebSocket (the app re-reads every 10 s until then).",
+        "summary": "Every line's bus this morning on one map: latest GPS fix, the last stop passed, share of the trip done, riders scanned, the crew's delay and any open SOS. The GPS device in the bus sends a fix every 5-10 seconds. After the first read, follow `bus.location` on the WebSocket { trip_id, lat, lng, heading, speed_kmh, recorded_at } (the app re-reads every 10 s until then). The app works out live (under 2 min), stale (2 to 5 min) or offline (over 5 min) from `recorded_at`.",
         "tags": [
           "operations"
         ],
@@ -36049,64 +35871,71 @@
                             "type": "string"
                           },
                           "driver": {
-                            "type": "object",
-                            "properties": {
-                              "driver_id": {
-                                "type": "string"
-                              },
-                              "name": {
-                                "type": "string"
-                              },
-                              "name_ar": {
-                                "type": "string"
-                              },
-                              "name_en": {
-                                "type": "string"
-                              },
-                              "phone": {
-                                "type": "string"
-                              },
-                              "license_number": {
-                                "type": "string"
-                              },
-                              "license_expires_on": {
-                                "type": "string",
-                                "format": "date",
-                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
-                              },
-                              "license_state": {
-                                "type": "string",
-                                "enum": [
-                                  "ok",
-                                  "expiring",
-                                  "expired"
-                                ]
-                              },
-                              "updated_by_company_at": {
-                                "anyOf": [
-                                  {
-                                    "type": "string",
-                                    "format": "date-time",
-                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "driver_id": {
+                                    "type": "string"
                                   },
-                                  {
-                                    "type": "null"
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "name_ar": {
+                                    "type": "string"
+                                  },
+                                  "name_en": {
+                                    "type": "string"
+                                  },
+                                  "phone": {
+                                    "type": "string"
+                                  },
+                                  "license_number": {
+                                    "type": "string"
+                                  },
+                                  "license_expires_on": {
+                                    "type": "string",
+                                    "format": "date",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                  },
+                                  "license_state": {
+                                    "type": "string",
+                                    "enum": [
+                                      "ok",
+                                      "expiring",
+                                      "expired"
+                                    ]
+                                  },
+                                  "updated_by_company_at": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "format": "date-time",
+                                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
                                   }
-                                ]
+                                },
+                                "required": [
+                                  "driver_id",
+                                  "name",
+                                  "name_ar",
+                                  "name_en",
+                                  "phone",
+                                  "license_number",
+                                  "license_expires_on",
+                                  "license_state",
+                                  "updated_by_company_at"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
                               }
-                            },
-                            "required": [
-                              "driver_id",
-                              "name",
-                              "name_ar",
-                              "name_en",
-                              "phone",
-                              "license_number",
-                              "license_expires_on",
-                              "license_state",
-                              "updated_by_company_at"
-                            ],
-                            "additionalProperties": false
+                            ]
                           },
                           "line": {
                             "anyOf": [

@@ -256,7 +256,7 @@ export type FleetDriver = z.infer<typeof fleetDriverSchema>;
 export const DriverErrorCode = {
   /** Another driver already has this mobile. */
   PhoneTaken: "PHONE_TAKEN",
-  /** The driver drives another bus today (a replacement), so can't move now. */
+  /** The driver is on another bus today (their line, or a replacement), so can't move now. */
   DriverBusy: "DRIVER_BUSY",
   DriverNotFound: "DRIVER_NOT_FOUND",
   BusNotFound: "BUS_NOT_FOUND",
@@ -284,8 +284,8 @@ export const busDriverBodySchema = z.object({ driver_id: z.string().min(1) });
 export type BusDriverBody = z.infer<typeof busDriverBodySchema>;
 
 export const fleetBusSchema = eventBusSchema.extend({
-  /** The bus's regular driver with their licence. */
-  driver: fleetDriverSchema,
+  /** The bus's regular driver with their licence; null for a spare bus nobody drives yet. */
+  driver: fleetDriverSchema.nullable(),
   line: lineSummarySchema.nullable(),
   today: z.enum([FleetBusState.OnLine, FleetBusState.Replacement, FleetBusState.Spare]),
   /** Replacement: the line it covers today. */

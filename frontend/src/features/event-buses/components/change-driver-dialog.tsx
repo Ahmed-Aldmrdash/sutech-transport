@@ -45,7 +45,9 @@ export function ChangeDriverDialog({
       open={open}
       onClose={onClose}
       title={t("changeTitle", { plate: bus.plate })}
-      description={t("changeLead", { name: bus.driver.name })}
+      description={
+        bus.driver ? t("changeLead", { name: bus.driver.name }) : t("changeLeadNoDriver")
+      }
       footer={
         <>
           <Button variant="secondary" onClick={onClose} disabled={isSending}>

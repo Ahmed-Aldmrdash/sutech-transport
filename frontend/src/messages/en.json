@@ -2453,6 +2453,8 @@
         "added": "{name} added to the spare drivers",
         "changeTitle": "Change the driver of {plate}",
         "changeLead": "{name} becomes a spare driver. The bus keeps its line.",
+        "changeLeadNoDriver": "This bus has no driver now. Pick one of the spare drivers.",
+        "noDriver": "No driver",
         "newDriver": "New driver",
         "pickDriver": "Choose a spare driver",
         "changeConfirm": "Change driver",
