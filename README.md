@@ -180,6 +180,7 @@ docs/
   reports/            Test and security reports
   screenshots/        The images in this README
   assets/             Logo and banner
+archive/           Old back end drafts kept for history (not run)
 index.html         The first clickable prototype (kept for history)
 ```
 
