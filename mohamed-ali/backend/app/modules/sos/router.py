@@ -15,8 +15,8 @@ from app.modules.sos.service import (
     add_sos_action,
     create_sos,
     get_admin_sos,
-    get_crew_sos,
     get_my_sos,
+    get_sos_for_actor,
     list_admin_sos,
 )
 
@@ -51,7 +51,7 @@ async def get_sos_endpoint(
     session: Annotated[AsyncSession, Depends(get_db_session)],
     actor: Annotated[Account, Depends(require_operation("sos.get"))],
 ) -> dict[str, object]:
-    return await get_crew_sos(session, actor=actor, sos_id=sos_id)
+    return await get_sos_for_actor(session, actor=actor, sos_id=sos_id)
 
 
 @router.get("/admin/sos", operation_id="emergencies.list")

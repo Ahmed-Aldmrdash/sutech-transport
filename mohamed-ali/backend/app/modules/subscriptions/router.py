@@ -2332,13 +2332,50 @@ SAFE_STORAGE_KEY_RE = re.compile(r"^[a-f0-9]{32}(\.[a-zA-Z0-9]+)?$")
 
 
 # ---- Uploaded Files Serving ---------------------------------------------------------------------
+async def can_read_file(session: AsyncSession, user: CurrentUser, storage_key: str) -> bool:
+    """A file is readable by its owner and by the offices that review that kind of record."""
+    owner_id = await session.scalar(
+        select(Subscription.user_id)
+        .join(Payment, Payment.subscription_id == Subscription.id)
+        .where(Payment.file_storage_key == storage_key)
+        .limit(1)
+    )
+    if owner_id is not None:
+        return owner_id == user.id or user.role in {"finance", "super_admin", "transport_admin"}
+
+    request = await session.scalar(
+        select(Request)
+        .join(RequestAttachment, RequestAttachment.request_id == Request.id)
+        .where(RequestAttachment.storage_key == storage_key)
+        .limit(1)
+    )
+    if request is not None:
+        if user.id in (request.student_id, request.guardian_user_id):
+            return True
+        # _office_visible assumes an office role, so check the role first.
+        return user.role in {"finance", "transport_admin", "super_admin", "hse"} and _office_visible(user.role, request)
+
+    violation = await session.scalar(
+        select(Violation).where(Violation.photo_storage_key == storage_key).limit(1)
+    )
+    if violation is not None:
+        return (
+            user.id in (violation.student_id, violation.reported_by_id)
+            or user.role in {"student_affairs", "transport_admin", "super_admin"}
+        )
+    return False
+
+
 @router.get("/files/{storage_key}")
 async def api_get_uploaded_file(
     storage_key: str,
+    session: AsyncSession = Db,
     user: CurrentUser = Depends(get_current_user),
 ):
     if not SAFE_STORAGE_KEY_RE.match(storage_key):
         raise err(400, "INVALID_FILE_KEY", "Invalid file key format")
+    if not await can_read_file(session, user, storage_key):
+        raise err(404, "FILE_NOT_FOUND", "Requested file not found")
     file_path = os.path.join(UPLOAD_DIR, storage_key)
     if not os.path.isfile(file_path):
         raise err(404, "FILE_NOT_FOUND", "Requested file not found")

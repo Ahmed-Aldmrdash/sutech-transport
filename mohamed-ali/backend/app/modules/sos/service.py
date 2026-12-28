@@ -202,7 +202,9 @@ async def create_sos(
         if existing and existing.request_hash == payload_hash:
             return existing.response_snapshot
         raise _http_error(409, "IDEMPOTENCY_KEY_REUSED", "This Idempotency-Key was already used")
-    await publish_trip_event(session, trip.trip_id, "sos.new", response, include_guardians=False)
+    # Every rider on the trip receives this event, so it must not carry the sender's phone.
+    broadcast = {**response, "raised_by": {**response["raised_by"], "phone": ""}}
+    await publish_trip_event(session, trip.trip_id, "sos.new", broadcast, include_guardians=False)
     if report.type in {"medical", "accident"}:
         office_ids = (await session.scalars(select(Account.id).where(
             Account.is_active.is_(True), Account.role.in_({"clinic", "transport_admin", "super_admin"})
@@ -267,30 +269,47 @@ async def get_my_sos(session: AsyncSession, actor: Account) -> dict[str, object]
     return {"trip_id": str(trip.id), "sos": brief}
 
 
-async def get_crew_sos(
+async def _rides_today(session: AsyncSession, *, trip_id: str, actor: Account) -> bool:
+    """True when the passenger is on the roster of this trip and the trip is today's."""
+    from app.modules.operations.models import RiderState, Trip, TripRider, cairo_today
+
+    if not _is_uuid(trip_id):
+        return False
+    rider = await session.scalar(
+        select(TripRider.trip_id)
+        .join(Trip, Trip.id == TripRider.trip_id)
+        .where(
+            TripRider.trip_id == UUID(trip_id),
+            TripRider.student_id == actor.id,
+            TripRider.state.in_([RiderState.waiting, RiderState.boarded, RiderState.checked_out]),
+            Trip.service_date == cairo_today(),
+        )
+        .limit(1)
+    )
+    return rider is not None
+
+
+async def get_sos_for_actor(
     session: AsyncSession,
     *,
     actor: Account,
     sos_id: str,
 ) -> dict[str, object]:
-    if actor.role not in {"driver", "supervisor"}:
-        raise _http_error(403, "FORBIDDEN", "Crew access is required")
+    if actor.role not in {"driver", "supervisor", "student", "employee"}:
+        raise _http_error(403, "FORBIDDEN", "You cannot view this SOS")
     report = await _load_report(session, sos_id)
     if report is None:
         raise _http_error(404, "NOT_FOUND", "SOS was not found")
-    try:
-        authorize_sos_visibility(
-            role=actor.role,
-            sos_type=report.type,
-            is_trip_crew=report.raised_by_id == str(actor.id),
-        )
-    except HiddenSOS as exc:
-        raise _http_error(404, "NOT_FOUND", "SOS was not found") from exc
-    except ForbiddenRole as exc:
-        raise _http_error(403, "FORBIDDEN", "Crew access is required") from exc
-    if report.raised_by_id != str(actor.id):
-        raise _http_error(404, "NOT_FOUND", "SOS was not found")
-    return serialize_sos(report)
+    if report.raised_by_id == str(actor.id):
+        return serialize_sos(report)
+    if actor.role in {"student", "employee"} and await _rides_today(
+        session, trip_id=report.trip_id, actor=actor
+    ):
+        # Fellow riders follow the alert, but never get the sender's phone number.
+        data = serialize_sos(report)
+        data["raised_by"] = {**data["raised_by"], "phone": ""}
+        return data
+    raise _http_error(404, "NOT_FOUND", "SOS was not found")
 
 
 async def admin_sos_details(
