@@ -11,6 +11,7 @@ import json
 import os
 import re
 import sys
+import time
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
@@ -25,7 +26,7 @@ try:
 except AttributeError:
     pass
 
-TOP = 5  # how many chunks we give the model (3 was too few: answers missed refund/receipt/conduct info)
+TOP = 6  # how many chunks we give the model (enough for multi-route + policy questions without crowding)
 GEN_MODEL = os.getenv("GEN_MODEL", "").strip() or "gemini-3.5-flash-lite"
 CAIRO = ZoneInfo("Africa/Cairo")  # the server (Render) runs in UTC; refund percentages change at midnight Cairo time
 
@@ -114,25 +115,45 @@ def search_text(question, history=None):
     return question
 
 
+MAX_ROUTE_CHUNKS = 4  # leave at least 2 slots in TOP=6 for official rules/app chunks
+
+
 def retrieve(question, rows, vectors, ids, history=None):
     """Top chunks for the question, in the question's language (ar/en versions count once)."""
     scores = vectors @ embed([search_text(question, history)], "RETRIEVAL_QUERY")[0]
     lang = "ar" if is_arabic(question) else "en"
-    picked, seen = [], set()
+    picked, seen, route_count = [], set(), 0
     for i in np.argsort(-scores):
         cid = rows[ids[i]]["chunk_id"]
         if cid in seen:
             continue
+        chunk = rows[f"{cid}.{lang}"]
+        if chunk["doc"] == "bus-routes":
+            if route_count >= MAX_ROUTE_CHUNKS:
+                continue
+            route_count += 1
         seen.add(cid)
-        picked.append((float(scores[i]), rows[f"{cid}.{lang}"]))
+        picked.append((float(scores[i]), chunk))
         if len(picked) == TOP:
             break
     return picked
 
 
+_ENGLISH_WORDS = re.compile(
+    r"\b(what|when|where|who|how|can|do|does|is|are|will|would|should|the|for|with|without|from|about|write)\b",
+    re.I,
+)
+_FRANCO_DIGITS = re.compile(r"[a-z][235789]|[235789][a-z]", re.I)
+
+
 def language_hint(question):
     if is_arabic(question):
         return "REPLY LANGUAGE: Egyptian Arabic in Arabic script (including the 'not available' sentence).\n\n"
+    if _ENGLISH_WORDS.search(question) and not _FRANCO_DIGITS.search(question):
+        return (
+            "REPLY LANGUAGE: English ONLY. Every single word of your reply (including "
+            "\"I don't have that information\" if unavailable) MUST be in English. Do NOT reply in Arabic.\n\n"
+        )
     return ("REPLY LANGUAGE: the question is in Latin letters. If it is English, reply ONLY in English (including the 'not available' sentence). "
             "If it is Arabic written in Latin letters, reply in Egyptian Arabic in Arabic script.\n\n")
 
@@ -151,12 +172,27 @@ def generate_answer(question, picked, history=None, student_context=None):
         f"TODAY: {datetime.now(CAIRO).date().isoformat()}\n\n{language_hint(question)}INFO:\n{info}\n\n"
         f"{format_student_data(student_context)}{format_history(history)}STUDENT QUESTION:\n{question}"
     )
-    resp = get_client().models.generate_content(
-        model=GEN_MODEL,
-        contents=user_msg,
-        config=types.GenerateContentConfig(system_instruction=SYSTEM, temperature=0.2),
-    )
-    return parse_reply((resp.text or "").strip(), {r["chunk_id"] for _, r in picked})
+    client = get_client()  # fail fast if GEMINI_API_KEY is missing
+    last_error = None
+    for attempt in range(5):
+        try:
+            resp = client.models.generate_content(
+                model=GEN_MODEL,
+                contents=user_msg,
+                config=types.GenerateContentConfig(system_instruction=SYSTEM, temperature=0.2),
+            )
+            return parse_reply((resp.text or "").strip(), {r["chunk_id"] for _, r in picked})
+        except Exception as e:
+            last_error = e
+            msg = str(e)
+            is_transient = "429" in msg or "RESOURCE_EXHAUSTED" in msg or "503" in msg or "UNAVAILABLE" in msg or isinstance(e, OSError)
+            if attempt < 4 and is_transient:
+                wait = (10 if "429" in msg or "RESOURCE_EXHAUSTED" in msg else 3) * (attempt + 1)
+                print(f"  generate failed ({type(e).__name__}); retrying in {wait}s...")
+                time.sleep(wait)
+                continue
+            raise
+    raise last_error
 
 
 # Only these top-level keys are passed to the model; anything else the backend sends is dropped.

@@ -145,6 +145,7 @@
   const input = document.getElementById('input');
   const sendBtn = document.getElementById('send');
   const chips = document.getElementById('chips');
+  const history = [];
 
   const SUGGESTIONS = [
     'الباص بيوصل الجامعة الساعة كام؟',
@@ -188,12 +189,16 @@
       const res = await fetch('/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ question }),
+        body: JSON.stringify({ question, history: history.slice(-6) }),
         signal: controller.signal
       });
       const data = await res.json().catch(() => ({}));
       typing.remove();
-      if (res.ok && data.answer) addMsg(data.answer, 'bot');
+      if (res.ok && data.answer) {
+        addMsg(data.answer, 'bot');
+        history.push({ role: 'user', text: question }, { role: 'assistant', text: data.answer });
+        if (history.length > 6) history.splice(0, history.length - 6);
+      }
       else addMsg('حصلت مشكلة، حاول تاني بعد شوية.', 'bot', 'error');
     } catch (e) {
       typing.remove();
