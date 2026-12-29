@@ -3,24 +3,21 @@
 ## جزء الـ AI (عمر وأبانوب)
 
 ### اتعمل في الكود
-- `search.py` فيه البرومبت الوحيد، والسيرفر `app.py` بيستخدمه.
-- `POST /chat` بياخد `question` و`history` (لحد 6 رسايل) و`student_context`، وبيرجّع `answer` و`sources` و`needs_office`.
-- لو Gemini فشل بيرجّع 503.
-- `/chat` مقفول من غير `X-Internal-API-Key` صح (401). لو `INTERNAL_API_KEY` مش متظبط على السيرفر بيرجّع 503، مش بيفتح للكل. للتجربة المحلية بس: `ALLOW_NO_KEY=1`.
-- السيرفر بيقوم حتى لو `GEMINI_API_KEY` ناقص. `/health` بيقول `degraded` وبيكتب المشكلة، و`/chat` بيرجّع 503.
-- التاريخ بتوقيت القاهرة (`Africa/Cairo`)، فنسبة الاسترداد مش هتتغير الساعة 12 بالليل بتوقيت UTC.
-- البوت بيستخدم `student_context` (الشكل تحت). لو مفيش بيانات بيقول "مش قادر أشوف ده" وبيوجّه لصفحة التطبيق.
-- `tzdata` اتضاف في `requirements.txt`، لازم `pip install -r requirements.txt` تاني.
+- **ملف الخطوط الكامل (25 مسارًا و171 محطة):** اتضاف بالكامل بمحطاته ومواعيد الركوب الصبح في `data/knowledge.md` (قسم 9) وفي `data/chunks.jsonl` (بإجمالي **98 chunk** ثنائي اللغة: 49 عربي + 49 إنجليزي).
+- `search.py` فيه البرومبت الوحيد واسترجاع أعلى `TOP = 6` قطع بـ NumPy cosine search، والسيرفر `app.py` بيستخدمه.
+- اتضاف **Retry تلقائي** في `search.generate_answer()` لتفادي أخطاء Gemini المؤقتة (`503 UNAVAILABLE` / أخطاء الشبكة اللحظية).
+- `POST /chat` بياخد `question` (لحد 500 حرف) و`history` (لحد 6 رسايل) و`student_context`، وبيرجّع `answer` و`sources` و`needs_office`.
+- صفحة التجربة المحلية `chat.html` بقت تبعت آخر 6 رسائل `history` مع السؤال عشان أسئلة المتابعة تشتغل فيها كمان.
+- أسئلة الخطوط الـ 8 في `test_bot.py` اتحولت من `manual` لـ `answer`.
+- `/chat` مقفول من غير `X-Internal-API-Key` صح (`401`). لو `INTERNAL_API_KEY` مش متظبط على السيرفر بيرجّع `503`، مش بيفتح للكل. للتجربة المحلية بس: `ALLOW_NO_KEY=1`.
+- السيرفر بيقوم حتى لو `GEMINI_API_KEY` ناقص. `/health` بيقول `degraded` وبيكتب المشكلة، و`/chat` بيرجّع `503`.
+- التاريخ بتوقيت القاهرة (`Africa/Cairo`) باستخدام `tzdata`، فنسبة الاسترداد مش هتتغير الساعة 12 بالليل بتوقيت UTC.
+- البوت بيستخدم `student_context` (بـ whitelist للمفاتيح الخمسة المسموحة فقط وحد 2500 حرف). لو مفيش بيانات بيقول "مش قادر أشوف ده" وبيوجّه لصفحة التطبيق.
 
-### فاضل (محتاج حد)
-1. **ملف الخطوط (أهم حاجة).** محتاجين ملف Routes من أحمد (23 خط بمحطاتهم ومواعيد الركوب).
-   - ضيفوه في `data/knowledge.md` أو chunk لكل خط في `chunks.jsonl`.
-   - شغّلوا `python build_index.py`.
-   - حوّلوا أسئلة الخطوط في `test_bot.py` من `manual` لـ `answer`.
-2. شغّلوا `python test_bot.py` و`python test_history.py` بعد التعديل، وراجعوا `results.csv`.
-3. الـ 6 أسئلة المفتوحة في آخر `knowledge.md` مستنية مكتب النقل.
-4. **الخصوصية:** الـ free tier بتاع Gemini ممكن يستخدم الأسئلة في التدريب. قبل ما بيانات الطلبة الحقيقية تتبعت لازم مفتاح مدفوع.
-5. تجربة أول طلب حقيقي بين الباك والـ AI مع أحمد.
+### فاضل قبل الإطلاق الفعلي
+1. **الخصوصية:** الـ free tier بتاع Gemini ممكن يستخدم الأسئلة في التدريب. قبل ما بيانات الطلبة الحقيقية تتبعت لازم مفتاح Gemini مدفوع (Paid Tier).
+2. الـ 6 أسئلة المفتوحة في آخر `data/knowledge.md` مستنية تأكيد رسمي من مكتب النقل.
+3. تجربة End-to-End حقيقية لايف بين الفرونت (`live` على 3000) ← الباك (`8000`) ← البوت (`8001`).
 
 ## شكل `student_context` (الباك بيبنيه من بيانات الطالب اللي عامل login)
 
@@ -29,32 +26,25 @@
 ```json
 {
   "name": "أحمد",
-  "subscription": {"status": "active", "line": "المعادي", "stop": "...", "price_egp": 15000},
+  "subscription": {"status": "active", "line": "المعادي 1", "stop": "...", "price_egp": 15000},
   "latest_payment": {"status": "rejected", "rejection_reason": "الإيصال مش واضح"},
-  "next_trip": {"service_date": "2026-12-01", "direction": "outbound", "stop": "...", "time": "06:50",
-                "campus_arrival": "08:30", "status": "approaching", "eta_minutes": 7, "bus": {"plate": "..."}},
+  "next_trip": {"service_date": "2026-12-30", "direction": "outbound", "stop": "...", "time": "07:05",
+                "campus_arrival": "08:30", "status": "not_started", "bus": {"plate": "..."}},
   "open_requests": [{"type": "refund", "status": "in_review"}]
 }
 ```
 
-- قيم `subscription.status`: `reserved` / `payment_review` / `active` / `expired` / `cancelled` (زي الاتفاقية).
+- قيم `subscription.status`: `reserved` / `payment_review` / `active` / `expired` / `cancelled`.
 - قيم `latest_payment.status`: `pending_review` / `approved` / `rejected`.
 - مفتاح ناقص أو `null` معناه "مفيش بيانات"، والبوت هيقول إنه مش شايفها.
 
-## جزء الباك (عبدالله) — `mohamed-ali/backend/app/modules/assistant/`
+## ملاحظات المتبقي في جزء الباك (عبدالله — `mohamed-ali/backend/app/modules/assistant/`)
 
-الموجود دلوقتي مش هيشتغل مع السيرفر الجديد:
+البوابة الأساسية (`/api/v1/assistant/ask` + `rate_limit.py` + `student_context.py`) اتبنت واندمجت على `main`، فاضل نقطتين صغيرتين للتأكد من عملها لايف:
 
-1. `service.py` بيبعت `{"question": ...}` بس. لازم يبعت كمان:
-   - `history`: آخر 6 رسايل للطالب ده من جدول `ChatHistory`، بشكل `[{"role": "user"|"assistant", "text": ...}]`.
-   - `student_context`: من الاشتراك والدفع والرحلة الجاية بتوع الطالب (الأشكال فوق).
-2. الرد: يقرا `answer` (مش `response` بس) ويرجّع للفرونت `answer` و`sources` و`needs_office`. السيرفر لسه بيرجّع `response` كمان للتوافق.
-3. `schemas.py`: `question` الحد الأقصى فيه 2000 والـ AI بيرفض أكتر من **500** (422). خليه 500.
-4. العنوان الافتراضي `http://127.0.0.1:8000` غلط. السيرفر على **8001**. اظبطوا `SUTECH_AI_SERVICE_URL`.
-5. `SUTECH_AI_INTERNAL_API_KEY` لازم تساوي `INTERNAL_API_KEY` اللي على سيرفر الـ AI، ودلوقتي من غيرها الرد 401.
-6. الـ router مش متسجل في `app/api/v1/router.py`، والـ auth فيه بيستخدم bearer بينما باقي الباك session. لازم يتوحدوا قبل التسجيل.
-7. لو الـ AI رجّع غير 200 الباك بيرجّع 503، وده مظبوط.
+1. **قراءة `.env` في `service.py`:** حاليًا `SUTECH_AI_SERVICE_URL` و`SUTECH_AI_INTERNAL_API_KEY` بيتقروا بـ `os.getenv()` من غير `load_dotenv()` (لأن `app/core/config.py` بيستخدم `BaseSettings`). لو المفتاح في `.env` بس مش هيتقري، والباك في `development` هيحوّل لـ `_demo_ai_reply()` في صمت عند `401`. الأفضل نقلهم لـ `Settings` في `config.py`.
+2. **وصول `next_trip` في `student_context`:** التأكد في بيانات الـ `seed` إن الطالب النشط (`active`) ليه رحلة بتاريخ اليوم أو القادم في جدول `trips` عشان `next_trip` تتبعت للبوت في الاختبار الحي.
 
-## على جهازك قبل الرفع
-- ملف `assistant/.env` فيه مفاتيح حقيقية. **متضيفوش في git ولا تبعتوه في zip.** هو في `.gitignore` بالفعل. لو اتبعت لحد، غيّروا مفتاح Gemini.
-- شغّل `pip install -r requirements.txt`، وبعدين `uvicorn app:app --reload --port 8001`، وافتح `http://127.0.0.1:8001/health`.
+## على جهازك قبل التشغيل
+- ملف `assistant/.env` فيه مفاتيح حقيقية — **متضيفوش في git ولا تبعتوه في zip** (هو في `.gitignore`).
+- شغّل `pip install -r requirements.txt`، ثم `python build_index.py`، وبعدين `uvicorn app:app --reload --port 8001`، وافتح `http://127.0.0.1:8001/health`.
