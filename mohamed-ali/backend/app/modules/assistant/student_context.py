@@ -47,7 +47,7 @@ _SUB = text("""
 """)
 _PAY = text("""
     SELECT status::text AS status, rejection_reason FROM payments
-    WHERE student_id = :sid ORDER BY created_at DESC LIMIT 1
+    WHERE user_id = :sid ORDER BY created_at DESC LIMIT 1
 """)
 _NEXT = text("""
     SELECT t.service_date, t.direction::text AS direction, t.status::text AS status,
