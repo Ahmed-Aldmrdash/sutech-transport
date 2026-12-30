@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.session import get_db_session
 from app.common.audit import write_audit
+from app.security.guardian import require_linked_child
 from app.modules.auth.dependencies import (
     get_current_account,
     require_roles,
@@ -46,6 +47,7 @@ parent_only = require_roles("parent")
 crew_only = require_roles("driver", "supervisor")
 office = require_roles("transport_admin", "super_admin")
 transport_only = require_roles("transport_admin")  # super_admin gets 403
+lines_read = require_roles("transport_admin", "super_admin", "student_affairs")  # students page filter
 bus_company_view = require_roles("bus_company", "super_admin")
 bus_company_only = require_roles("bus_company")  # super_admin gets 403
 csrf = Depends(require_same_origin)
@@ -149,6 +151,7 @@ async def get_parent_child_day(
     lang: str = Depends(get_lang),
     user: Account = Depends(parent_only),
 ):
+    await require_linked_child(session, user.id, student_id)
     return await service.parent_child_day(session, user, student_id, lang)
 
 
@@ -228,7 +231,7 @@ async def get_admin_live(
 @router.get("/admin/lines")
 async def get_admin_lines(
     session: AsyncSession = Depends(get_db_session),
-    user: Account = Depends(office),
+    user: Account = Depends(lines_read),
 ):
     return await service.admin_lines(session)
 

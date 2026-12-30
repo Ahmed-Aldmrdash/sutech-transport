@@ -32,7 +32,7 @@ from app.realtime.broker import publish_trip_event
 
 
 def get_gps_device_secret(device_id: str) -> Optional[str]:
-    """Load per-device secret from SUTECH_GPS_DEVICE_SECRETS JSON env var."""
+    """Per-device secret from SUTECH_GPS_DEVICE_SECRETS (JSON). No shared fallback key."""
     raw = os.getenv("SUTECH_GPS_DEVICE_SECRETS")
     if raw:
         try:
@@ -41,7 +41,7 @@ def get_gps_device_secret(device_id: str) -> Optional[str]:
                 return str(mapping[device_id])
         except json.JSONDecodeError:
             pass
-    return os.getenv("SUTECH_GPS_DEFAULT_SECRET")
+    return None
 
 
 async def ingest_gps_fix(

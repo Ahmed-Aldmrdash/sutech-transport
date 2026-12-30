@@ -149,12 +149,15 @@ async def request_otp(session: AsyncSession, identifier: str, language: str = "e
         )
         session.add(challenge)
     else:
+        # A resend must not hand out new guesses: reset only after a lock or a quiet period.
+        if challenge.locked_until or now - as_utc(challenge.sent_at) >= OTP_LOCK_TIME:
+            challenge.attempts_left = OTP_ATTEMPTS
         challenge.code_hash = hash_otp(key, code, secret)
         challenge.expires_at = now + OTP_TTL
         challenge.sent_at = now
-        challenge.attempts_left = OTP_ATTEMPTS
         challenge.locked_until = None
 
+    attempts_left = challenge.attempts_left
     demo_code = await deliver_otp(account.phone, code)
     await session.commit()
     display_name = account.name_ar if language.lower().startswith("ar") and account.name_ar else account.name
@@ -162,7 +165,7 @@ async def request_otp(session: AsyncSession, identifier: str, language: str = "e
         "masked_destination": mask_phone(account.phone),
         "name_hint": display_name.split()[0] if display_name else "",
         "expires_in_seconds": int(OTP_TTL.total_seconds()),
-        "attempts_left": OTP_ATTEMPTS,
+        "attempts_left": attempts_left,
         "code_length": OTP_LENGTH,
         "resend_after_seconds": int(OTP_RESEND_WAIT.total_seconds()),
         **({"demo_code": demo_code} if demo_code else {}),
@@ -193,8 +196,7 @@ async def login(session: AsyncSession, identifier: str, code: str) -> tuple[dict
     if challenge is None:
         raise HTTPException(status_code=400, detail={"code": "OTP_EXPIRED", "message": "Request a new verification code"})
     if as_utc(challenge.expires_at) <= now:
-        await session.delete(challenge)
-        await session.commit()
+        # Keep the row: deleting it would reset the wrong-guess counter.
         raise HTTPException(status_code=400, detail={"code": "OTP_EXPIRED", "message": "The verification code expired"})
     if not account.is_active:
         raise HTTPException(status_code=403, detail={"code": "ACCOUNT_DISABLED", "message": "This account is disabled"})

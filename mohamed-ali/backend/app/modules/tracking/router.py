@@ -13,6 +13,7 @@ from app.modules.auth.models import Account
 from app.modules.operations import service as ops_service
 from app.modules.operations.schemas import GPSIngestIn
 from app.modules.tracking import service as tracking_service
+from app.security.guardian import require_linked_child
 
 router = APIRouter(tags=["tracking"])
 
@@ -68,4 +69,5 @@ async def get_parent_child_tracking(
     lang: str = Depends(get_lang),
     user: Account = Depends(parent_only),
 ):
+    await require_linked_child(session, user.id, student_id)
     return await tracking_service.tracking_for_student(session, student_id, lang)
