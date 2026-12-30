@@ -18,7 +18,10 @@ except ImportError:  # run as a package
     from tests.test_reports_draft_schema_pg import HAVE_PG, _id, _load_drafts
 
 if HAVE_PG:
-    import pgserver  # type: ignore
+    try:
+        from postgres_fixture import TestPostgres
+    except ImportError:
+        from tests.postgres_fixture import TestPostgres
     from sqlalchemy import text
     from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
     from sqlalchemy.orm import sessionmaker
@@ -93,9 +96,8 @@ class DraftRiderStatusTests(unittest.TestCase):
         # the return trip must not be used for the morning status
         stmts.append(rider(i["trip_ret"], i["a"], "absent"))
 
-        server = pgserver.get_server(tempfile.mkdtemp())  # type: ignore[attr-defined]
-        host = server.get_uri().split("host=")[1]
-        engine = create_async_engine(f"postgresql+asyncpg://postgres@/postgres?host={host}")
+        server = TestPostgres()
+        engine = create_async_engine(server.url)
         try:
             async with engine.begin() as conn:
                 await conn.run_sync(Base.metadata.create_all)

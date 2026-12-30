@@ -17,7 +17,10 @@ except ImportError:
     from tests.test_reports_draft_schema_pg import HAVE_PG, _id, _load_drafts
 
 if HAVE_PG:
-    import pgserver  # type: ignore
+    try:
+        from postgres_fixture import TestPostgres
+    except ImportError:
+        from tests.postgres_fixture import TestPostgres
     from sqlalchemy import text
     from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
     from sqlalchemy.orm import sessionmaker
@@ -74,9 +77,8 @@ class StudentContextTests(unittest.TestCase):
                 f"INSERT INTO requests (id, reference, kind, status, student_id, subscription_id, language, created_at,"
                 f" updated_at) VALUES ('{i[k]}', 'REF-{k}', '{kind}'::request_kind, '{status}'::request_status,"
                 f" '{i['a']}', '{i['sub']}', 'ar', now(), now())")
-        server = pgserver.get_server(tempfile.mkdtemp())  # type: ignore[attr-defined]
-        host = server.get_uri().split("host=")[1]
-        engine = create_async_engine(f"postgresql+asyncpg://postgres@/postgres?host={host}")
+        server = TestPostgres()
+        engine = create_async_engine(server.url)
         try:
             async with engine.begin() as conn:
                 await conn.run_sync(Base.metadata.create_all)

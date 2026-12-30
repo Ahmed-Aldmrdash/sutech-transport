@@ -37,14 +37,15 @@ BACKEND = Path(__file__).resolve().parents[1]
 DRAFTS = BACKEND / "submission_drafts" / "ahmed-shafiq"
 
 try:
-    import pgserver  # type: ignore
+    from postgres_fixture import HAVE_PG, TestPostgres
+except ImportError:
+    from tests.postgres_fixture import HAVE_PG, TestPostgres
+
+if HAVE_PG:
     from sqlalchemy import text  # noqa: F401
     from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
     from sqlalchemy.orm import sessionmaker
 
-    HAVE_PG = True
-except Exception:  # pragma: no cover - environment without pgserver
-    HAVE_PG = False
 
 
 def _load_drafts() -> None:
@@ -234,9 +235,8 @@ class DraftSchemaReportTests(unittest.TestCase):
             ).split()
         }
 
-        server = pgserver.get_server(tempfile.mkdtemp())  # type: ignore[attr-defined]
-        host = server.get_uri().split("host=")[1]
-        engine = create_async_engine(f"postgresql+asyncpg://postgres@/postgres?host={host}")
+        server = TestPostgres()
+        engine = create_async_engine(server.url)
         try:
             async with engine.begin() as conn:
                 await conn.run_sync(Base.metadata.create_all)

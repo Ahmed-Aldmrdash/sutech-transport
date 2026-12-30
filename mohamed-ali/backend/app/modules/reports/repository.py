@@ -276,7 +276,7 @@ class ReportsRepository:
                 },
             )
         not_paid_status = (
-            "s.status IN ('reserved', 'payment_review')"
+            "s.status::text IN ('reserved', 'payment_review', 'review_payment')"
             if pol.finance_not_paid_basis == "reserved_without_approved_payment"
             else "s.status = 'active'"
         )
