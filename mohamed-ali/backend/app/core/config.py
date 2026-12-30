@@ -16,6 +16,8 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+asyncpg://sutech:sutech@localhost:5432/sutech_transport"
     cors_origins: list[str] = ["http://localhost:3000"]
     api_v1_prefix: str = "/api/v1"
+    ai_service_url: str = "http://127.0.0.1:8001"
+    ai_internal_api_key: str = ""
 
 
 @lru_cache

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 import os
 from uuid import UUID
 
@@ -20,16 +21,20 @@ from app.modules.assistant.schemas import (
     HistoryTurn,
 )
 
-# يقرأ الرابط من متغيرات البيئة دون الحاجة لتعديل app/core/config.py
+log = logging.getLogger(__name__)
+
+# يقرأ الإعدادات من Settings (.env أو متغيرات البيئة) مع التوافق مع الأسماء القديمة
 AI_SERVICE_URL = (
     os.getenv("SUTECH_AI_SERVICE_URL")
     or os.getenv("AI_SERVICE_URL")
+    or settings.ai_service_url
     or "http://127.0.0.1:8001"
 ).rstrip("/")
 
 AI_INTERNAL_API_KEY = (
     os.getenv("SUTECH_AI_INTERNAL_API_KEY")
     or os.getenv("AI_INTERNAL_API_KEY")
+    or settings.ai_internal_api_key
     or ""
 ).strip()
 
@@ -83,8 +88,8 @@ class AssistantService:
             "question": question,
             "history": [turn.model_dump() for turn in history],
         }
-        # student_context يبنيه الباك من جداول المسودة (student_context.py، يُمرَّر من الراوتر)؛ next_trip غير مبني
-        # (لا مصدر للـ ETA)، والمفتاح الناقص يعني "لا بيانات". لا نرسل المفتاح بدل أن نخترع قيمًا.
+        # student_context يبنيه الباك من الجداول المشتركة (student_context.py، يُمرَّر من الراوتر).
+        # أي مفتاح ناقص يعني "لا بيانات"، ولا نرسل الحقل عند غيابه بدل اختراع قيم.
         if student_context is not None:
             payload["student_context"] = student_context
 
@@ -98,6 +103,7 @@ class AssistantService:
                 )
         except httpx.TimeoutException as exc:
             if settings.environment in {"development", "test"}:
+                log.warning("AI service timeout (%s); falling back to demo reply", AI_SERVICE_URL)
                 demo_data = _demo_ai_reply(question)
             else:
                 raise HTTPException(
@@ -109,6 +115,7 @@ class AssistantService:
                 ) from exc
         except httpx.RequestError as exc:
             if settings.environment in {"development", "test"}:
+                log.warning("AI service unreachable (%s: %s); falling back to demo reply", AI_SERVICE_URL, exc)
                 demo_data = _demo_ai_reply(question)
             else:
                 raise HTTPException(
@@ -121,6 +128,11 @@ class AssistantService:
 
         if demo_data is None and ai_res.status_code != 200:
             if settings.environment in {"development", "test"}:
+                log.warning(
+                    "AI service returned HTTP %s from %s; falling back to demo reply (check SUTECH_AI_INTERNAL_API_KEY)",
+                    ai_res.status_code,
+                    AI_SERVICE_URL,
+                )
                 demo_data = _demo_ai_reply(question)
             else:
                 raise HTTPException(

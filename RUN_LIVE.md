@@ -11,6 +11,7 @@
 ```powershell
 cd mohamed-ali/backend
 Copy-Item .env.example .env
+# ضيف SUTECH_AI_INTERNAL_API_KEY في .env (لازم تساوي INTERNAL_API_KEY في assistant/.env)
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 docker compose up -d db
@@ -37,7 +38,7 @@ docker ps
 ```powershell
 cd assistant
 Copy-Item .env.example .env
-# ضيف GEMINI_API_KEY في .env
+# ضيف GEMINI_API_KEY و INTERNAL_API_KEY في .env (نفس قيمة SUTECH_AI_INTERNAL_API_KEY في الباك)
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 .\.venv\Scripts\python.exe build_index.py
