@@ -33,10 +33,14 @@ def generate_pdf_report(
     if len(rows) > MAX_PDF_ROWS:
         raise ValueError(f"REPORT_TOO_LARGE_FOR_PDF: row count ({len(rows)}) exceeds {MAX_PDF_ROWS}.")
 
-    # weasyprint needs system libraries on some machines. Import it only when a PDF
-    # is requested so a missing install breaks PDF export, not the whole reports module.
-    # An ImportError here is raised to the caller, never swallowed.
-    from weasyprint import HTML
+    # Windows installations may lack the native libraries required by WeasyPrint.
+    try:
+        from weasyprint import HTML
+    except (ImportError, OSError):
+        from app.modules.reports.generators.pdf_fallback import generate_fallback_pdf
+
+        return generate_fallback_pdf(title=title, columns=columns, rows=rows, filters=filters,
+                                     summary=summary, lang=lang, logo_data_uri=logo_data_uri)
 
     direction = "rtl" if lang == "ar" else "ltr"
     text_align = "right" if lang == "ar" else "left"

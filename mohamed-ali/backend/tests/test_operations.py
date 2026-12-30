@@ -316,6 +316,7 @@ def test_replacement_preserves_trip_id_and_updates_bus():
     )
 
     session = AsyncMock()
+    session.add = MagicMock()
     session.scalar.side_effect = [trip, None]
     session.get.side_effect = [new_bus, new_bus]
 

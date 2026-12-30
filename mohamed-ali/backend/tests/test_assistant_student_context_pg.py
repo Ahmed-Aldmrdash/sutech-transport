@@ -50,11 +50,11 @@ class StudentContextTests(unittest.TestCase):
             f"INSERT INTO subscriptions (id, student_id, term_id, line_id, stop_id, status, price_piasters,"
             f" activated_at, created_at, updated_at) VALUES ('{i['sub']}', '{i['a']}', '{i['term']}', '{i['line']}',"
             f" '{i['stop']}', 'review_payment'::subscription_status, 1500000, null, now(), now())",
-            f"INSERT INTO payments (id, subscription_id, student_id, method, reference_number, amount_piasters, paid_on,"
+            f"INSERT INTO payments (id, subscription_id, user_id, method, reference_number, amount_piasters, paid_on,"
             f" payer_name, status, rejection_reason, created_at) VALUES ('{i['p1']}', '{i['sub']}', '{i['a']}',"
             f" 'bank_deposit'::payment_method, 'R1', 1500000, '2026-11-01', 'x', 'rejected'::payment_status,"
             f" 'الإيصال مش واضح', now() - interval '2 day')",
-            f"INSERT INTO payments (id, subscription_id, student_id, method, reference_number, amount_piasters, paid_on,"
+            f"INSERT INTO payments (id, subscription_id, user_id, method, reference_number, amount_piasters, paid_on,"
             f" payer_name, status, created_at) VALUES ('{i['p2']}', '{i['sub']}', '{i['a']}',"
             f" 'bank_deposit'::payment_method, 'R2', 1500000, '2026-11-02', 'x', 'pending_review'::payment_status, now())",
         ]
@@ -80,6 +80,8 @@ class StudentContextTests(unittest.TestCase):
         try:
             async with engine.begin() as conn:
                 await conn.run_sync(Base.metadata.create_all)
+                # The shared payment model uses user_id in the merged application.
+                await conn.execute(text("ALTER TABLE payments RENAME COLUMN student_id TO user_id"))
                 for s in stmts:
                     await conn.execute(text(s))
             Session = sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
