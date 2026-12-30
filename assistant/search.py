@@ -107,10 +107,10 @@ def load_data():
 
 def search_text(question, history=None):
     """The text we embed to find chunks. A short follow-up ("وبكام؟", "تقدر تقولهم والمواعيد إيه")
-    is searched together with the previous turn (user question + assistant reply, which carries
-    the clean line/topic name even if the student made a typo)."""
+    is searched together with the last 5 messages (user questions + assistant replies, which carry
+    the clean line/topic names even if the student made a typo)."""
     if history and len(question) < 80:
-        tail = [t["text"][:200] for t in history[-2:] if t.get("text")]
+        tail = [t["text"][:200] for t in history[-5:] if t.get("text")]
         if tail:
             return "\n".join(tail + [question])
     return question
