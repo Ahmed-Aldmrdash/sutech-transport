@@ -80,6 +80,11 @@ app.include_router(api_router, prefix=settings.api_v1_prefix)
 
 @app.websocket(f"{settings.api_v1_prefix}/ws")
 async def authenticated_live_events(websocket: WebSocket) -> None:
+    # Browsers send cookies on cross-origin WebSockets, so the Origin must be checked here.
+    origin = websocket.headers.get("origin")
+    if origin not in settings.cors_origins:
+        await websocket.close(code=4403, reason="Origin not allowed")
+        return
     token = websocket.cookies.get(SESSION_COOKIE)
     try:
         async with SessionFactory() as session:
