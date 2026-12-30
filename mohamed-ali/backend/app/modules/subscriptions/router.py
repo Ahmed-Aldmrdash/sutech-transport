@@ -54,6 +54,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship, selectinload
 
 from app.db.base import Base
 from app.db.session import get_db_session
+from app.modules.operations.service import hhmm
 from app.modules.auth.dependencies import get_current_account, require_roles as shared_require_roles, require_same_origin
 from app.modules.auth.models import Account
 
@@ -865,7 +866,7 @@ async def subscription_out(session: AsyncSession, s: Subscription) -> dict:
         "line": ({"line_id": str(s.line_id), "code": route.code if route else "",
                   "name": route.name if route else ""}),
         "stop": ({"stop_id": str(s.stop_id), "name": stop.name if stop else "",
-                  "pickup_time": stop.pickup_time if stop else None}),
+                  "pickup_time": hhmm(stop.pickup_time) if stop else None}),
         "price_piasters": s.price_piasters,
         "reserved_at": s.created_at,
         "hold_expires_at": s.reserved_until,
@@ -1419,7 +1420,7 @@ async def my_card(session: AsyncSession, user_id: uuid.UUID) -> dict:
             "photo_url": None,
         },
         "line": {"line_id": str(line_id), "code": route.code if route else "", "name": route.name if route else ""},
-        "stop": {"name": stop.name if stop else "", "pickup_time": stop.pickup_time if stop else None},
+        "stop": {"name": stop.name if stop else "", "pickup_time": hhmm(stop.pickup_time) if stop else None},
         "term_name": sub.term.name if sub.term else "الترم الحالي",
         "valid_until": sub.end_date,
         "qr": {"token": token, "expires_at": exp},
@@ -1815,7 +1816,7 @@ async def parent_children(session: AsyncSession, guardian_id: uuid.UUID) -> dict
             "subscription": ({
                 "status": subscription.status.value,
                 "line": {"line_id": str(subscription.line_id), "code": route.code if route else "", "name": route.name if route else ""},
-                "stop": {"name": stop.name if stop else "", "pickup_time": stop.pickup_time if stop else None},
+                "stop": {"name": stop.name if stop else "", "pickup_time": hhmm(stop.pickup_time) if stop else None},
             } if subscription else None),
         })
     return {"children": children}
