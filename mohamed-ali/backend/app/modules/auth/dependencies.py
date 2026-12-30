@@ -3,6 +3,7 @@
 from typing import Annotated
 
 from fastapi import Cookie, Depends, HTTPException, Request
+from starlette.requests import HTTPConnection
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.session import get_db_session
@@ -62,11 +63,14 @@ def require_roles(*allowed_roles: str):
     return role_guard
 
 
-async def csrf_for_unsafe_methods(request: Request) -> None:
+async def csrf_for_unsafe_methods(connection: HTTPConnection) -> None:
     """Apply browser-origin CSRF checks to unsafe API methods, except signed GPS ingestion."""
-    if request.method in {"GET", "HEAD", "OPTIONS"} or request.url.path == GPS_INGEST_PATH:
+    # App-wide dependencies also run for WebSockets, which check Origin in their own handler.
+    if connection.scope["type"] != "http":
         return
-    await require_same_origin(request)
+    if connection.scope["method"] in {"GET", "HEAD", "OPTIONS"} or connection.url.path == GPS_INGEST_PATH:
+        return
+    await require_same_origin(Request(connection.scope))
 
 
 def require_operation(operation_id: str):
