@@ -96,7 +96,7 @@ class ReportsRepository:
                 rev.{STUDENT_NAME} AS reviewed_by
             FROM payments p
             JOIN subscriptions sub ON sub.id = p.subscription_id
-            JOIN {STUDENT_TABLE} u ON u.{STUDENT_KEY} = p.student_id
+            JOIN {STUDENT_TABLE} u ON u.{STUDENT_KEY} = p.user_id
             JOIN lines l ON l.id = sub.line_id
             LEFT JOIN {STUDENT_TABLE} rev ON rev.{STUDENT_KEY} = p.reviewed_by
             WHERE p.paid_on BETWEEN :from_date AND :to_date

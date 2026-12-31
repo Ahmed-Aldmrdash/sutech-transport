@@ -9,8 +9,6 @@ attributed to a line only through requests.subscription_id.
 from __future__ import annotations
 
 import asyncio
-import importlib.util
-import sys
 import tempfile
 import unittest
 import uuid
@@ -32,39 +30,10 @@ if HAVE_PG:
 
 
 
-def _load_drafts() -> None:
-    """Import the two draft modules so their models register on the shared Base."""
-    import types
-
-    if "cryptography" not in sys.modules:
-        for name in (
-            "cryptography",
-            "cryptography.exceptions",
-            "cryptography.hazmat",
-            "cryptography.hazmat.primitives",
-            "cryptography.hazmat.primitives.asymmetric",
-            "cryptography.hazmat.primitives.asymmetric.ed25519",
-        ):
-            sys.modules[name] = types.ModuleType(name)
-        sys.modules["cryptography.exceptions"].InvalidSignature = Exception  # type: ignore[attr-defined]
-        sys.modules[
-            "cryptography.hazmat.primitives.asymmetric.ed25519"
-        ].Ed25519PrivateKey = object  # type: ignore[attr-defined]
-
-    if str(BACKEND) not in sys.path:
-        sys.path.insert(0, str(BACKEND))
-
-    for module_name, file_name in (
-        ("draft_operations", "ahmed_shafiq_operations.py"),
-        ("draft_subs", "ahmed_subscriptions_payments.py"),
-    ):
-        if module_name in sys.modules:
-            continue
-        spec = importlib.util.spec_from_file_location(module_name, DRAFTS / file_name)
-        module = importlib.util.module_from_spec(spec)
-        sys.modules[module_name] = module
-        spec.loader.exec_module(module)  # type: ignore[union-attr]
-
+try:
+    from test_reports_draft_schema_pg import _load_models
+except ImportError:
+    from tests.test_reports_draft_schema_pg import _load_models
 
 
 def _id() -> str:
@@ -80,7 +49,7 @@ def fixture(i):
         f" activated_at, created_at, updated_at) VALUES ('{i[k]}', '{i[a]}', '{i['term']}', '{i['line']}',"
         f" '{i['stop']}', '{st}'::subscription_status, 1500000, now(), now(), now())")
     pay = lambda s, a, amt, d, st: (
-        f"INSERT INTO payments (id, subscription_id, student_id, method, reference_number, amount_piasters,"
+        f"INSERT INTO payments (id, subscription_id, user_id, method, reference_number, amount_piasters,"
         f" paid_on, payer_name, status, created_at) VALUES ('{_id()}', '{i[s]}', '{i[a]}',"
         f" 'bank_transfer'::payment_method, 'R-{_id()[:8]}', {amt}, '{d}', 'p', '{st}'::payment_status, now())")
     req = lambda ref, st, sub_k, created, amt: (
@@ -102,7 +71,7 @@ def fixture(i):
         acc('a', '240100001', 'student'), acc('b', '240100002', 'student'),
         acc('c', '240100003', 'student'), acc('e', 'EMP-1', 'employee'),
         sub('sa', 'a', 'active'), sub('se', 'e', 'active'),
-        sub('sb', 'b', 'reserved'), sub('sc', 'c', 'review_payment'),
+        sub('sb', 'b', 'reserved'), sub('sc', 'c', 'payment_review'),
         pay('sa', 'a', 1500000, '2026-11-10', 'approved'),
         pay('sa', 'a', 700000, '2026-10-20', 'approved'),   # outside the period
         pay('sc', 'c', 1500000, '2026-11-11', 'pending_review'),
@@ -119,7 +88,7 @@ class FinanceSummaryDraftSchemaTests(unittest.TestCase):
         asyncio.run(self._run())
 
     async def _run(self) -> None:
-        _load_drafts()
+        _load_models()
         from app.db.base import Base
         import app.modules.auth.models  # noqa: F401
         import app.modules.reports.models  # noqa: F401
@@ -131,6 +100,7 @@ class FinanceSummaryDraftSchemaTests(unittest.TestCase):
         try:
             async with engine.begin() as conn:
                 await conn.run_sync(Base.metadata.create_all)
+                await conn.execute(text("ALTER TABLE requests ALTER COLUMN permit_details SET DEFAULT '{}'::jsonb"))
                 for statement in fixture(ids):
                     await conn.execute(text(statement))
             Session = sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)

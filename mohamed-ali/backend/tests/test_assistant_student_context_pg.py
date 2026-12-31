@@ -12,9 +12,9 @@ import unittest
 import uuid
 
 try:
-    from test_reports_draft_schema_pg import HAVE_PG, _id, _load_drafts
+    from test_reports_draft_schema_pg import HAVE_PG, _id, _load_models
 except ImportError:
-    from tests.test_reports_draft_schema_pg import HAVE_PG, _id, _load_drafts
+    from tests.test_reports_draft_schema_pg import HAVE_PG, _id, _load_models
 
 if HAVE_PG:
     try:
@@ -32,7 +32,7 @@ class StudentContextTests(unittest.TestCase):
         asyncio.run(self._run())
 
     async def _run(self) -> None:
-        _load_drafts()
+        _load_models()
         from app.db.base import Base
         import app.modules.auth.models  # noqa: F401
         from app.modules.assistant.student_context import build_student_context
@@ -52,7 +52,7 @@ class StudentContextTests(unittest.TestCase):
             f" VALUES ('{i['b']}', '240100002', '240100002', '01099999999', 'بلا بيانات', 'student', true)",
             f"INSERT INTO subscriptions (id, student_id, term_id, line_id, stop_id, status, price_piasters,"
             f" activated_at, created_at, updated_at) VALUES ('{i['sub']}', '{i['a']}', '{i['term']}', '{i['line']}',"
-            f" '{i['stop']}', 'review_payment'::subscription_status, 1500000, null, now(), now())",
+            f" '{i['stop']}', 'payment_review'::subscription_status, 1500000, null, now(), now())",
             f"INSERT INTO payments (id, subscription_id, user_id, method, reference_number, amount_piasters, paid_on,"
             f" payer_name, status, rejection_reason, created_at) VALUES ('{i['p1']}', '{i['sub']}', '{i['a']}',"
             f" 'bank_deposit'::payment_method, 'R1', 1500000, '2026-11-01', 'x', 'rejected'::payment_status,"
@@ -82,8 +82,7 @@ class StudentContextTests(unittest.TestCase):
         try:
             async with engine.begin() as conn:
                 await conn.run_sync(Base.metadata.create_all)
-                # The shared payment model uses user_id in the merged application.
-                await conn.execute(text("ALTER TABLE payments RENAME COLUMN student_id TO user_id"))
+                await conn.execute(text("ALTER TABLE requests ALTER COLUMN permit_details SET DEFAULT '{}'::jsonb"))
                 for s in stmts:
                     await conn.execute(text(s))
             Session = sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)

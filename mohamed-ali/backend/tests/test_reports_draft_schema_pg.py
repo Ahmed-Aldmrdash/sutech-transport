@@ -25,8 +25,6 @@ Skips when pgserver is not installed, so the user's suite is unaffected.
 from __future__ import annotations
 
 import asyncio
-import importlib.util
-import sys
 import tempfile
 import unittest
 import uuid
@@ -48,38 +46,10 @@ if HAVE_PG:
 
 
 
-def _load_drafts() -> None:
-    """Import the two draft modules so their models register on the shared Base."""
-    import types
-
-    if "cryptography" not in sys.modules:
-        for name in (
-            "cryptography",
-            "cryptography.exceptions",
-            "cryptography.hazmat",
-            "cryptography.hazmat.primitives",
-            "cryptography.hazmat.primitives.asymmetric",
-            "cryptography.hazmat.primitives.asymmetric.ed25519",
-        ):
-            sys.modules[name] = types.ModuleType(name)
-        sys.modules["cryptography.exceptions"].InvalidSignature = Exception  # type: ignore[attr-defined]
-        sys.modules[
-            "cryptography.hazmat.primitives.asymmetric.ed25519"
-        ].Ed25519PrivateKey = object  # type: ignore[attr-defined]
-
-    if str(BACKEND) not in sys.path:
-        sys.path.insert(0, str(BACKEND))
-
-    for module_name, file_name in (
-        ("draft_operations", "ahmed_shafiq_operations.py"),
-        ("draft_subs", "ahmed_subscriptions_payments.py"),
-    ):
-        if module_name in sys.modules:
-            continue
-        spec = importlib.util.spec_from_file_location(module_name, DRAFTS / file_name)
-        module = importlib.util.module_from_spec(spec)
-        sys.modules[module_name] = module
-        spec.loader.exec_module(module)  # type: ignore[union-attr]
+def _load_models() -> None:
+    """Register the application models used by the PostgreSQL integration tests."""
+    import app.modules.operations.models  # noqa: F401
+    import app.modules.subscriptions.router  # noqa: F401
 
 
 def _id() -> str:
@@ -206,7 +176,7 @@ def build_fixture_sql(ids: dict[str, str]) -> list[str]:
         f"INSERT INTO trip_riders (id, trip_id, student_id, stop_id, state, updated_at)"
         f" VALUES ('{_id()}', '{trip_b}', '{acc_e}', '{stop2}', 'suspended'::rider_state, now())",
         # one approved payment for student A
-        f"INSERT INTO payments (id, subscription_id, student_id, method, reference_number,"
+        f"INSERT INTO payments (id, subscription_id, user_id, method, reference_number,"
         f" amount_piasters, paid_on, payer_name, status, reviewed_by, reviewed_at, created_at)"
         f" VALUES ('{pay}', '{sub_a}', '{acc_a}', 'bank_transfer'::payment_method, 'REF-1', 1500000,"
         f" '2026-11-10', 'أحمد', 'approved'::payment_status, '{office}', now(), now())",
@@ -219,7 +189,7 @@ class DraftSchemaReportTests(unittest.TestCase):
         asyncio.run(self._run())
 
     async def _run(self) -> None:
-        _load_drafts()
+        _load_models()
 
         from app.db.base import Base
         import app.modules.auth.models  # noqa: F401  (auth_accounts)
@@ -240,6 +210,7 @@ class DraftSchemaReportTests(unittest.TestCase):
         try:
             async with engine.begin() as conn:
                 await conn.run_sync(Base.metadata.create_all)
+                await conn.execute(text("ALTER TABLE requests ALTER COLUMN permit_details SET DEFAULT '{}'::jsonb"))
 
             # The draft predates the 16 Nov agreement update that added the `suspended`
             # rider state (agreement line 707). Adding it here is the migration the shared

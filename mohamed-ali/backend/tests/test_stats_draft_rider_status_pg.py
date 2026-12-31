@@ -13,9 +13,9 @@ import uuid
 from datetime import date
 
 try:
-    from test_reports_draft_schema_pg import HAVE_PG, _id, _load_drafts
+    from test_reports_draft_schema_pg import HAVE_PG, _id, _load_models
 except ImportError:  # run as a package
-    from tests.test_reports_draft_schema_pg import HAVE_PG, _id, _load_drafts
+    from tests.test_reports_draft_schema_pg import HAVE_PG, _id, _load_models
 
 if HAVE_PG:
     try:
@@ -46,7 +46,7 @@ class DraftRiderStatusTests(unittest.TestCase):
         asyncio.run(self._run())
 
     async def _run(self) -> None:
-        _load_drafts()
+        _load_models()
         from app.db.base import Base
         import app.modules.auth.models  # noqa: F401
         from app.modules.stats.draft_rider_status import DraftRiderStatusProvider
