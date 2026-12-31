@@ -32,19 +32,15 @@ class PdfIsolationTests(unittest.TestCase):
         r = run(BLOCK + "import app.modules.reports.router; print('IMPORT_OK')")
         self.assertIn("IMPORT_OK", r.stdout, r.stderr[-800:])
 
-    def test_pdf_call_fails_loudly_without_weasyprint(self):
+    def test_pdf_falls_back_without_weasyprint(self):
         code = BLOCK + COMMON + textwrap.dedent(
             """
-            try:
-                generate_pdf_report(title="t", columns=[], rows=[], filters=ReportAppliedFilters(), summary=[])
-                print('NO_ERROR')
-            except ImportError:
-                print('IMPORT_ERROR')
+            b = generate_pdf_report(title="t", columns=[], rows=[], filters=ReportAppliedFilters(), summary=[])
+            print('PDF', b[:5])
             """
         )
         r = run(code)
-        self.assertIn("IMPORT_ERROR", r.stdout, r.stdout + r.stderr[-800:])
-        self.assertNotIn("NO_ERROR", r.stdout)
+        self.assertIn("PDF b'%PDF-'", r.stdout, r.stdout + r.stderr[-800:])
 
     def test_pdf_too_many_rows_still_rejected_first(self):
         code = BLOCK + COMMON + textwrap.dedent(
@@ -71,7 +67,6 @@ class PdfIsolationTests(unittest.TestCase):
     def test_real_pdf_bytes_required(self):
         code = COMMON + textwrap.dedent(
             """
-            import weasyprint
             b = generate_pdf_report(title="t", columns=[], rows=[], filters=ReportAppliedFilters(), summary=[], lang="ar")
             print('PDF', b[:5])
             """
