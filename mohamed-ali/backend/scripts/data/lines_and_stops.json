@@ -1,0 +1,1238 @@
+{
+ "source": "University routes file (Transportation office, 2 Nov 2026); drivers list from Abu El Hol (2 Nov 2026). Stop coordinates are not known yet.",
+ "campus_arrival": "08:30",
+ "return_departure": "16:30",
+ "price_piasters": 1500000,
+ "lines": [
+  {
+   "code": "1-1",
+   "name_ar": "العاشر من رمضان 1",
+   "name_en": "10th of Ramadan 1",
+   "bus_type": "minibus",
+   "seats": 14,
+   "plate": "ص ق ع 5581",
+   "driver": {
+    "name_ar": "طارق منير",
+    "name_en": "Tarek Mounir",
+    "phone": "01000004001"
+   },
+   "stops": [
+    {
+     "pickup_time": "07:50",
+     "name_ar": "الموقف الجديد",
+     "name_en": "New bus station"
+    },
+    {
+     "pickup_time": "07:55",
+     "name_ar": "صينية أول الحي (الـ 15)",
+     "name_en": "First District roundabout (the 15th)"
+    },
+    {
+     "pickup_time": "08:00",
+     "name_ar": "مصر الحجاز",
+     "name_en": "Misr El Hegaz"
+    },
+    {
+     "pickup_time": "08:05",
+     "name_ar": "الأندلس",
+     "name_en": "El Andalus"
+    },
+    {
+     "pickup_time": "08:10",
+     "name_ar": "المعهد التكنولوجي",
+     "name_en": "Higher Technological Institute"
+    },
+    {
+     "pickup_time": "08:15",
+     "name_ar": "مجاورة 26 – مول الرؤية",
+     "name_en": "Neighbourhood 26 – El Roaya Mall"
+    }
+   ]
+  },
+  {
+   "code": "1-2",
+   "name_ar": "العاشر من رمضان 2",
+   "name_en": "10th of Ramadan 2",
+   "bus_type": "minibus",
+   "seats": 14,
+   "plate": "ق ر هـ 4396",
+   "driver": {
+    "name_ar": "هشام زكي",
+    "name_en": "Hesham Zaki",
+    "phone": "01000004002"
+   },
+   "stops": [
+    {
+     "pickup_time": "07:40",
+     "name_ar": "صينية الـ 43",
+     "name_en": "Roundabout 43"
+    },
+    {
+     "pickup_time": "07:45",
+     "name_ar": "مجاورة 70",
+     "name_en": "Neighbourhood 70"
+    },
+    {
+     "pickup_time": "07:50",
+     "name_ar": "صينية الـ 10",
+     "name_en": "Roundabout 10"
+    },
+    {
+     "pickup_time": "07:55",
+     "name_ar": "ملف الـ 40",
+     "name_en": "The 40 turn"
+    },
+    {
+     "pickup_time": "08:00",
+     "name_ar": "الأردنية",
+     "name_en": "El Ordoneya"
+    },
+    {
+     "pickup_time": "08:05",
+     "name_ar": "صينية الرواد",
+     "name_en": "El Rowad roundabout"
+    }
+   ]
+  },
+  {
+   "code": "2",
+   "name_ar": "الإسماعيلية",
+   "name_en": "Ismailia",
+   "bus_type": "minibus",
+   "seats": 14,
+   "plate": "ب ص 9956",
+   "driver": {
+    "name_ar": "سامح رشدي",
+    "name_en": "Sameh Roshdy",
+    "phone": "01000004003"
+   },
+   "stops": [
+    {
+     "pickup_time": "07:10",
+     "name_ar": "أرض الجمعيات",
+     "name_en": "Ard El Gameyat"
+    },
+    {
+     "pickup_time": "07:25",
+     "name_ar": "دائري الإسماعيلية",
+     "name_en": "Ismailia Ring Road"
+    },
+    {
+     "pickup_time": "07:40",
+     "name_ar": "الحي الأول",
+     "name_en": "First District"
+    },
+    {
+     "pickup_time": "08:00",
+     "name_ar": "كوبري محور 30 يونيو",
+     "name_en": "30 June Axis bridge"
+    }
+   ]
+  },
+  {
+   "code": "3",
+   "name_ar": "السويس",
+   "name_en": "Suez",
+   "bus_type": "midibus",
+   "seats": 33,
+   "plate": "ب ص 2969",
+   "driver": {
+    "name_ar": "عاطف نصر",
+    "name_en": "Atef Nasr",
+    "phone": "01000004004"
+   },
+   "stops": [
+    {
+     "pickup_time": "06:40",
+     "name_ar": "محطة السويس",
+     "name_en": "Suez station"
+    },
+    {
+     "pickup_time": "06:45",
+     "name_ar": "حي الأربعين",
+     "name_en": "El Arbaeen district"
+    },
+    {
+     "pickup_time": "06:55",
+     "name_ar": "المثلث",
+     "name_en": "El Methallath"
+    },
+    {
+     "pickup_time": "07:00",
+     "name_ar": "العوايد",
+     "name_en": "El Awayed"
+    },
+    {
+     "pickup_time": "07:02",
+     "name_ar": "جامع حمزة",
+     "name_en": "Hamza Mosque"
+    },
+    {
+     "pickup_time": "07:05",
+     "name_ar": "الإسعاف",
+     "name_en": "El Esaaf"
+    },
+    {
+     "pickup_time": "07:10",
+     "name_ar": "الجامع الكبير",
+     "name_en": "The Grand Mosque"
+    },
+    {
+     "pickup_time": "07:20",
+     "name_ar": "أسواق بدر",
+     "name_en": "Badr markets"
+    }
+   ]
+  },
+  {
+   "code": "4",
+   "name_ar": "ميت غمر – الزقازيق",
+   "name_en": "Mit Ghamr – Zagazig",
+   "bus_type": "coaster",
+   "seats": 21,
+   "plate": "ب ص 9945",
+   "driver": {
+    "name_ar": "رامي فكري",
+    "name_en": "Ramy Fekry",
+    "phone": "01000004005"
+   },
+   "stops": [
+    {
+     "pickup_time": "06:20",
+     "name_ar": "ميت غمر",
+     "name_en": "Mit Ghamr"
+    },
+    {
+     "pickup_time": "06:35",
+     "name_ar": "ميت الفرماوي",
+     "name_en": "Mit El Farmawy"
+    },
+    {
+     "pickup_time": "07:10",
+     "name_ar": "النخاس",
+     "name_en": "El Nakhas"
+    },
+    {
+     "pickup_time": "07:00",
+     "name_ar": "كوبري جامعة الزقازيق",
+     "name_en": "Zagazig University bridge"
+    },
+    {
+     "pickup_time": "07:05",
+     "name_ar": "أول طريق الأحرار",
+     "name_en": "Start of El Ahrar road"
+    },
+    {
+     "pickup_time": "07:10",
+     "name_ar": "آخر طريق الأحرار",
+     "name_en": "End of El Ahrar road"
+    },
+    {
+     "pickup_time": "07:20",
+     "name_ar": "العصلوجي",
+     "name_en": "El Aslougy"
+    },
+    {
+     "pickup_time": "07:45",
+     "name_ar": "بلبيس",
+     "name_en": "Belbeis"
+    }
+   ]
+  },
+  {
+   "code": "5",
+   "name_ar": "التجمع",
+   "name_en": "New Cairo (Tagamoa)",
+   "bus_type": "coaster",
+   "seats": 21,
+   "plate": "ح ص 1776",
+   "driver": {
+    "name_ar": "شريف بدوي",
+    "name_en": "Sherif Badawy",
+    "phone": "01000004006"
+   },
+   "stops": [
+    {
+     "pickup_time": "07:20",
+     "name_ar": "منتجع النخيل",
+     "name_en": "El Nakheel resort"
+    },
+    {
+     "pickup_time": "07:30",
+     "name_ar": "استاد بتروسبورت – التسعين الشمالي",
+     "name_en": "Petrosport Stadium – North 90th St."
+    },
+    {
+     "pickup_time": "07:40",
+     "name_ar": "عمارات النرجس",
+     "name_en": "El Narges buildings"
+    },
+    {
+     "pickup_time": "07:50",
+     "name_ar": "مسجد فاطمة الشربتلي",
+     "name_en": "Fatma El Sharbatly Mosque"
+    },
+    {
+     "pickup_time": "07:55",
+     "name_ar": "دوران أربيلا",
+     "name_en": "Arabella turn"
+    }
+   ]
+  },
+  {
+   "code": "6",
+   "name_ar": "الرحاب",
+   "name_en": "El Rehab",
+   "bus_type": "coaster",
+   "seats": 21,
+   "plate": "ب ص 9958",
+   "driver": {
+    "name_ar": "ماجد صبري",
+    "name_en": "Maged Sabry",
+    "phone": "01000004007"
+   },
+   "stops": [
+    {
+     "pickup_time": "06:45",
+     "name_ar": "شل أوت – محور السادات",
+     "name_en": "Shell Out – El Sadat axis"
+    },
+    {
+     "pickup_time": "06:50",
+     "name_ar": "كوبري الرحاب – التسعين الجنوبي",
+     "name_en": "El Rehab bridge – South 90th St."
+    },
+    {
+     "pickup_time": "07:00",
+     "name_ar": "AUS",
+     "name_en": "AUS"
+    },
+    {
+     "pickup_time": "07:10",
+     "name_ar": "صينية ميفيدا",
+     "name_en": "Mivida roundabout"
+    },
+    {
+     "pickup_time": "07:15",
+     "name_ar": "ماونتن فيو",
+     "name_en": "Mountain View"
+    },
+    {
+     "pickup_time": "07:25",
+     "name_ar": "الرحاب بوابة 6",
+     "name_en": "El Rehab gate 6"
+    },
+    {
+     "pickup_time": "07:30",
+     "name_ar": "الرحاب بوابة 13",
+     "name_en": "El Rehab gate 13"
+    },
+    {
+     "pickup_time": "07:35",
+     "name_ar": "الرحاب بوابة 21",
+     "name_en": "El Rehab gate 21"
+    },
+    {
+     "pickup_time": "07:40",
+     "name_ar": "الرحاب بوابة 22",
+     "name_en": "El Rehab gate 22"
+    },
+    {
+     "pickup_time": "07:45",
+     "name_ar": "الرحاب بوابة 24",
+     "name_en": "El Rehab gate 24"
+    },
+    {
+     "pickup_time": "08:00",
+     "name_ar": "شل أوت الرحاب",
+     "name_en": "Shell Out El Rehab"
+    }
+   ]
+  },
+  {
+   "code": "7",
+   "name_ar": "الشروق",
+   "name_en": "El Shorouk",
+   "bus_type": "coaster",
+   "seats": 21,
+   "plate": "ج ص 9943",
+   "driver": {
+    "name_ar": "كمال عزت",
+    "name_en": "Kamal Ezzat",
+    "phone": "01000004008"
+   },
+   "stops": [
+    {
+     "pickup_time": "07:35",
+     "name_ar": "وصال",
+     "name_en": "Wesal"
+    },
+    {
+     "pickup_time": "07:50",
+     "name_ar": "ميدان الشمس",
+     "name_en": "El Shams Square"
+    },
+    {
+     "pickup_time": "07:50",
+     "name_ar": "شارع الربوة",
+     "name_en": "El Rabwa St."
+    },
+    {
+     "pickup_time": "07:50",
+     "name_ar": "كمبوند هليوبوليس",
+     "name_en": "Heliopolis Compound"
+    },
+    {
+     "pickup_time": "08:00",
+     "name_ar": "كارفور 2 – طريق الحرية",
+     "name_en": "Carrefour 2 – El Horreya road"
+    },
+    {
+     "pickup_time": "08:05",
+     "name_ar": "السنترال",
+     "name_en": "The telephone exchange"
+    },
+    {
+     "pickup_time": "08:05",
+     "name_ar": "صينية النسر",
+     "name_en": "El Nesr roundabout"
+    },
+    {
+     "pickup_time": "08:05",
+     "name_ar": "مدرسة الفيوتشر",
+     "name_en": "Future School"
+    },
+    {
+     "pickup_time": "08:10",
+     "name_ar": "بنزينة بترومين",
+     "name_en": "Petromin gas station"
+    },
+    {
+     "pickup_time": "08:15",
+     "name_ar": "قطار هليوبوليس",
+     "name_en": "Heliopolis train"
+    },
+    {
+     "pickup_time": "08:20",
+     "name_ar": "صينية البروج",
+     "name_en": "El Burouj roundabout"
+    }
+   ]
+  },
+  {
+   "code": "8",
+   "name_ar": "مدينتي",
+   "name_en": "Madinaty",
+   "bus_type": "coaster",
+   "seats": 21,
+   "plate": "ب ص 9953",
+   "driver": {
+    "name_ar": "نبيل شاهين",
+    "name_en": "Nabil Shahin",
+    "phone": "01000004009"
+   },
+   "stops": [
+    {
+     "pickup_time": "07:50",
+     "name_ar": "أول سيزونز",
+     "name_en": "First Seasons"
+    },
+    {
+     "pickup_time": "07:55",
+     "name_ar": "ميدان الحركة",
+     "name_en": "El Haraka Square"
+    },
+    {
+     "pickup_time": "08:00",
+     "name_ar": "بوابة النادي رقم 4",
+     "name_en": "Club gate 4"
+    },
+    {
+     "pickup_time": "08:05",
+     "name_ar": "صينية أرابيسك",
+     "name_en": "Arabesque roundabout"
+    },
+    {
+     "pickup_time": "08:10",
+     "name_ar": "بوابة هليوبوليس الجديدة",
+     "name_en": "New Heliopolis gate"
+    }
+   ]
+  },
+  {
+   "code": "9",
+   "name_ar": "العبور",
+   "name_en": "El Obour",
+   "bus_type": "coaster",
+   "seats": 21,
+   "plate": "ج ص 1187",
+   "driver": {
+    "name_ar": "أيمن رزق",
+    "name_en": "Ayman Rizk",
+    "phone": "01000004010"
+   },
+   "stops": [
+    {
+     "pickup_time": "07:30",
+     "name_ar": "سلم بسمة",
+     "name_en": "Basma footbridge"
+    },
+    {
+     "pickup_time": "07:45",
+     "name_ar": "حي الشباب",
+     "name_en": "El Shabab district"
+    },
+    {
+     "pickup_time": "07:45",
+     "name_ar": "مدرسة القديس يوسف",
+     "name_en": "Saint Joseph School"
+    },
+    {
+     "pickup_time": "07:50",
+     "name_ar": "حليم",
+     "name_en": "Halim"
+    },
+    {
+     "pickup_time": "08:00",
+     "name_ar": "كابيتال بلازا / الحي السادس",
+     "name_en": "Capital Plaza / Sixth District"
+    },
+    {
+     "pickup_time": "08:05",
+     "name_ar": "الحي الخامس",
+     "name_en": "Fifth District"
+    },
+    {
+     "pickup_time": "08:15",
+     "name_ar": "كارفور العبور",
+     "name_en": "Carrefour El Obour"
+    },
+    {
+     "pickup_time": "08:25",
+     "name_ar": "مدينة المستقبل",
+     "name_en": "Mostakbal City"
+    }
+   ]
+  },
+  {
+   "code": "10",
+   "name_ar": "جسر السويس",
+   "name_en": "Gesr El Suez",
+   "bus_type": "coaster",
+   "seats": 21,
+   "plate": "ب ص 9964",
+   "driver": {
+    "name_ar": "عصام ثابت",
+    "name_en": "Essam Sabet",
+    "phone": "01000004011"
+   },
+   "stops": [
+    {
+     "pickup_time": "07:20",
+     "name_ar": "ميدان المطرية",
+     "name_en": "El Matareya Square"
+    },
+    {
+     "pickup_time": "07:30",
+     "name_ar": "ميدان الحلمية",
+     "name_en": "El Helmeya Square"
+    },
+    {
+     "pickup_time": "07:40",
+     "name_ar": "إشارة الألف مسكن",
+     "name_en": "Alf Maskan traffic light"
+    },
+    {
+     "pickup_time": "07:45",
+     "name_ar": "العرب – الجراج",
+     "name_en": "El Arab – the garage"
+    },
+    {
+     "pickup_time": "07:50",
+     "name_ar": "الأربعين",
+     "name_en": "El Arbaeen"
+    },
+    {
+     "pickup_time": "07:55",
+     "name_ar": "محطة هشام بركات (البنزينة)",
+     "name_en": "Hisham Barakat station (gas station)"
+    },
+    {
+     "pickup_time": "08:00",
+     "name_ar": "قباء (الشبراوي)",
+     "name_en": "Qobaa (El Shabrawy)"
+    },
+    {
+     "pickup_time": "08:05",
+     "name_ar": "أول جمال",
+     "name_en": "Start of Gamal St."
+    }
+   ]
+  },
+  {
+   "code": "11",
+   "name_ar": "مصر الجديدة",
+   "name_en": "Heliopolis",
+   "bus_type": "coaster",
+   "seats": 21,
+   "plate": "ب ص 9934",
+   "driver": {
+    "name_ar": "فتحي غنيم",
+    "name_en": "Fathy Ghoneim",
+    "phone": "01000004012"
+   },
+   "stops": [
+    {
+     "pickup_time": "06:55",
+     "name_ar": "ميدان السواح",
+     "name_en": "El Sawah Square"
+    },
+    {
+     "pickup_time": "07:15",
+     "name_ar": "روكسي",
+     "name_en": "Roxy"
+    },
+    {
+     "pickup_time": "07:18",
+     "name_ar": "بيروت",
+     "name_en": "Beirut"
+    },
+    {
+     "pickup_time": "07:20",
+     "name_ar": "المحكمة",
+     "name_en": "El Mahkama"
+    },
+    {
+     "pickup_time": "07:25",
+     "name_ar": "هليوبوليس",
+     "name_en": "Heliopolis"
+    },
+    {
+     "pickup_time": "07:30",
+     "name_ar": "ميدان الحجاز",
+     "name_en": "El Hegaz Square"
+    },
+    {
+     "pickup_time": "07:35",
+     "name_ar": "شيراتون",
+     "name_en": "Sheraton"
+    }
+   ]
+  },
+  {
+   "code": "12",
+   "name_ar": "مدينة نصر",
+   "name_en": "Nasr City",
+   "bus_type": "large_bus",
+   "seats": 50,
+   "plate": "ج هـ ص 975",
+   "driver": {
+    "name_ar": "إيهاب رياض",
+    "name_en": "Ehab Riad",
+    "phone": "01000004013"
+   },
+   "stops": [
+    {
+     "pickup_time": "06:45",
+     "name_ar": "مسجد آل راشدان",
+     "name_en": "Al Rashdan Mosque"
+    },
+    {
+     "pickup_time": "06:55",
+     "name_ar": "مسجد رابعة",
+     "name_en": "Rabaa Mosque"
+    },
+    {
+     "pickup_time": "07:00",
+     "name_ar": "شارع النزهة",
+     "name_en": "El Nozha St."
+    },
+    {
+     "pickup_time": "07:05",
+     "name_ar": "أول مكرم",
+     "name_en": "Start of Makram Ebeid"
+    },
+    {
+     "pickup_time": "07:10",
+     "name_ar": "النادي الأهلي",
+     "name_en": "Al Ahly Club"
+    },
+    {
+     "pickup_time": "07:15",
+     "name_ar": "حسن المأمون",
+     "name_en": "Hassan El Maamoun"
+    },
+    {
+     "pickup_time": "07:22",
+     "name_ar": "مسجد السلام",
+     "name_en": "El Salam Mosque"
+    },
+    {
+     "pickup_time": "07:27",
+     "name_ar": "الحي العاشر",
+     "name_en": "Tenth District"
+    },
+    {
+     "pickup_time": "07:32",
+     "name_ar": "زهراء مدينة نصر",
+     "name_en": "Zahraa Nasr City"
+    },
+    {
+     "pickup_time": "07:35",
+     "name_ar": "زهراء مدينة نصر",
+     "name_en": "Zahraa Nasr City"
+    },
+    {
+     "pickup_time": "07:40",
+     "name_ar": "جاردينيا / تاج سيتي",
+     "name_en": "Gardenia / Taj City"
+    }
+   ]
+  },
+  {
+   "code": "13",
+   "name_ar": "العباسية – اتجاه صلاح سالم",
+   "name_en": "Abbaseya – via Salah Salem",
+   "bus_type": "coaster",
+   "seats": 21,
+   "plate": "ب ص 9971",
+   "driver": {
+    "name_ar": "حمدي عطية",
+    "name_en": "Hamdy Attia",
+    "phone": "01000004014"
+   },
+   "stops": [
+    {
+     "pickup_time": "06:55",
+     "name_ar": "دوران شبرا",
+     "name_en": "Shubra turn"
+    },
+    {
+     "pickup_time": "06:58",
+     "name_ar": "شيكولاني",
+     "name_en": "Shikolani"
+    },
+    {
+     "pickup_time": "07:00",
+     "name_ar": "مسرة",
+     "name_en": "Masarra"
+    },
+    {
+     "pickup_time": "07:05",
+     "name_ar": "أول شبرا",
+     "name_en": "Start of Shubra"
+    },
+    {
+     "pickup_time": "07:10",
+     "name_ar": "جريدة الجمهورية",
+     "name_en": "El Gomhoreya newspaper"
+    },
+    {
+     "pickup_time": "07:35",
+     "name_ar": "العباسية 1",
+     "name_en": "Abbaseya 1"
+    },
+    {
+     "pickup_time": "07:37",
+     "name_ar": "العباسية 2",
+     "name_en": "Abbaseya 2"
+    },
+    {
+     "pickup_time": "07:40",
+     "name_ar": "أرض المعارض / صلاح سالم",
+     "name_en": "Fairgrounds / Salah Salem"
+    },
+    {
+     "pickup_time": "07:45",
+     "name_ar": "كوبري مستشفى الجلاء",
+     "name_en": "El Galaa Hospital bridge"
+    }
+   ]
+  },
+  {
+   "code": "14-1",
+   "name_ar": "الهرم 1",
+   "name_en": "Haram 1",
+   "bus_type": "large_bus",
+   "seats": 50,
+   "plate": "ج ف ي 659",
+   "driver": {
+    "name_ar": "مدحت سرور",
+    "name_en": "Medhat Sorour",
+    "phone": "01000004015"
+   },
+   "stops": [
+    {
+     "pickup_time": "06:45",
+     "name_ar": "المريوطية – هرم",
+     "name_en": "El Marioteya – Haram"
+    },
+    {
+     "pickup_time": "06:50",
+     "name_ar": "مريوطية تحت كوبري ترسا",
+     "name_en": "Marioteya under Tersa bridge"
+    },
+    {
+     "pickup_time": "07:00",
+     "name_ar": "عز الدين عمر",
+     "name_en": "Ezz El Din Omar"
+    },
+    {
+     "pickup_time": "07:05",
+     "name_ar": "فاطمة رشدي",
+     "name_en": "Fatma Roshdy"
+    },
+    {
+     "pickup_time": "07:10",
+     "name_ar": "شارع خاتم المرسلين",
+     "name_en": "Khatem El Morsalin St."
+    },
+    {
+     "pickup_time": "07:25",
+     "name_ar": "سلم أبو زارع",
+     "name_en": "Abu Zaree footbridge"
+    },
+    {
+     "pickup_time": "07:30",
+     "name_ar": "المنيب دائري اتجاه المعادي",
+     "name_en": "El Moneeb Ring Road towards Maadi"
+    }
+   ]
+  },
+  {
+   "code": "14-2",
+   "name_ar": "الهرم 2",
+   "name_en": "Haram 2",
+   "bus_type": "coaster",
+   "seats": 21,
+   "plate": "ب ص 9963",
+   "driver": {
+    "name_ar": "رأفت حلمي",
+    "name_en": "Raafat Helmy",
+    "phone": "01000004016"
+   },
+   "stops": [
+    {
+     "pickup_time": "06:45",
+     "name_ar": "الفردوس",
+     "name_en": "El Ferdous"
+    },
+    {
+     "pickup_time": "06:50",
+     "name_ar": "مدخل زويل",
+     "name_en": "Zewail entrance"
+    },
+    {
+     "pickup_time": "06:55",
+     "name_ar": "البوابة الرابعة",
+     "name_en": "Fourth gate"
+    },
+    {
+     "pickup_time": "07:00",
+     "name_ar": "الثالثة الجديدة",
+     "name_en": "New third gate"
+    },
+    {
+     "pickup_time": "07:05",
+     "name_ar": "الثالثة القديمة",
+     "name_en": "Old third gate"
+    },
+    {
+     "pickup_time": "07:10",
+     "name_ar": "الثانية القديمة",
+     "name_en": "Old second gate"
+    },
+    {
+     "pickup_time": "07:12",
+     "name_ar": "الثانية الجديدة",
+     "name_en": "New second gate"
+    },
+    {
+     "pickup_time": "07:15",
+     "name_ar": "البوابة الأولى",
+     "name_en": "First gate"
+    },
+    {
+     "pickup_time": "07:25",
+     "name_ar": "سلم أبو زارع",
+     "name_en": "Abu Zaree footbridge"
+    },
+    {
+     "pickup_time": "07:30",
+     "name_ar": "المنيب دائري اتجاه المعادي",
+     "name_en": "El Moneeb Ring Road towards Maadi"
+    }
+   ]
+  },
+  {
+   "code": "15",
+   "name_ar": "أكتوبر – باسوس / المرج",
+   "name_en": "October – Basos / El Marg",
+   "bus_type": "large_bus",
+   "seats": 50,
+   "plate": "ج ف ي 958",
+   "driver": {
+    "name_ar": "ممدوح سليم",
+    "name_en": "Mamdouh Selim",
+    "phone": "01000004017"
+   },
+   "stops": [
+    {
+     "pickup_time": "06:00",
+     "name_ar": "ميدان النجدة",
+     "name_en": "El Nagda Square"
+    },
+    {
+     "pickup_time": "06:05",
+     "name_ar": "الحصري",
+     "name_en": "El Hosary"
+    },
+    {
+     "pickup_time": "06:10",
+     "name_ar": "مدخل المتميز",
+     "name_en": "El Motamayez entrance"
+    },
+    {
+     "pickup_time": "06:20",
+     "name_ar": "مول العرب",
+     "name_en": "Mall of Arabia"
+    },
+    {
+     "pickup_time": "06:30",
+     "name_ar": "ميدان جهينة",
+     "name_en": "Juhayna Square"
+    },
+    {
+     "pickup_time": "06:40",
+     "name_ar": "هايبر 1",
+     "name_en": "Hyper One"
+    },
+    {
+     "pickup_time": "07:00",
+     "name_ar": "باسوس",
+     "name_en": "Basos"
+    },
+    {
+     "pickup_time": "07:05",
+     "name_ar": "طلعة قليوب الدائري",
+     "name_en": "Qalyub Ring Road exit"
+    },
+    {
+     "pickup_time": "07:10",
+     "name_ar": "طلعة مسطرد",
+     "name_en": "Mostorod exit"
+    },
+    {
+     "pickup_time": "07:20",
+     "name_ar": "المرج دائري",
+     "name_en": "El Marg Ring Road"
+    },
+    {
+     "pickup_time": "07:25",
+     "name_ar": "المؤسسة",
+     "name_en": "El Moassasa"
+    },
+    {
+     "pickup_time": "07:30",
+     "name_ar": "السلام",
+     "name_en": "El Salam"
+    }
+   ]
+  },
+  {
+   "code": "16",
+   "name_ar": "الجيزة دائري",
+   "name_en": "Giza Ring Road",
+   "bus_type": "coaster",
+   "seats": 21,
+   "plate": "ب ص 9954",
+   "driver": {
+    "name_ar": "جمال حافظ",
+    "name_en": "Gamal Hafez",
+    "phone": "01000004018"
+   },
+   "stops": [
+    {
+     "pickup_time": "06:45",
+     "name_ar": "ميدان لبنان",
+     "name_en": "Lebanon Square"
+    },
+    {
+     "pickup_time": "06:55",
+     "name_ar": "الحفرية",
+     "name_en": "El Hafareya"
+    },
+    {
+     "pickup_time": "07:00",
+     "name_ar": "القومية",
+     "name_en": "El Qawmeya"
+    },
+    {
+     "pickup_time": "07:05",
+     "name_ar": "شارع 10",
+     "name_en": "Street 10"
+    }
+   ]
+  },
+  {
+   "code": "17",
+   "name_ar": "المعادي 1",
+   "name_en": "Maadi 1",
+   "bus_type": "coaster",
+   "seats": 21,
+   "plate": "هـ ر ج 9968",
+   "driver": {
+    "name_ar": "نادر عبيد",
+    "name_en": "Nader Obeid",
+    "phone": "01000004019"
+   },
+   "stops": [
+    {
+     "pickup_time": "07:00",
+     "name_ar": "مركز البلازما",
+     "name_en": "Plasma center"
+    },
+    {
+     "pickup_time": "07:05",
+     "name_ar": "ميدان الحرية",
+     "name_en": "El Horreya Square"
+    },
+    {
+     "pickup_time": "07:15",
+     "name_ar": "القمر الصناعي",
+     "name_en": "El Qamar El Senaay"
+    },
+    {
+     "pickup_time": "07:25",
+     "name_ar": "صقر قريش",
+     "name_en": "Saqr Qoraish"
+    }
+   ]
+  },
+  {
+   "code": "18",
+   "name_ar": "الحضارات",
+   "name_en": "Civilizations Museum",
+   "bus_type": "minibus",
+   "seats": 14,
+   "plate": "أ م 2682",
+   "driver": {
+    "name_ar": "خيري فرج",
+    "name_en": "Khairy Farag",
+    "phone": "01000004020"
+   },
+   "stops": [
+    {
+     "pickup_time": "07:35",
+     "name_ar": "متحف الحضارات",
+     "name_en": "National Museum of Egyptian Civilization"
+    },
+    {
+     "pickup_time": "07:45",
+     "name_ar": "الهضبة الوسطى",
+     "name_en": "El Hadaba El Wosta"
+    }
+   ]
+  },
+  {
+   "code": "19",
+   "name_ar": "المقطم",
+   "name_en": "El Mokattam",
+   "bus_type": "coaster",
+   "seats": 21,
+   "plate": "ج ص 1626",
+   "driver": {
+    "name_ar": "أسامة نجيب",
+    "name_en": "Osama Naguib",
+    "phone": "01000004021"
+   },
+   "stops": [
+    {
+     "pickup_time": "07:00",
+     "name_ar": "شارع صلاح الدين",
+     "name_en": "Salah El Din St."
+    },
+    {
+     "pickup_time": "07:05",
+     "name_ar": "جامعة MTI",
+     "name_en": "MTI University"
+    },
+    {
+     "pickup_time": "07:10",
+     "name_ar": "نادي إيزي سبورت",
+     "name_en": "Easy Sport club"
+    },
+    {
+     "pickup_time": "07:25",
+     "name_ar": "بنك QNB",
+     "name_en": "QNB bank"
+    },
+    {
+     "pickup_time": "07:32",
+     "name_ar": "كشري التحرير",
+     "name_en": "Koshary El Tahrir"
+    },
+    {
+     "pickup_time": "07:33",
+     "name_ar": "مسجد بلال",
+     "name_en": "Bilal Mosque"
+    },
+    {
+     "pickup_time": "07:35",
+     "name_ar": "نادي المقطم",
+     "name_en": "El Mokattam club"
+    },
+    {
+     "pickup_time": "07:40",
+     "name_ar": "أسماك الأندلس",
+     "name_en": "Asmak El Andalus"
+    },
+    {
+     "pickup_time": "07:42",
+     "name_ar": "مستورة",
+     "name_en": "Mastoura"
+    },
+    {
+     "pickup_time": "07:45",
+     "name_ar": "أولاد رجب",
+     "name_en": "Awlad Ragab"
+    },
+    {
+     "pickup_time": "07:50",
+     "name_ar": "كارفور حي الأسمرات",
+     "name_en": "Carrefour El Asmarat"
+    },
+    {
+     "pickup_time": "08:00",
+     "name_ar": "كوبري فريال عمارات الـ 4000",
+     "name_en": "Ferial bridge, the 4000 buildings"
+    }
+   ]
+  },
+  {
+   "code": "20",
+   "name_ar": "بنها – منيا القمح",
+   "name_en": "Banha – Minya El Qamh",
+   "bus_type": "coaster",
+   "seats": 21,
+   "plate": "ب ص 9965",
+   "driver": {
+    "name_ar": "صبحي دياب",
+    "name_en": "Sobhy Diab",
+    "phone": "01000004022"
+   },
+   "stops": [
+    {
+     "pickup_time": "07:00",
+     "name_ar": "بنها",
+     "name_en": "Banha"
+    },
+    {
+     "pickup_time": "07:15",
+     "name_ar": "أرض الفدان",
+     "name_en": "Ard El Faddan"
+    }
+   ]
+  },
+  {
+   "code": "21",
+   "name_ar": "حلوان",
+   "name_en": "Helwan",
+   "bus_type": "coaster",
+   "seats": 21,
+   "plate": "ب ص 9967",
+   "driver": {
+    "name_ar": "وجدي لبيب",
+    "name_en": "Wagdy Labib",
+    "phone": "01000004023"
+   },
+   "stops": [
+    {
+     "pickup_time": "07:00",
+     "name_ar": "موقف مايو",
+     "name_en": "Mayo bus stand"
+    },
+    {
+     "pickup_time": "07:10",
+     "name_ar": "وادي حوف",
+     "name_en": "Wadi Hof"
+    },
+    {
+     "pickup_time": "07:20",
+     "name_ar": "مدخل المعصرة",
+     "name_en": "El Maasara entrance"
+    },
+    {
+     "pickup_time": "07:30",
+     "name_ar": "شارع المعهد طرة",
+     "name_en": "El Maahad St., Tora"
+    }
+   ]
+  },
+  {
+   "code": "22",
+   "name_ar": "المعادي دائري",
+   "name_en": "Maadi Ring Road",
+   "bus_type": "coaster",
+   "seats": 21,
+   "plate": "ب ص 9973",
+   "driver": {
+    "name_ar": "عادل وهبة",
+    "name_en": "Adel Wahba",
+    "phone": "01000004024"
+   },
+   "stops": [
+    {
+     "pickup_time": "07:30",
+     "name_ar": "سلم أديداس",
+     "name_en": "Adidas footbridge"
+    },
+    {
+     "pickup_time": "07:45",
+     "name_ar": "سلم البارون",
+     "name_en": "El Baron footbridge"
+    }
+   ]
+  },
+  {
+   "code": "23",
+   "name_ar": "جسر السويس 2",
+   "name_en": "Gesr El Suez 2",
+   "bus_type": "minibus",
+   "seats": 14,
+   "plate": "ن ف د 7425",
+   "driver": {
+    "name_ar": "سمير ميخائيل",
+    "name_en": "Samir Mikhail",
+    "phone": "01000004025"
+   },
+   "stops": [
+    {
+     "pickup_time": "07:45",
+     "name_ar": "العرب – الجراج",
+     "name_en": "El Arab – the garage"
+    },
+    {
+     "pickup_time": "07:50",
+     "name_ar": "الأربعين",
+     "name_en": "El Arbaeen"
+    },
+    {
+     "pickup_time": "07:55",
+     "name_ar": "محطة هشام بركات",
+     "name_en": "Hisham Barakat station"
+    },
+    {
+     "pickup_time": "08:00",
+     "name_ar": "قباء",
+     "name_en": "Qobaa"
+    },
+    {
+     "pickup_time": "08:05",
+     "name_ar": "أول جمال",
+     "name_en": "Start of Gamal St."
+    }
+   ]
+  }
+ ]
+}

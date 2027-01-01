@@ -14,10 +14,11 @@ from app.modules.sos import service as sos_service
 OWNER_ID = str(uuid.uuid4())
 
 
-def _get_sos(monkeypatch, *, role: str, actor_id: str, rides: bool = False) -> dict:
+def _get_sos(monkeypatch, *, role: str, actor_id: str, rides: bool = False, crews: bool = False) -> dict:
     report = SimpleNamespace(raised_by_id=OWNER_ID, trip_id=str(uuid.uuid4()))
     monkeypatch.setattr(sos_service, "_load_report", AsyncMock(return_value=report))
     monkeypatch.setattr(sos_service, "_rides_today", AsyncMock(return_value=rides))
+    monkeypatch.setattr(sos_service, "_crews_trip", AsyncMock(return_value=crews))
     monkeypatch.setattr(
         sos_service, "serialize_sos", lambda _: {"raised_by": {"id": OWNER_ID, "phone": "0100"}}
     )
@@ -33,6 +34,12 @@ def test_sender_sees_own_sos(monkeypatch, role):
 def test_fellow_rider_sees_sos_without_phone(monkeypatch):
     data = _get_sos(monkeypatch, role="student", actor_id=str(uuid.uuid4()), rides=True)
     assert data["raised_by"]["phone"] == ""
+
+
+@pytest.mark.parametrize("role", ["driver", "supervisor"])
+def test_trip_crew_follows_a_rider_sos(monkeypatch, role):
+    data = _get_sos(monkeypatch, role=role, actor_id=str(uuid.uuid4()), crews=True)
+    assert data["raised_by"]["phone"] == "0100"
 
 
 @pytest.mark.parametrize("role", ["student", "employee", "driver", "supervisor"])

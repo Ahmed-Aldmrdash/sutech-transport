@@ -926,25 +926,15 @@ async def create_subscription(session: AsyncSession, user_id: uuid.UUID, body: S
         term_id=term.id,
         line_id=body.line_id,
         stop_id=body.stop_id,
-        status=SubscriptionStatus.payment_review if is_free_employee else SubscriptionStatus.reserved,
+        # Ahmed, 22 Dec: an employee's subscription is free and active at once (no payment, no office review).
+        status=SubscriptionStatus.active if is_free_employee else SubscriptionStatus.reserved,
         price_piasters=0 if is_free_employee else route.price,
         reserved_until=None if is_free_employee else utcnow() + HOLD_DURATION,
+        activated_at=utcnow() if is_free_employee else None,
         start_date=term.starts_on,
         end_date=term.ends_on,
     )
     session.add(s)
-    if is_free_employee:
-        # Employee subscriptions are free but still require office approval; no receipt is requested.
-        session.add(Payment(
-            subscription=s,
-            user_id=user_id,
-            method=PaymentMethod.card_at_office,
-            reference_number=f"EMPLOYEE-FREE-{uuid.uuid4().hex}",
-            amount_piasters=0,
-            paid_on=cairo_today(),
-            payer_name=account.name,
-            status=PaymentStatus.pending_review,
-        ))
     try:
         await session.commit()
     except IntegrityError:
@@ -1383,6 +1373,7 @@ async def verify_card_token(session: AsyncSession, token: str) -> dict:
         data = json.loads(payload)
         user_id, sub_id = uuid.UUID(data["sid"]), uuid.UUID(data["sub"])
         exp = int(data["exp"])
+        jti = str(data["jti"])
     except (ValueError, KeyError, InvalidSignature, binascii.Error, json.JSONDecodeError):
         raise err(400, "CARD_INVALID")
 
@@ -1397,7 +1388,7 @@ async def verify_card_token(session: AsyncSession, token: str) -> dict:
 
     eff = await get_effective_route(session, user_id)
     effective_line_id = eff[0] if eff else sub.line_id
-    return {"user_id": user_id, "subscription_id": sub_id, "line_id": effective_line_id}
+    return {"user_id": user_id, "subscription_id": sub_id, "line_id": effective_line_id, "jti": jti, "exp": exp}
 
 
 async def my_card(session: AsyncSession, user_id: uuid.UUID) -> dict:
@@ -1453,11 +1444,24 @@ async def paid_piasters(session: AsyncSession, sub: Subscription) -> int:
     return val or 0
 
 
+def _timeline_actor(by: "RequestActor") -> str:
+    """Map stored actors onto the contract's five: HSE is the safety desk, registration acts for the office."""
+    if by == RequestActor.hse:
+        return "safety"
+    return by.value if by.value in {"student", "guardian", "transport_office", "finance"} else "transport_office"
+
+
 async def request_out(session: AsyncSession, r: Request, lang: str = "ar") -> dict:
     timeline = [
-        {"status": e.status.value, "at": e.at, "by": e.by.value if e.by.value in {"student", "guardian", "transport_office", "finance", "safety"} else "transport_office", "note": e.note}
+        {"status": e.status.value, "at": e.at, "by": _timeline_actor(e.by), "note": e.note}
         for e in (r.events or [])
     ]
+    if not timeline:
+        # Rows created outside the request endpoints (seed, imports) have no events: the contract needs at least "submitted".
+        opened = r.status if r.status in {RequestStatus.submitted, RequestStatus.awaiting_guardian} else RequestStatus.submitted
+        timeline.append({"status": opened.value, "at": r.created_at, "by": "student", "note": None})
+        if r.status != opened:
+            timeline.append({"status": r.status.value, "at": r.updated_at or r.created_at, "by": "transport_office", "note": None})
     details: dict = {}
     if r.kind == RequestKind.change_line:
         sub = await session.get(Subscription, r.subscription_id) if r.subscription_id else None
@@ -1504,8 +1508,8 @@ async def request_out(session: AsyncSession, r: Request, lang: str = "ar") -> di
             "material": permit.get("material", r.description or "غير محدد"), "dimensions": permit.get("dimensions", r.model_dimensions or "غير محدد"),
             "purpose": permit.get("purpose", "other"), "purpose_other": permit.get("purpose_other"),
             "destination": permit.get("destination", "غير محدد"), "entry_date": permit.get("entry_date", r.starts_on or r.created_at.date()),
-            "entry_time": permit.get("entry_time", "00:00"), "exit_date": permit.get("exit_date", r.ends_on or r.created_at.date()),
-            "exit_time": permit.get("exit_time", "00:00"), "supervisor_name": permit.get("supervisor_name", "غير محدد"),
+            "entry_time": str(permit.get("entry_time", "00:00"))[:5], "exit_date": permit.get("exit_date", r.ends_on or r.created_at.date()),
+            "exit_time": str(permit.get("exit_time", "00:00"))[:5], "supervisor_name": permit.get("supervisor_name", "غير محدد"),
         }
     return {
         "request_id": str(r.id), "reference": r.reference, "status": r.status.value,
@@ -1706,7 +1710,7 @@ async def create_complaint(session: AsyncSession, user: CurrentUser, body: Compl
         raise err(422, "INVALID_DATES")
     if body.line_id and not await route_info(session, body.line_id):
         raise err(404, "LINE_NOT_FOUND")
-    await _assert_none_open(session, user.id, RequestKind.complaint)
+    # The contract lets a student file several complaints at once (only line change, refund and permit are one at a time).
 
     r = Request(
         reference=await _next_reference(session),
@@ -1744,7 +1748,7 @@ async def create_model_permit(session: AsyncSession, user: CurrentUser, body: Mo
         model_dimensions=body.dimensions,
         starts_on=body.entry_date,
         ends_on=body.exit_date,
-        permit_details=body.model_dump(),
+        permit_details=body.model_dump(mode="json"),
         status=RequestStatus.submitted,
     )
     _add_event(r, RequestStatus.submitted, RequestActor.student, user.id)
@@ -1881,13 +1885,8 @@ async def parent_decide(
         "notification.new",
         {"user_id": str(r.student_id), "kind": "request_update", "request_id": str(r.id)},
     )
-    return {
-        "approval": {
-            "student_id": str(r.student_id),
-            "request": await request_out(session, r, lang),
-            "can_change_until": _change_window_end(r),
-        }
-    }
+    # Contract (parent.approveRequest / refuseRequest): the request itself, as the student sees it.
+    return await request_out(session, r, lang)
 
 
 # ---- Office Requests Queue ----------------------------------------------------------------------
@@ -2033,6 +2032,11 @@ async def admin_get_request(session: AsyncSession, user: CurrentUser, request_id
     r = await _office_request(session, user, request_id)
     stu = await user_basic(session, r.student_id)
     sub = await session.get(Subscription, r.subscription_id) if r.subscription_id else None
+    if sub is None:
+        sub = await session.scalar(select(Subscription).where(Subscription.user_id == r.student_id)
+            .order_by(Subscription.created_at.desc()).limit(1))
+    sub_route = await route_info(session, sub.line_id) if sub else None
+    sub_line = {"line_id": str(sub.line_id), "code": sub_route.code, "name": sub_route.name} if sub and sub_route else None
     seats = None
     if r.kind == RequestKind.change_line and r.target_line_id:
         t = await route_info(session, r.target_line_id)
@@ -2052,8 +2056,8 @@ async def admin_get_request(session: AsyncSession, user: CurrentUser, request_id
     return {
         "request": await request_out(session, r, lang),
         "stage": _stage(r),
-        "student": {"student_id": str(r.student_id), **stu,
-            "subscription_status": sub.status.value if sub else None},
+        "student": {"student_id": str(r.student_id), **stu, "phone": stu["phone"] or "",
+            "line": sub_line, "subscription_status": sub.status.value if sub else None},
         "allowed_actions": _allowed_actions(r),
         "suggested_replies": SUGGESTED_REPLIES[r.language],
         "reply_language": r.language,

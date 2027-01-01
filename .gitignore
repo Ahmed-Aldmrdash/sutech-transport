@@ -6,3 +6,6 @@ venv/
 
 # Local secrets
 .env
+
+# Receipts and attachments the local backend stores (UPLOAD_DIR)
+mohamed-ali/backend/uploads/

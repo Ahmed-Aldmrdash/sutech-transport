@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.auth.models import Account
 from app.modules.stats.models import WATCHLIST_LIMIT, SgWatchEntry
-from app.modules.stats.schemas import WatchedStudent, WatchItem, WatchlistResponse
+from app.modules.stats.schemas import WatchedStudent, WatchLine, WatchItem, WatchlistResponse
 
 CAIRO = ZoneInfo("Africa/Cairo")
 MAX_DAYS_BACK = 31
@@ -29,6 +29,8 @@ class RiderStatus:
 
     status: str
     line: str | None = None
+    line_id: uuid.UUID | None = None
+    line_name: str | None = None
     stop_name: str | None = None
     pickup_time: time | None = None
     boarded_at: datetime | None = None
@@ -76,7 +78,10 @@ class WatchlistService:
                 WatchItem(
                     student=WatchedStudent(
                         student_id=acc.id, identifier=acc.identifier, name=acc.name,
-                        line=rs.line, stop_name=rs.stop_name, pickup_time=rs.pickup_time,
+                        line=WatchLine(line_id=rs.line_id, code=rs.line, name=rs.line_name or rs.line)
+                        if rs.line and rs.line_id else None,
+                        stop_name=rs.stop_name,
+                        pickup_time=rs.pickup_time.strftime("%H:%M") if rs.pickup_time else None,
                     ),
                     status=rs.status,  # type: ignore[arg-type]
                     boarded_at=rs.boarded_at, checked_out_at=rs.checked_out_at,

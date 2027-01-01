@@ -1,7 +1,10 @@
 from __future__ import annotations
 
 import asyncio
+import json
+import os
 import uuid
+from pathlib import Path
 from datetime import date, datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo
 
@@ -30,6 +33,33 @@ from app.modules.subscriptions.router import (
 from app.modules.assistant.models import ChatHistory
 
 UTC = timezone.utc
+LEGACY_IDENTIFIERS = {"SG-1001": "SGO-1001", "EMP-1001": "EMP-2001"}
+# The university's real routes (25 lines, 171 stops) with the regular Abu El Hol bus and driver of each.
+ROUTES = json.loads((Path(__file__).parent / "data" / "lines_and_stops.json").read_text(encoding="utf-8"))
+MAIN_LINE = "7"  # the demo students ride line 7, like the front end's demo data
+BUS_TYPES = {"minibus": BusType.minibus, "midibus": BusType.midibus, "coaster": BusType.coaster, "large_bus": BusType.large_bus}
+
+
+# A 1x1 PNG so the finance desk can open the demo receipt (the files endpoint serves UPLOAD_DIR/<key>).
+DEMO_RECEIPT_PNG = bytes.fromhex(
+    "89504e470d0a1a0a0000000d4948445200000001000000010806000000"
+    "1f15c4890000000d49444154789c6360f8cfc0f01f0005000201e2d4c6a80000000049454e44ae426082"
+)
+DEMO_RECEIPT_KEY = "d3e0c0de5eed00000000000000000001.png"
+
+
+def write_demo_receipt() -> str:
+    from app.modules.subscriptions.router import UPLOAD_DIR
+
+    os.makedirs(UPLOAD_DIR, exist_ok=True)
+    with open(os.path.join(UPLOAD_DIR, DEMO_RECEIPT_KEY), "wb") as handle:
+        handle.write(DEMO_RECEIPT_PNG)
+    return DEMO_RECEIPT_KEY
+
+
+def hm(value: str) -> time:
+    hours, minutes = value.split(":")
+    return time(int(hours), int(minutes))
 TODAY = datetime.now(ZoneInfo("Africa/Cairo")).date()
 
 ACCOUNTS = [
@@ -41,13 +71,13 @@ ACCOUNTS = [
     dict(identifier="FIN-1001", phone="01000003102", name="Finance User", name_ar="مسؤول الحسابات", role="finance", is_active=True),
     dict(identifier="CLN-1001", phone="01000003106", name="Clinic Office", name_ar="مكتب العيادة", role="clinic", is_active=True),
     dict(identifier="STA-1001", phone="01000003107", name="Student Affairs Office", name_ar="شؤون الطلاب", role="student_affairs", is_active=True),
-    dict(identifier="SG-1001", phone="01000003108", name="Secretary General Office", name_ar="مكتب الأمين العام", role="secretary_general", is_active=True),
+    dict(identifier="SGO-1001", phone="01000003108", name="Secretary General Office", name_ar="مكتب الأمين العام", role="secretary_general", is_active=True),
     dict(identifier="BUS-1001", phone="01000003105", name="Abu El Hol Company", name_ar="شركة أبو الهول", role="bus_company", is_active=True),
     dict(identifier="DRV-1001", phone="01000004008", name="Kamal Ezzat", name_ar="كمال عزت", role="driver", is_active=True),
     dict(identifier="SUP-1001", phone="01000004009", name="Nour Adel", name_ar="نور عادل", role="supervisor", is_active=True),
     dict(identifier="HSE-1001", phone="01000003103", name="HSE Office", name_ar="مكتب السلامة والصحة المهنية", role="hse", is_active=True),
     dict(identifier="REG-1001", phone="01000003104", name="Registration Office", name_ar="مكتب التسجيل", role="registration", is_active=True),
-    dict(identifier="EMP-1001", phone="01000002001", name="University Employee", name_ar="موظف الجامعة", role="employee", is_active=True),
+    dict(identifier="EMP-2001", phone="01000003201", name="University Employee", name_ar="موظف الجامعة", role="employee", is_active=True),
 ]
 
 async def upsert(session, model, lookup: dict, values: dict):
@@ -69,6 +99,14 @@ async def main() -> None:
 
     now = datetime.now(UTC)
     async with SessionFactory() as session:
+        # Older seeds used other demo IDs; rename them so a re-seed keeps one account per role.
+        for legacy, current in LEGACY_IDENTIFIERS.items():
+            row = await session.scalar(select(Account).filter_by(identifier_key=normalize_identifier(legacy)).limit(1))
+            if row is not None:
+                row.identifier = current
+                row.identifier_key = normalize_identifier(current)
+        await session.flush()
+
         accounts = {}
         for data in ACCOUNTS:
             key = normalize_identifier(data["identifier"])
@@ -81,32 +119,61 @@ async def main() -> None:
             await upsert(session, GuardianStudentLink,
                          {"guardian_account_id": parent.id, "student_account_id": student.id}, {})
 
-        line = await upsert(session, Line, {"code": "DEMO-01"}, {
-            "ar_name": "خط الجامعة التجريبي", "en_name": "Demo University Line",
-            "price_piasters": 1_500_000, "bus_type": BusType.coaster,
-            "total_seats": 21, "is_active": True,
-        })
-        stop1 = await upsert(session, Stop, {"line_id": line.id, "stop_order": 1}, {
-            "ar_name": "ميدان التجربة", "en_name": "Demo Square", "pickup_time": time(7, 30),
-            "lat": 30.0444, "lng": 31.2357,
-        })
-        stop2 = await upsert(session, Stop, {"line_id": line.id, "stop_order": 2}, {
-            "ar_name": "بوابة الجامعة", "en_name": "University Gate", "pickup_time": time(8, 20),
-            "lat": 30.0131, "lng": 31.2785,
-        })
+        # Older seeds linked DRV-1001 to another driver row; a driver account has one driver row.
+        for old in await session.scalars(select(Driver).where(Driver.user_id == accounts["DRV-1001"].id)):
+            if old.license_number != f"LINE-{MAIN_LINE}-LIC":
+                old.user_id = None
+        await session.flush()
 
-        driver = await upsert(session, Driver, {"license_number": "DEMO-LIC-1001"}, {
-            "user_id": accounts["DRV-1001"].id, "full_name": "كمال عزت", "name_ar":"كمال عزت", "name_en":"Kamal Ezzat",
-            "phone_number": "01000004008", "license_expires_on":TODAY+timedelta(days=365), "is_active": True,
-        })
-        bus = await upsert(session, Bus, {"bus_code": "DEMO-BUS-01"}, {
-            "plate_number": "س و ت 1001", "bus_type": BusType.coaster, "capacity": 21,
-            "owner": BusOwner.university, "default_driver_id": driver.id, "gps_device_id": "DEMO-GPS-01",
-            "is_active": True, "is_spare": False,
-        })
-        company_driver = await upsert(session, Driver, {"license_number":"DEMO-LIC-2001"}, {
+        lines: dict[str, Line] = {}
+        line_stops: dict[str, list[Stop]] = {}
+        line_buses: dict[str, Bus] = {}
+        line_drivers: dict[str, Driver] = {}
+        for index, route in enumerate(ROUTES["lines"], start=1):
+            bus_type = BUS_TYPES[route["bus_type"]]
+            row = await upsert(session, Line, {"code": route["code"]}, {
+                "ar_name": route["name_ar"], "en_name": route["name_en"],
+                "price_piasters": ROUTES["price_piasters"], "bus_type": bus_type,
+                "total_seats": route["seats"], "is_active": True,
+            })
+            stops = []
+            for order, stop in enumerate(route["stops"], start=1):
+                stops.append(await upsert(session, Stop, {"line_id": row.id, "stop_order": order}, {
+                    "ar_name": stop["name_ar"], "en_name": stop["name_en"], "pickup_time": hm(stop["pickup_time"]),
+                }))
+            is_main = route["code"] == MAIN_LINE
+            driver_row = await upsert(session, Driver, {"license_number": f"LINE-{route['code']}-LIC"}, {
+                "user_id": accounts["DRV-1001"].id if is_main else None,
+                "full_name": route["driver"]["name_ar"], "name_ar": route["driver"]["name_ar"],
+                "name_en": route["driver"]["name_en"], "phone_number": route["driver"]["phone"],
+                "license_expires_on": TODAY + timedelta(days=365), "is_active": True,
+            })
+            bus_row = await upsert(session, Bus, {"bus_code": f"LINE-{route['code']}-BUS"}, {
+                "plate_number": route["plate"], "bus_type": bus_type, "capacity": route["seats"],
+                "owner": BusOwner.abu_el_hol, "default_driver_id": driver_row.id,
+                "gps_device_id": f"GPS-LINE-{route['code']}", "is_active": True, "is_spare": False,
+            })
+            await upsert(session, LineAssignment, {"line_id": row.id, "bus_id": bus_row.id}, {
+                "driver_id": driver_row.id, "is_active": True, "starts_on": TODAY - timedelta(days=30),
+                "supervisor_user_id": accounts["SUP-1001"].id if is_main else None,
+            })
+            lines[route["code"]], line_stops[route["code"]] = row, stops
+            line_buses[route["code"]], line_drivers[route["code"]] = bus_row, driver_row
+
+        # Lines from older seeds (DEMO-01 to DEMO-23) stay in the database but leave the directory.
+        for old_line in await session.scalars(select(Line).where(Line.code.like("DEMO-%"))):
+            old_line.is_active = False
+        await session.execute(
+            LineAssignment.__table__.update()
+            .where(LineAssignment.line_id.in_(select(Line.id).where(Line.code.like("DEMO-%"))))
+            .values(is_active=False)
+        )
+
+        line, bus, driver = lines[MAIN_LINE], line_buses[MAIN_LINE], line_drivers[MAIN_LINE]
+        stop1, stop2 = line_stops[MAIN_LINE][0], line_stops[MAIN_LINE][3]
+        await upsert(session, Driver, {"license_number":"DEMO-LIC-2001"}, {
             "company_account_id":accounts["BUS-1001"].id,"full_name":"Mahmoud Nabil",
-            "name_ar":"محمود نبيل","name_en":"Mahmoud Nabil","phone_number":"01000004010",
+            "name_ar":"محمود نبيل","name_en":"Mahmoud Nabil","phone_number":"01000004030",
             "license_expires_on":TODAY+timedelta(days=300),"is_active":True,
         })
         await upsert(session, Bus, {"bus_code":"DEMO-BUS-COMPANY-01"}, {
@@ -114,39 +181,6 @@ async def main() -> None:
             "owner":BusOwner.abu_el_hol,"default_driver_id":None,
             "gps_device_id":"DEMO-GPS-COMPANY-01","is_active":True,"is_spare":True,
         })
-        await upsert(session, LineAssignment, {"line_id": line.id, "bus_id": bus.id}, {
-            "driver_id": driver.id, "is_active": True,
-        })
-
-        # Fill the demo transport directory with predictable, explicitly synthetic routes.
-        for index in range(2, 24):
-            code = f"DEMO-{index:02d}"
-            demo_line = await upsert(session, Line, {"code": code}, {
-                "ar_name": f"خط تجريبي {index:02d}", "en_name": f"Demo University Line {index:02d}",
-                "price_piasters": 1_500_000, "bus_type": BusType.coaster,
-                "total_seats": 21, "is_active": True,
-            })
-            await upsert(session, Stop, {"line_id": demo_line.id, "stop_order": 1}, {
-                "ar_name": f"نقطة تجريبية {index:02d}", "en_name": f"Demo Stop {index:02d}",
-                "pickup_time": time(7, 30), "lat": 30.0444 + index / 10000, "lng": 31.2357,
-            })
-            await upsert(session, Stop, {"line_id": demo_line.id, "stop_order": 2}, {
-                "ar_name": "بوابة الجامعة", "en_name": "University Gate", "pickup_time": time(8, 20),
-                "lat": 30.0131, "lng": 31.2785,
-            })
-            demo_driver = await upsert(session, Driver, {"license_number": f"DEMO-LIC-{index:04d}"}, {
-                "user_id": None, "full_name": f"Demo Driver {index:02d}", "name_ar": f"سائق تجريبي {index:02d}",
-                "name_en": f"Demo Driver {index:02d}", "phone_number": f"01000005{index:03d}",
-                "license_expires_on": TODAY + timedelta(days=365), "is_active": True,
-            })
-            demo_bus = await upsert(session, Bus, {"bus_code": f"{code}-BUS"}, {
-                "plate_number": f"DEMO {index:02d}", "bus_type": BusType.coaster, "capacity": 21,
-                "owner": BusOwner.university, "default_driver_id": demo_driver.id,
-                "gps_device_id": f"{code}-GPS", "is_active": True, "is_spare": False,
-            })
-            await upsert(session, LineAssignment, {"line_id": demo_line.id, "bus_id": demo_bus.id}, {
-                "driver_id": demo_driver.id, "is_active": True,
-            })
 
         term = await upsert(session, Term, {"name": "Demo Academic Term"}, {
             "starts_on": TODAY - timedelta(days=30), "ends_on": TODAY + timedelta(days=120), "is_current": True,
@@ -178,13 +212,13 @@ async def main() -> None:
                     "subscription_id": sub.id, "user_id": student.id, "method": PaymentMethod.bank_deposit,
                     "amount_piasters": line.price_piasters, "paid_on": TODAY,
                     "payer_name": student.name, "status": PaymentStatus.pending_review,
-                    "file_name": "demo-receipt.png", "file_content_type": "image/png", "file_size_bytes": 128,
-                    "file_storage_key": "demo/demo-receipt.png",
+                    "file_name": "demo-receipt.png", "file_content_type": "image/png",
+                    "file_size_bytes": len(DEMO_RECEIPT_PNG), "file_storage_key": write_demo_receipt(),
                 })
 
         trip = await upsert(session, Trip, {
             "line_id": line.id, "bus_id": bus.id, "direction": TripDirection.outbound, "service_date": TODAY,
-        }, {"driver_id": driver.id, "status": TripStatus.in_progress, "departure_time": time(7, 30), "started_at": now - timedelta(minutes=35)})
+        }, {"driver_id": driver.id, "supervisor_user_id": accounts["SUP-1001"].id, "status": TripStatus.in_progress, "departure_time": time(7, 30), "started_at": now - timedelta(minutes=35)})
         await upsert(session, TripRider, {"trip_id": trip.id, "student_id": students[0].id}, {
             "stop_id": stop1.id, "state": RiderState.boarded, "boarded_at": now - timedelta(minutes=30),
         })
