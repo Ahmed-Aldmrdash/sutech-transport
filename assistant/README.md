@@ -31,6 +31,7 @@ python -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 cp .env.example .env             # put your GEMINI_API_KEY in .env
+python check_kb_sync.py          # verify knowledge.md and chunks.jsonl match (--sync propagates route time edits)
 python build_index.py            # once, and again whenever the knowledge changes
 python search.py                 # chat in the terminal (--debug shows the pieces found)
 uvicorn app:app --reload --port 8001   # the server (port 8000 is the main backend). For the local chat page at
@@ -38,18 +39,19 @@ uvicorn app:app --reload --port 8001   # the server (port 8000 is the main backe
 ```
 
 `python search.py --models` lists the Gemini models your key can use. `python test_bot.py` runs
-the 100-question evaluation set.
+the 106-question evaluation set (100 standalone + 6 multi-turn follow-up questions) and writes `results.csv`.
 
 ## Files
 
 | File | What it does |
 | --- | --- |
-| `app.py` | FastAPI server: `POST /chat`, `GET /health`, and the chat page at `/` |
-| `chat.html` | A simple chat page to try the assistant in the browser |
-| `search.py` | Retrieval + answer, also a terminal chat |
-| `build_index.py` | Builds the vector index |
-| `common.py` | Shared settings and the embedding call |
-| `test_bot.py` | 100 real questions to measure answer quality |
+| `app.py` | FastAPI server: `POST /chat`, `POST /reload`, `GET /health`, and the chat page at `/` |
+| `chat.html` | A simple chat page to try the assistant in the browser (10-turn / 5-question history) |
+| `search.py` | Retrieval + answer + caching, also a terminal chat |
+| `check_kb_sync.py` | Verifies (and `--sync` updates) `knowledge.md` ↔ `chunks.jsonl` stop-by-stop |
+| `build_index.py` | Verifies KB sync, then builds the vector index |
+| `common.py` | Shared settings and bounded-timeout embedding call |
+| `test_bot.py` | 106 evaluation questions (100 standalone + 6 follow-up) and `results.csv` |
 | `data/` | The knowledge base and its pieces |
 
 The API key lives only in `.env`, which is never committed.

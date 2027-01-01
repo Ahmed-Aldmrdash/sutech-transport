@@ -727,7 +727,7 @@ Nov 16, 2026 · @Ahmed Aldmrdash
 
 | Method | Path | مين | إيه |
 |---|---|---|---|
-| POST | `/assistant/ask` | student | `{question, history[]}` (السؤال لحد 500 حرف، وآخر 6 رسايل بالكتير `{role, text}` و role يا `user` يا `assistant`) ← `{answer, sources[], needs_office}`. بيجاوب من مستندات النقل بتاعة الجامعة بس، وبلغة السؤال. `needs_office: true` لما ميكونش عنده إجابة (الأبلكيشن بيعرض تليفون المكتب). الحد 20 سؤال في الدقيقة (429 `RATE_LIMITED`). ده service فريق الـ AI ورا طبقة `ask_llm` الواحدة. |
+| POST | `/assistant/ask` | student | `{question, history[]}` (السؤال لحد 500 حرف، وآخر 10 رسايل بالكتير — 5 أسئلة وردودها — `{role, text}` و role يا `user` يا `assistant`) ← `{answer, sources[], needs_office}`. بيجاوب من مستندات النقل بتاعة الجامعة بس، وبلغة السؤال. `needs_office: true` لما ميكونش عنده إجابة (الأبلكيشن بيعرض تليفون المكتب). الحد 20 سؤال في الدقيقة (429 `RATE_LIMITED`). ده service فريق الـ AI ورا طبقة `ask_llm` الواحدة. |
 
 **7. رقم النجدة.** أرقام الاستغاثة فيها النجدة **122**. رقم ثابت في الأبلكيشن، ملوش دعوة بالباك.
 

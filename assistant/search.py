@@ -21,7 +21,14 @@ import numpy as np
 from google import genai
 from google.genai import types
 
-from common import CHUNKS_FILE, INDEX_FILE, embed, get_client  # common.py also loads .env
+from common import (  # common.py also loads .env
+    CHUNKS_FILE,
+    INDEX_FILE,
+    QUERY_EMBED_RETRY_WAITS,
+    embed,
+    get_client,
+    is_transient_error,
+)
 
 try:
     sys.stdout.reconfigure(encoding="utf-8")  # avoid crashes on Arabic in the Windows terminal
@@ -108,27 +115,95 @@ def load_data():
     return rows, idx["vectors"], [str(x) for x in idx["ids"]]
 
 
-_FOLLOWUP_RE = re.compile(
-    r"(?:^\s*(?:و|وب|وط|طب\b|طيب\b|قولهم|قولها|قول\s+مواعيد|تقدر\s+تقول|إيه\s+هما|ايه\s+هما|ما\s+هي|كام\s+محط|كم\s+محط|"
-    r"and\b|what\s+about\b|how\s+about\b|list\s+them\b|how\s+many\s+stops?\b|what\s+are\s+they\b|their\s+times?\b|where\s+is\s+that\b))"
-    r"|(?:مواعيدهم|محطاته|محطاتها|مواعيده|مواعيدها|ليهم|لهم|قولهم|تقولهم|\bthem\b|\btheir\b|\bits\b|\bthat\s+office\b|\bthat\s+line\b|\bthat\s+route\b)",
+# Arabic prefix 'و' is a conjunction ONLY when followed by whitespace or attached to known question/pronoun words
+# (never root words starting with و such as "واي فاي", "وقت", "وصال", "وادي", "ولي الأمر", "وصول").
+_AR_PREFIX_FOLLOWUP_RE = re.compile(
+    r"^(?:طب\b|طيب\b|و\s+\S|"
+    r"وبكام\b|وبكم\b|وسعره|وسعرها|ومواعيد|ومحطات|وفين\b|واين\b|وامتي\b|ومتي\b|"
+    r"وازاي\b|وكيف\b|وكام\b|وكم\b|وهل\b|ولو\b|وطب\b|وطيب\b|"
+    r"وده\b|ودي\b|ودول\b|وهو\b|وهي\b|وهم\b|وهما\b|وبالنسبه\b|"
+    r"والسعر\b|والعوده\b|والرجوع\b|والمواعيد\b|والمحطات\b)"
+)
+_EN_PREFIX_FOLLOWUP_RE = re.compile(
+    r"^(?:and\b|what\s+about\b|how\s+about\b|also\b|what\s+if\b|then\s+\w)",
+    re.I,
+)
+# Anaphoric verbs/pronouns pointing back to the previous turn's entity
+_AR_ANAPHORA_RE = re.compile(
+    r"(?:\b(?:قولهم|قولها|قوله|تقولهم|تقولها|اذكرهم|اذكرها|اكتبهم|اكتبها|اعرضهم|اعرضها|"
+    r"محطاته|محطاتها|مواعيده|مواعيدها|مواعيدهم|سعره|سعرها|رسومه|اشتراكه|رقمه|رقمها|عددهم|عدده|ليهم|لهم)\b|"
+    r"قول\s+(?:مواعيد|محطات|المواعيد|المحطات)|"
+    r"\b(?:المكتب|الخط|المحطه|المكان|الفرع)\s+(?:ده|دي)\b|"
+    r"\b(?:هذا\s+(?:المكتب|الخط)|هذه\s+المحطه|تلك\s+المحطات)\b|"
+    r"^(?:فين\s+(?:ده|دي|هو|هي)|مكانه\s+فين|مكانها\s+فين|اروحله\s+ازاي)$)"
+)
+_EN_ANAPHORA_RE = re.compile(
+    r"(?:^(?:list\s+them|name\s+them|show\s+them|what\s+are\s+they|which\s+ones|where\s+is\s+it|how\s+much\s+is\s+it)\b|"
+    r"\blist\s+them\b|"
+    r"\b(?:that|this)\s+(?:office|room|line|route|stop|bus)\b|"
+    r"\bits\s+(?:stops?|times?|schedule|price|fee|cost|number|location)\b|"
+    r"\btheir\s+(?:times?|schedule|stops?|names?|order|locations?)\b)",
+    re.I,
+)
+# Short elliptical questions asking for an attribute (times, stops, count, price, line number) without naming
+# WHICH route/campus entity they refer to (e.g. "المواعيد إيه؟", "كام محطة؟", "بكام؟", "how many stops?").
+_EXPLICIT_SCOPE_RE = re.compile(
+    r"\b(?:الجامعه|الباصات|الحافلات|الاشتراك|الاسترداد|التسجيل|التطبيق|السواق|المشرف|"
+    r"خط\s+\S+|خطوط|باص\s+\S+|مدينه|التجمع|الرحاب|الشروق|مدينتي|العبور|المعادي|الهرم|اكتوبر|حلوان|المقطم|الاسماعيليه|السويس|العاشر|الزقازيق|بنها|الجيزه|العباسيه|رمسيس|روكسي|"
+    r"university|campus|buses|all\s+lines|all\s+routes|subscription|refund|driver|supervisor|"
+    r"line\s+\w+|route\s+\w+|shorouk|rehab|maadi|haram|october|helwan|mokattam|ismailia|suez|obour|madinaty|heliopolis|nasr\s+city|new\s+cairo|tagamoa)\b",
+    re.I,
+)
+_AR_ELLIPTICAL_RE = re.compile(
+    r"^(?:"
+    r"(?:كام|كم)\s+(?:محطه|نقطه|عدد\s+المحطات)(?:\s+اصلا|\s+فيها|\s+فيه)?|"
+    r"عدد\s+المحطات(?:\s+كام|\s+كم|\s+ايه)?|كام\s+عددهم|عددهم\s+كام|"
+    r"المحطات|المحطات\s+ايه|ايه\s+المحطات|ايه\s+هي\s+المحطات|ما\s+هي\s+المحطات|"
+    r"المواعيد|المواعيد\s+ايه|ايه\s+المواعيد|ايه\s+هي\s+المواعيد|ما\s+هي\s+المواعيد|المواعيد\s+كام|امتي\s+المواعيد|"
+    r"مواعيد\s+(?:الركوب|الوصول|المحطات)(?:\s+ايه|\s+كام|\s+امتي)?|"
+    r"بالمواعيد|بكام|بكم|رقم\s+الخط(?:\s+كام|\s+ايه)?|"
+    r"ايه\s+هما|ما\s+هي|بيقف\s+فين|بيعدي\s+علي\s+ايه|بيمر\s+علي\s+ايه|"
+    r"الساعه\s+كام|بيتحرك\s+(?:امتي|الساعه\s+كام)|بيطلع\s+(?:امتي|الساعه\s+كام)"
+    r")$"
+)
+_EN_ELLIPTICAL_RE = re.compile(
+    r"^(?:"
+    r"how\s+many\s+stops(?:\s+are\s+there|\s+does\s+it\s+have)?|number\s+of\s+stops|"
+    r"(?:what\s+are\s+)?(?:the\s+)?(?:stops|pickup\s+stops|morning\s+stops)|which\s+stops|"
+    r"(?:what\s+are\s+)?(?:the\s+)?(?:times|pickup\s+times|morning\s+times|schedule)|what\s+times|"
+    r"when\s+does\s+it\s+(?:leave|start|depart|arrive)|what\s+time\s+does\s+it\s+(?:leave|start|depart|arrive)|"
+    r"where\s+does\s+it\s+stop|how\s+much|(?:what|which)\s+line\s+number"
+    r")$",
     re.I,
 )
 
 
 def is_followup_question(question: str) -> bool:
-    """True only when the question actually references an earlier turn (pronoun/continuation/fragment),
-    so standalone short questions like 'ينفع أجيب قطة في الباص؟' are NOT polluted by previous topics."""
-    q = question.strip()
-    if not q or len(q) >= 80:
+    """True only when the question references or depends on an earlier turn (conjunction pivot,
+    anaphoric pronoun, or elliptical attribute question like 'المواعيد إيه؟' / 'كام محطة؟'),
+    so standalone short questions like 'واي فاي موجود؟', 'وقت التحرك إمتى؟', or 'ينفع أجيب قطة في الباص؟'
+    are never polluted by previous topics."""
+    q_raw = question.strip()
+    if not q_raw or len(q_raw) >= 80:
         return False
-    return bool(_FOLLOWUP_RE.search(q))
+    qn = _norm_cache_key(q_raw)
+    if not qn:
+        return False
+    if _AR_PREFIX_FOLLOWUP_RE.search(qn) or _EN_PREFIX_FOLLOWUP_RE.search(qn):
+        return True
+    if _AR_ANAPHORA_RE.search(qn) or _EN_ANAPHORA_RE.search(qn):
+        return True
+    if not _EXPLICIT_SCOPE_RE.search(qn):
+        if _AR_ELLIPTICAL_RE.search(qn) or _EN_ELLIPTICAL_RE.search(qn):
+            return True
+    return False
 
 
 def search_text(question, history=None):
-    """The text we embed to find chunks. Only genuine follow-up questions ('قولهم', 'وبكام؟', 'كام محطة؟',
-    'طب مدينة نصر', 'how many stops?', 'list them') are searched together with the immediate previous turn
-    so standalone short questions (e.g. 'ينفع أجيب قطة في الباص؟') are not polluted by earlier topics."""
+    """The text we embed to find chunks. Only genuine follow-up questions ('قولهم', 'المواعيد إيه؟',
+    'وبكام؟', 'كام محطة؟', 'طب مدينة نصر', 'how many stops?', 'list them') are searched together with
+    the immediate previous turn so standalone short questions ('واي فاي موجود؟', 'وقت التحرك إمتى؟',
+    'ينفع أجيب قطة في الباص؟') are not polluted by earlier topics."""
     if history and is_followup_question(question):
         recent = history[-5:]
         selected = recent[-2:]
@@ -167,14 +242,14 @@ def clear_caches():
         _ANSWER_CACHE.clear()
 
 
-def _cached_query_embed(query_text: str) -> np.ndarray:
+def _cached_query_embed(query_text: str, deadline: float | None = None) -> np.ndarray:
     key = _norm_cache_key(query_text)
     with _CACHE_LOCK:
         vec = _EMBED_CACHE.get(key)
         if vec is not None:
             _EMBED_CACHE.move_to_end(key)
             return vec
-    vec = embed([query_text], "RETRIEVAL_QUERY")[0]
+    vec = embed([query_text], "RETRIEVAL_QUERY", deadline=deadline)[0]
     with _CACHE_LOCK:
         _EMBED_CACHE[key] = vec
         _EMBED_CACHE.move_to_end(key)
@@ -183,9 +258,9 @@ def _cached_query_embed(query_text: str) -> np.ndarray:
     return vec
 
 
-def retrieve(question, rows, vectors, ids, history=None):
+def retrieve(question, rows, vectors, ids, history=None, deadline: float | None = None):
     """Top chunks for the question, in the question's language (ar/en versions count once)."""
-    scores = vectors @ _cached_query_embed(search_text(question, history))
+    scores = vectors @ _cached_query_embed(search_text(question, history), deadline=deadline)
     lang = "ar" if is_arabic(question) else "en"
     picked, seen, route_count = [], set(), 0
     for i in np.argsort(-scores):
@@ -223,15 +298,19 @@ def language_hint(question):
             "If it is Arabic written in Latin letters (Franco), reply in clear, polite Modern Standard Arabic (العربية الفصحى السلسة) in Arabic script.\n\n")
 
 
-RETRY_WAITS_429 = (3, 5, 8)    # total sleep <= 16s (< 20s, fits inside backend 25s timeout)
-RETRY_WAITS_OTHER = (1, 2, 4)  # total sleep <= 7s
+# End-to-end budget for one /chat request (embed + generate combined) so total elapsed time stays
+# safely under the backend gateway's 25s timeout. Static worst-case sleep: (2+4) + (2+4+6) = 18s < 20s.
+REQUEST_BUDGET_SECONDS = 18.0
+RETRY_WAITS_429 = (2, 4, 6)    # max sleep = 12s (combined with QUERY_EMBED_RETRY_WAITS 6s => 18s < 20s)
+RETRY_WAITS_OTHER = (1, 2, 4)  # max sleep = 7s
 
 
-def generate_answer(question, picked, history=None, student_context=None):
+def generate_answer(question, picked, history=None, student_context=None, deadline: float | None = None):
     """Ask Gemini to answer from the chunks. Returns (answer_text, [used chunk ids], needs_office, raw_hallucinated_contacts).
 
     history: the last turns [{"role": "user"|"assistant", "text": ...}], so follow-up questions make sense.
     student_context: the logged-in student's own data, built by the backend (see format_student_data).
+    deadline: optional time.monotonic() timestamp shared with embed() so total wait never exceeds budget.
     Raises an exception if the Gemini call fails (the caller decides what to show).
     """
     info = "\n\n".join(
@@ -256,10 +335,14 @@ def generate_answer(question, picked, history=None, student_context=None):
             last_error = e
             msg = str(e)
             is_429 = "429" in msg or "RESOURCE_EXHAUSTED" in msg
-            is_transient = is_429 or "503" in msg or "UNAVAILABLE" in msg or isinstance(e, OSError)
-            if attempt < max_attempts - 1 and is_transient:
-                wait = (RETRY_WAITS_429 if is_429 else RETRY_WAITS_OTHER)[attempt]
-                print(f"  generate failed ({type(e).__name__}); retrying in {wait}s...")
+            if attempt < max_attempts - 1 and is_transient_error(e):
+                wait = float((RETRY_WAITS_429 if is_429 else RETRY_WAITS_OTHER)[attempt])
+                if deadline is not None:
+                    remaining = deadline - time.monotonic()
+                    if remaining <= 1.5:
+                        break
+                    wait = min(wait, remaining - 1.5)
+                print(f"  generate failed ({type(e).__name__}); retrying in {wait:.1f}s...")
                 time.sleep(wait)
                 continue
             raise
@@ -389,8 +472,9 @@ def ask(question, rows, vectors, ids, history=None, student_context=None):
                 _ANSWER_CACHE.move_to_end(cache_key)
                 return {**cached, "sources": list(cached["sources"])}
 
-    picked = retrieve(question, rows, vectors, ids, history)
-    gen = generate_answer(question, picked, history, student_context)
+    deadline = time.monotonic() + REQUEST_BUDGET_SECONDS
+    picked = retrieve(question, rows, vectors, ids, history, deadline=deadline)
+    gen = generate_answer(question, picked, history, student_context, deadline=deadline)
     answer, used, needs_office = gen[0], gen[1], gen[2]
     hallucinated_contacts = gen[3] if len(gen) > 3 else []
     result = {

@@ -1,4 +1,4 @@
-"""SUTech Transport assistant API.
+r"""SUTech Transport assistant API.
 
 firstly write in terminal ->  open file Assistant -> 1- cd sutech-transport  2- cd assistant 
 
@@ -141,4 +141,9 @@ def chat_endpoint(request: ChatRequest, x_internal_api_key: str | None = Header(
         print(f"[chat error] {type(e).__name__}: {e}")  # details stay in the server log only
         raise HTTPException(status_code=503, detail="The assistant is not available right now.")
 
-    return ChatResponse(response=result["answer"], **result)
+    return ChatResponse(
+        answer=result["answer"],
+        sources=result["sources"],
+        needs_office=result["needs_office"],
+        response=result["answer"],
+    )

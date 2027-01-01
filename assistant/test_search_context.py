@@ -1,13 +1,87 @@
-"""Local regression tests for follow-up retrieval context."""
+"""Local regression tests for follow-up retrieval, end-to-end timeout budgets,
+contact hallucination detection, caching, sliding window, and KB sync."""
+from pathlib import Path
+import shutil
+import tempfile
+import time
+
+import check_kb_sync
+import common
 import search
+import test_bot
 
 
 def test_short_follow_up_includes_assistant_topic():
     history = [
         {"role": "user", "text": "هل في خط المعادي؟"},
-        {"role": "assistant", "text": "أيوه خط المعادي موجود"},
+        {"role": "assistant", "text": "نعم، خط المعادي موجود."},
     ]
-    assert search.search_text("وبكام؟", history) == "هل في خط المعادي؟\nأيوه خط المعادي موجود\nوبكام؟"
+    assert search.search_text("وبكام؟", history) == "هل في خط المعادي؟\nنعم، خط المعادي موجود.\nوبكام؟"
+    assert search.search_text("المواعيد إيه؟", history) == "هل في خط المعادي؟\nنعم، خط المعادي موجود.\nالمواعيد إيه؟"
+
+
+def test_followup_detector_handles_waw_words_and_elliptical_questions():
+    # Standalone questions starting with root letter 'و' MUST NOT be treated as follow-ups
+    standalone_cases = [
+        "واي فاي موجود؟",
+        "وقت التحرك إمتى؟",
+        "وصال الساعة كام؟",
+        "وادي حوف الساعة كام؟",
+        "ولي الأمر يقدم الطلب فين؟",
+        "وصول الباصات للجامعة الساعة كام؟",
+        "ينفع أجيب قطة في الباص؟",
+        "هل التدخين مسموح؟",
+        "السعر كام؟",
+        "ادفع ازاي؟",
+        "خط الشروق كام محطة؟",
+        "ما هي الأوراق المطلوبة للاشتراك؟",
+        "What is the Wi-Fi password?",
+        "When do buses leave the university?",
+    ]
+    for q in standalone_cases:
+        assert not search.is_followup_question(q), f"Standalone question wrongly marked as follow-up: {q!r}"
+
+    # Every single one of the 100 standalone evaluation questions in test_bot.py must be standalone
+    for qid, q, *_ in test_bot.QUESTIONS:
+        assert not search.is_followup_question(q), f"test_bot Q{qid} wrongly marked as follow-up: {q!r}"
+
+    # Genuine follow-up questions (Arabic & English) MUST be recognized
+    followup_cases = [
+        "المواعيد إيه؟",
+        "إيه المواعيد؟",
+        "ما هي المواعيد؟",
+        "مواعيدهم إيه؟",
+        "مواعيده إيه؟",
+        "المحطات إيه؟",
+        "إيه المحطات؟",
+        "كام محطة؟",
+        "كام محطه اصلا",
+        "كم محطة؟",
+        "قولهم",
+        "قولهم بالمواعيد",
+        "قول مواعيد الوصول ليهم",
+        "تقدر تقولهم والمواعيد إيه؟",
+        "وبكام؟",
+        "بكام؟",
+        "طب مدينه نصر",
+        "طيب لو لغيت النهارده هسترد كام؟",
+        "وفين المكتب ده؟",
+        "فين المكتب ده؟",
+        "رقمه كام؟",
+        "رقم الخط كام؟",
+        "how many stops?",
+        "list them",
+        "list them with their times",
+        "what are the times?",
+        "what are the stops?",
+        "what about Nasr City?",
+        "and where is that office?",
+        "when does it leave?",
+        "where does it stop?",
+        "how much is it?",
+    ]
+    for q in followup_cases:
+        assert search.is_followup_question(q), f"Genuine follow-up missed: {q!r}"
 
 
 def test_retrieval_focuses_on_latest_topic_and_sanitizes_contacts():
@@ -17,7 +91,7 @@ def test_retrieval_focuses_on_latest_topic_and_sanitizes_contacts():
         {"role": "user", "text": "السعر كام"},
         {"role": "assistant", "text": "رسوم الاشتراك 15,000 جنيه."},
         {"role": "user", "text": "كام عدد محطات الشروق"},
-        {"role": "assistant", "text": "خط الشروق فيه 11 محطة ركوب الصبح."},
+        {"role": "assistant", "text": "خط الشروق فيه 11 محطة ركوب صباحًا."},
     ]
     q = search.search_text("قولهم", history)
     assert "خط الشروق" in q
@@ -32,19 +106,54 @@ def test_standalone_question_does_not_need_history():
     question = "Where is the nearest stop? " * 4
     assert search.search_text(question, [{"role": "user", "text": "old topic"}]) == question
     assert search.search_text("وبكام؟", []) == "وبكام؟"
-    # Standalone short question on a new topic MUST NOT inherit Maadi route history
     maadi_history = [
         {"role": "user", "text": "هل في خط المعادي؟"},
         {"role": "assistant", "text": "نعم، يوجد خطان في المعادي وهما خط المعادي 1 وخط المعادي دائري."},
     ]
-    assert search.search_text("ينفع أجيب قطة في الباص؟", maadi_history) == "ينفع أجيب قطة في الباص؟"
-    assert search.search_text("هل التدخين مسموح؟", maadi_history) == "هل التدخين مسموح؟"
-    assert search.search_text("السعر كام؟", maadi_history) == "السعر كام؟"
+    for q in ("ينفع أجيب قطة في الباص؟", "واي فاي موجود؟", "وقت التحرك إمتى؟", "هل التدخين مسموح؟"):
+        assert search.search_text(q, maadi_history) == q
 
 
-def test_retry_budget_stays_under_backend_timeout():
-    assert sum(search.RETRY_WAITS_429) < 20
-    assert sum(search.RETRY_WAITS_OTHER) < 20
+def test_end_to_end_retry_budget_stays_under_backend_timeout():
+    # Static worst-case sleep across BOTH query embed() and generate_answer() combined must be < 20s
+    assert sum(common.QUERY_EMBED_RETRY_WAITS) + sum(search.RETRY_WAITS_429) < 20
+    assert sum(common.QUERY_EMBED_RETRY_WAITS) + sum(search.RETRY_WAITS_OTHER) < 20
+    assert search.REQUEST_BUDGET_SECONDS < 20
+    assert common.HTTP_TIMEOUT_MS <= 15_000
+
+    # Runtime deadline enforcement: if deadline is nearly expired, embed() stops retrying immediately
+    sleeps = []
+    orig_get_client, orig_sleep = common.get_client, common.time.sleep
+
+    class FailingModels:
+        def embed_content(self, **kwargs):
+            raise RuntimeError("429 RESOURCE_EXHAUSTED")
+
+    class FailingClient:
+        models = FailingModels()
+
+    common.get_client = lambda: FailingClient()
+    common.time.sleep = lambda s: sleeps.append(s)
+    try:
+        # Expired deadline -> 0 sleeps even on 429
+        expired_deadline = time.monotonic() + 0.5
+        failed = False
+        try:
+            common.embed(["سؤال"], "RETRIEVAL_QUERY", deadline=expired_deadline)
+        except RuntimeError:
+            failed = True
+        assert failed and sleeps == []
+
+        # Full query budget -> sleeps match QUERY_EMBED_RETRY_WAITS (2 + 4 = 6s < 20s), never 75s
+        sleeps.clear()
+        failed = False
+        try:
+            common.embed(["سؤال"], "RETRIEVAL_QUERY")
+        except RuntimeError:
+            failed = True
+        assert failed and sum(sleeps) == sum(common.QUERY_EMBED_RETRY_WAITS) < 10
+    finally:
+        common.get_client, common.time.sleep = orig_get_client, orig_sleep
 
 
 def test_parse_reply_reports_raw_hallucinations_before_sanitizing():
@@ -53,21 +162,50 @@ def test_parse_reply_reports_raw_hallucinations_before_sanitizing():
     assert "fake@example.com" in raw_bad and "01000000000" in raw_bad
     assert "transportation@sut.edu.eg" in ans and "01040772030" in ans
     assert needs_office is True and used == []
+    # And test_bot.check MUST fail when raw_bad is passed even though ans was sanitized
+    verdict, reason = test_bot.check("unknown", [], [], ans, raw_bad=raw_bad)
+    assert verdict == "FAIL" and "invented contact" in reason
 
 
-def test_answer_cache_hits_standalone_and_skips_personal_or_history(monkeypatch=None):
+def test_kb_sync_catches_single_stop_time_drift_and_syncs():
+    # Current repo files must be 100% in sync
+    assert check_kb_sync.validate_kb() == []
+
+    md_orig = check_kb_sync.KNOWLEDGE_FILE.read_text(encoding="utf-8")
+    assert "- 07:10 وادي حوف" in md_orig
+    # Reviewer's exact mutation: change Wadi Hof on Helwan (route-21) from 07:10 to 07:20
+    mutated = md_orig.replace("- 07:10 وادي حوف", "- 07:20 وادي حوف", 1)
+    errs = check_kb_sync.validate_kb(md_text=mutated)
+    assert any("route-21.ar" in e and "وادي حوف" in e and "07:20" in e for e in errs), errs
+    assert any("route-21.en" in e and "Wadi Hof" in e and "07:20" in e for e in errs), errs
+
+    # And --sync in a temp directory propagates 07:20 to BOTH route-21.ar and route-21.en cleanly
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp_dir = Path(tmp)
+        tmp_md = tmp_dir / "knowledge.md"
+        tmp_chunks = tmp_dir / "chunks.jsonl"
+        tmp_md.write_text(mutated, encoding="utf-8")
+        shutil.copyfile(check_kb_sync.CHUNKS_FILE, tmp_chunks)
+        updated_count = check_kb_sync.sync_routes_from_knowledge(tmp_md, tmp_chunks)
+        assert updated_count == 2  # route-21.ar and route-21.en
+        import json
+        synced_chunks = [json.loads(line) for line in tmp_chunks.read_text(encoding="utf-8").splitlines() if line.strip()]
+        assert check_kb_sync.validate_kb(mutated, synced_chunks) == []
+
+
+def test_answer_cache_hits_standalone_and_skips_personal_or_history():
     search.clear_caches()
     calls = {"retrieve": 0, "generate": 0}
     orig_retrieve, orig_generate = search.retrieve, search.generate_answer
     rows = {"reg-fees.ar": {"chunk_id": "reg-fees", "doc": "registration-letter", "clauses": [1]}}
 
-    def fake_retrieve(q, r, v, i, h=None):
+    def fake_retrieve(q, r, v, i, h=None, deadline=None):
         calls["retrieve"] += 1
         return [(0.9, rows["reg-fees.ar"])]
 
-    def fake_generate(q, picked, history=None, student_context=None):
+    def fake_generate(q, picked, history=None, student_context=None, deadline=None):
         calls["generate"] += 1
-        return ("15,000 جنيه للترم.", ["reg-fees"], False)
+        return ("15,000 جنيه للترم.", ["reg-fees"], False, [])
 
     search.retrieve, search.generate_answer = fake_retrieve, fake_generate
     try:
@@ -94,7 +232,6 @@ def test_history_sliding_window_keeps_last_five_qa_pairs():
         history.append({"role": "user", "text": f"سؤال {n}"})
         history.append({"role": "assistant", "text": f"إجابة {n}"})
     block = search.format_history(history)
-    # Q1 must be evicted on Q6; Q2..Q6 (5 Q&A pairs = 10 messages) must remain
     assert "سؤال 1" not in block
     assert "إجابة 1" not in block
     for n in range(2, 7):
@@ -117,11 +254,13 @@ def test_student_context_filters_unknown_keys():
 
 if __name__ == "__main__":
     test_short_follow_up_includes_assistant_topic()
+    test_followup_detector_handles_waw_words_and_elliptical_questions()
     test_retrieval_focuses_on_latest_topic_and_sanitizes_contacts()
     test_standalone_question_does_not_need_history()
-    test_retry_budget_stays_under_backend_timeout()
+    test_end_to_end_retry_budget_stays_under_backend_timeout()
     test_parse_reply_reports_raw_hallucinations_before_sanitizing()
+    test_kb_sync_catches_single_stop_time_drift_and_syncs()
     test_answer_cache_hits_standalone_and_skips_personal_or_history()
     test_history_sliding_window_keeps_last_five_qa_pairs()
     test_student_context_filters_unknown_keys()
-    print("ALL 8 UNIT TESTS PASSED")
+    print("ALL 10 UNIT TESTS PASSED")

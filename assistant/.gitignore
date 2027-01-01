@@ -3,4 +3,3 @@
 data/index.npz
 __pycache__/
 *.pyc
-results.csv

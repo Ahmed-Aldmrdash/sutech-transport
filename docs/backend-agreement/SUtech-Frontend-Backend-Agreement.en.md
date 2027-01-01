@@ -727,7 +727,7 @@ What the server must enforce:
 
 | Method | Path | Who | What |
 |---|---|---|---|
-| POST | `/assistant/ask` | student | `{question, history[]}` (question up to 500 characters; up to the last 6 turns `{role, text}`, role `user` or `assistant`) → `{answer, sources[], needs_office}`. Answers only from the university's transport documents, in the question's language. `needs_office: true` when it has no answer (the app shows the office's phone). Rate limit 20 a minute (429 `RATE_LIMITED`). This is the AI team's service behind the one `ask_llm` layer. |
+| POST | `/assistant/ask` | student | `{question, history[]}` (question up to 500 characters; up to the last 10 turns — 5 Q&A pairs — `{role, text}`, role `user` or `assistant`) → `{answer, sources[], needs_office}`. Answers only from the university's transport documents, in the question's language. `needs_office: true` when it has no answer (the app shows the office's phone). Rate limit 20 a minute (429 `RATE_LIMITED`). This is the AI team's service behind the one `ask_llm` layer. |
 
 **7. Police number.** The SOS contacts now include the police (Al Najda) **122**. It's a fixed number in the app; nothing for the backend.
 

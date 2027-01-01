@@ -4,14 +4,23 @@ import sys
 
 import numpy as np
 
+import check_kb_sync
 from common import CHUNKS_FILE, INDEX_FILE, MODEL, embed
 
 BATCH = 16
 
 
 def main():
+    sync_errors = check_kb_sync.validate_kb()
+    if sync_errors:
+        msg = "Refusing to build index because knowledge.md and chunks.jsonl are out of sync:\n" + "\n".join(
+            f"  - {e}" for e in sync_errors
+        )
+        msg += "\nFix the mismatch (or run `python check_kb_sync.py --sync` for route time edits) and retry."
+        raise RuntimeError(msg)
+
     rows = [json.loads(line) for line in CHUNKS_FILE.read_text(encoding="utf-8").splitlines() if line.strip()]
-    print(f"{len(rows)} records, model: {MODEL}")
+    print(f"{len(rows)} records (verified in sync with knowledge.md), model: {MODEL}")
 
     # title + text gives the model a bit more context for each chunk
     texts = [f"{r['title']}\n{r['text']}" for r in rows]
