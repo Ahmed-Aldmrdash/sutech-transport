@@ -16,6 +16,7 @@ request, checks the key, calls search.ask() and returns the result.
 import os
 import secrets
 import sys
+import threading
 from pathlib import Path
 from typing import Any, Literal
 
@@ -35,11 +36,20 @@ QUESTION_MAX = 500  # characters, as in the frontend/backend agreement
 HISTORY_MAX = 10    # sliding window of the last 5 Q&A pairs (10 messages)
 
 app = FastAPI(title="SUTech Transport AI Chatbot")
+_INDEX_LOCK = threading.Lock()
 
 try:
     rows, vectors, ids = search.load_data()
 except FileNotFoundError:
     rows, vectors, ids = {}, [], []
+
+
+def _check_api_key(x_internal_api_key: str | None) -> None:
+    if not ALLOW_NO_KEY:  # ALLOW_NO_KEY=1 is for local testing only: it skips the key check completely
+        if not INTERNAL_API_KEY:
+            raise HTTPException(status_code=503, detail="Server is not configured (INTERNAL_API_KEY is missing).")
+        if not secrets.compare_digest(x_internal_api_key or "", INTERNAL_API_KEY):
+            raise HTTPException(status_code=401, detail="Invalid or missing X-Internal-API-Key")
 
 
 class Turn(BaseModel):
@@ -89,28 +99,41 @@ def health():
     }
 
 
+@app.post("/reload")
+def reload_index(x_internal_api_key: str | None = Header(default=None)):
+    """Hot-reload chunks and embeddings from disk and clear answer/embedding caches without restarting."""
+    global rows, vectors, ids
+    _check_api_key(x_internal_api_key)
+    try:
+        new_rows, new_vectors, new_ids = search.load_data()
+    except FileNotFoundError:
+        raise HTTPException(status_code=503, detail="Index not found. Run build_index.py first.")
+    with _INDEX_LOCK:
+        rows, vectors, ids = new_rows, new_vectors, new_ids
+    search.clear_caches()
+    return {"status": "reloaded", "chunks": len(rows), "vectors": len(ids)}
+
+
 @app.post("/chat", response_model=ChatResponse)
 def chat_endpoint(request: ChatRequest, x_internal_api_key: str | None = Header(default=None)):
-    if not ALLOW_NO_KEY:  # ALLOW_NO_KEY=1 is for local testing only: it skips the key check completely
-        if not INTERNAL_API_KEY:
-            raise HTTPException(status_code=503, detail="Server is not configured (INTERNAL_API_KEY is missing).")
-        if not secrets.compare_digest(x_internal_api_key or "", INTERNAL_API_KEY):
-            raise HTTPException(status_code=401, detail="Invalid or missing X-Internal-API-Key")
+    _check_api_key(x_internal_api_key)
 
     question = request.question.strip()
     if not question:
         raise HTTPException(status_code=422, detail="Question is empty")
     if not os.getenv("GEMINI_API_KEY", "").strip():
         raise HTTPException(status_code=503, detail="The assistant is not configured (GEMINI_API_KEY is missing).")
-    if len(vectors) == 0:
+    with _INDEX_LOCK:
+        cur_rows, cur_vectors, cur_ids = rows, vectors, ids
+    if len(cur_vectors) == 0:
         raise HTTPException(status_code=503, detail="Index not found. Run build_index.py first.")
 
     try:
         result = search.ask(
             question,
-            rows,
-            vectors,
-            ids,
+            cur_rows,
+            cur_vectors,
+            cur_ids,
             history=[t.model_dump() for t in request.history],
             student_context=request.student_context,
         )

@@ -81,10 +81,24 @@ def test_history_sliding_window_keeps_last_five_qa_pairs():
         assert f"إجابة {n}" in block
 
 
+def test_student_context_filters_unknown_keys():
+    ctx = {
+        "name": "عمر",
+        "subscription": {"status": "active", "line": "الشروق"},
+        "secret_internal_token": "should-never-appear",
+    }
+    block = search.format_student_data(ctx)
+    assert "عمر" in block
+    assert "الشروق" in block
+    assert "secret_internal_token" not in block
+    assert search.format_student_data(None) == ""
+
+
 if __name__ == "__main__":
     test_short_follow_up_includes_assistant_topic()
     test_retrieval_focuses_on_latest_topic_and_sanitizes_contacts()
     test_standalone_question_does_not_need_history()
     test_answer_cache_hits_standalone_and_skips_personal_or_history()
     test_history_sliding_window_keeps_last_five_qa_pairs()
-    print("ALL 5 UNIT TESTS PASSED")
+    test_student_context_filters_unknown_keys()
+    print("ALL 6 UNIT TESTS PASSED")
