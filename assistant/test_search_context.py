@@ -65,3 +65,26 @@ def test_answer_cache_hits_standalone_and_skips_personal_or_history(monkeypatch=
     finally:
         search.retrieve, search.generate_answer = orig_retrieve, orig_generate
         search.clear_caches()
+
+
+def test_history_sliding_window_keeps_last_five_qa_pairs():
+    history = []
+    for n in range(1, 7):  # 6 Q&A pairs (12 messages)
+        history.append({"role": "user", "text": f"سؤال {n}"})
+        history.append({"role": "assistant", "text": f"إجابة {n}"})
+    block = search.format_history(history)
+    # Q1 must be evicted on Q6; Q2..Q6 (5 Q&A pairs = 10 messages) must remain
+    assert "سؤال 1" not in block
+    assert "إجابة 1" not in block
+    for n in range(2, 7):
+        assert f"سؤال {n}" in block
+        assert f"إجابة {n}" in block
+
+
+if __name__ == "__main__":
+    test_short_follow_up_includes_assistant_topic()
+    test_retrieval_focuses_on_latest_topic_and_sanitizes_contacts()
+    test_standalone_question_does_not_need_history()
+    test_answer_cache_hits_standalone_and_skips_personal_or_history()
+    test_history_sliding_window_keeps_last_five_qa_pairs()
+    print("ALL 5 UNIT TESTS PASSED")

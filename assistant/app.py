@@ -32,7 +32,7 @@ INTERNAL_API_KEY = os.getenv("INTERNAL_API_KEY", "").strip()
 ALLOW_NO_KEY = os.getenv("ALLOW_NO_KEY", "").strip() == "1"
 
 QUESTION_MAX = 500  # characters, as in the frontend/backend agreement
-HISTORY_MAX = 6     # earlier messages the app sends
+HISTORY_MAX = 10    # sliding window of the last 5 Q&A pairs (10 messages)
 
 app = FastAPI(title="SUTech Transport AI Chatbot")
 

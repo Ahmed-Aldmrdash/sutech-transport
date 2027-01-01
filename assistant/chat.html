@@ -145,6 +145,7 @@
   const input = document.getElementById('input');
   const sendBtn = document.getElementById('send');
   const chips = document.getElementById('chips');
+  const HISTORY_MAX_MESSAGES = 10; // sliding window: last 5 Q&A pairs (on Q6, Q1 is dropped)
   const history = [];
 
   const SUGGESTIONS = [
@@ -189,7 +190,7 @@
       const res = await fetch('/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ question, history: history.slice(-6) }),
+        body: JSON.stringify({ question, history: history.slice(-HISTORY_MAX_MESSAGES) }),
         signal: controller.signal
       });
       const data = await res.json().catch(() => ({}));
@@ -197,12 +198,14 @@
       if (res.ok && data.answer) {
         addMsg(data.answer, 'bot');
         history.push({ role: 'user', text: question }, { role: 'assistant', text: data.answer });
-        if (history.length > 6) history.splice(0, history.length - 6);
+        if (history.length > HISTORY_MAX_MESSAGES) {
+          history.splice(0, history.length - HISTORY_MAX_MESSAGES);
+        }
       }
-      else addMsg('حصلت مشكلة، حاول تاني بعد شوية.', 'bot', 'error');
+      else addMsg('حدث خطأ مؤقت، يُرجى المحاولة مرة أخرى بعد قليل.', 'bot', 'error');
     } catch (e) {
       typing.remove();
-      addMsg('مش قادر أوصل للسيرفر. اتأكد إنه شغال وحاول تاني.', 'bot', 'error');
+      addMsg('تعذّر الاتصال بالخادم، يُرجى التأكد من تشغيله ثم المحاولة مجددًا.', 'bot', 'error');
     } finally {
       clearTimeout(timer);
       sendBtn.disabled = false;
