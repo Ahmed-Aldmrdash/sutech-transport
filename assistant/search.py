@@ -7,10 +7,12 @@ app.py (the server) and the terminal chat below both use it.
     python search.py --debug    also show which chunks were found (and their scores)
     python search.py --models   list the Gemini models your key can use
 """
+from collections import OrderedDict
 import json
 import os
 import re
 import sys
+import threading
 import time
 from datetime import datetime
 from zoneinfo import ZoneInfo
@@ -117,11 +119,49 @@ def search_text(question, history=None):
 
 
 MAX_ROUTE_CHUNKS = 4  # leave at least 2 slots in TOP=6 for official rules/app chunks
+CACHE_MAX = 256
+
+_CACHE_LOCK = threading.Lock()
+_EMBED_CACHE: OrderedDict[str, np.ndarray] = OrderedDict()
+_ANSWER_CACHE: OrderedDict[tuple[str, str], dict] = OrderedDict()
+_DIACRITICS_RE = re.compile(r"[\u064b-\u065f\u0640]")
+_TRAIL_PUNCT_RE = re.compile(r"[\s؟?!.,،]+$")
+
+
+def _norm_cache_key(text: str) -> str:
+    """Normalize minor punctuation/spelling differences so equivalent standalone questions share cache."""
+    s = _TRAIL_PUNCT_RE.sub("", " ".join(text.strip().lower().split()))
+    s = _DIACRITICS_RE.sub("", s)
+    for a, b in (("أ", "ا"), ("إ", "ا"), ("آ", "ا"), ("ى", "ي"), ("ة", "ه")):
+        s = s.replace(a, b)
+    return s
+
+
+def clear_caches():
+    with _CACHE_LOCK:
+        _EMBED_CACHE.clear()
+        _ANSWER_CACHE.clear()
+
+
+def _cached_query_embed(query_text: str) -> np.ndarray:
+    key = _norm_cache_key(query_text)
+    with _CACHE_LOCK:
+        vec = _EMBED_CACHE.get(key)
+        if vec is not None:
+            _EMBED_CACHE.move_to_end(key)
+            return vec
+    vec = embed([query_text], "RETRIEVAL_QUERY")[0]
+    with _CACHE_LOCK:
+        _EMBED_CACHE[key] = vec
+        _EMBED_CACHE.move_to_end(key)
+        if len(_EMBED_CACHE) > CACHE_MAX:
+            _EMBED_CACHE.popitem(last=False)
+    return vec
 
 
 def retrieve(question, rows, vectors, ids, history=None):
     """Top chunks for the question, in the question's language (ar/en versions count once)."""
-    scores = vectors @ embed([search_text(question, history)], "RETRIEVAL_QUERY")[0]
+    scores = vectors @ _cached_query_embed(search_text(question, history))
     lang = "ar" if is_arabic(question) else "en"
     picked, seen, route_count = [], set(), 0
     for i in np.argsort(-scores):
@@ -274,14 +314,37 @@ def ask(question, rows, vectors, ids, history=None, student_context=None):
     """The one function the server and the terminal both call.
 
     Returns {"answer": str, "sources": [str], "needs_office": bool}.
+    Caches standalone general questions (no history, no student_context) per Cairo date for instant replies.
     """
+    has_personal_ctx = isinstance(student_context, dict) and any(
+        student_context.get(k) not in (None, "", [], {}) for k in STUDENT_DATA_KEYS
+    )
+    cacheable = not history and not has_personal_ctx
+    cache_key = (datetime.now(CAIRO).date().isoformat(), _norm_cache_key(question)) if cacheable else None
+
+    if cache_key is not None:
+        with _CACHE_LOCK:
+            cached = _ANSWER_CACHE.get(cache_key)
+            if cached is not None:
+                _ANSWER_CACHE.move_to_end(cache_key)
+                return {**cached, "sources": list(cached["sources"])}
+
     picked = retrieve(question, rows, vectors, ids, history)
     answer, used, needs_office = generate_answer(question, picked, history, student_context)
-    return {
+    result = {
         "answer": answer,
         "sources": source_labels(used, rows, is_arabic(question)),
         "needs_office": needs_office,
     }
+
+    if cache_key is not None:
+        with _CACHE_LOCK:
+            _ANSWER_CACHE[cache_key] = {**result, "sources": list(result["sources"])}
+            _ANSWER_CACHE.move_to_end(cache_key)
+            if len(_ANSWER_CACHE) > CACHE_MAX:
+                _ANSWER_CACHE.popitem(last=False)
+
+    return result
 
 
 def list_models():
