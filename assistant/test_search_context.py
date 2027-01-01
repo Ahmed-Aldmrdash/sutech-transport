@@ -32,6 +32,27 @@ def test_standalone_question_does_not_need_history():
     question = "Where is the nearest stop? " * 4
     assert search.search_text(question, [{"role": "user", "text": "old topic"}]) == question
     assert search.search_text("وبكام؟", []) == "وبكام؟"
+    # Standalone short question on a new topic MUST NOT inherit Maadi route history
+    maadi_history = [
+        {"role": "user", "text": "هل في خط المعادي؟"},
+        {"role": "assistant", "text": "نعم، يوجد خطان في المعادي وهما خط المعادي 1 وخط المعادي دائري."},
+    ]
+    assert search.search_text("ينفع أجيب قطة في الباص؟", maadi_history) == "ينفع أجيب قطة في الباص؟"
+    assert search.search_text("هل التدخين مسموح؟", maadi_history) == "هل التدخين مسموح؟"
+    assert search.search_text("السعر كام؟", maadi_history) == "السعر كام؟"
+
+
+def test_retry_budget_stays_under_backend_timeout():
+    assert sum(search.RETRY_WAITS_429) < 20
+    assert sum(search.RETRY_WAITS_OTHER) < 20
+
+
+def test_parse_reply_reports_raw_hallucinations_before_sanitizing():
+    raw = "تواصل على fake@example.com أو 01000000000\nUSED: none\nOFFICE: yes"
+    ans, used, needs_office, raw_bad = search.parse_reply(raw, set())
+    assert "fake@example.com" in raw_bad and "01000000000" in raw_bad
+    assert "transportation@sut.edu.eg" in ans and "01040772030" in ans
+    assert needs_office is True and used == []
 
 
 def test_answer_cache_hits_standalone_and_skips_personal_or_history(monkeypatch=None):
@@ -98,7 +119,9 @@ if __name__ == "__main__":
     test_short_follow_up_includes_assistant_topic()
     test_retrieval_focuses_on_latest_topic_and_sanitizes_contacts()
     test_standalone_question_does_not_need_history()
+    test_retry_budget_stays_under_backend_timeout()
+    test_parse_reply_reports_raw_hallucinations_before_sanitizing()
     test_answer_cache_hits_standalone_and_skips_personal_or_history()
     test_history_sliding_window_keeps_last_five_qa_pairs()
     test_student_context_filters_unknown_keys()
-    print("ALL 6 UNIT TESTS PASSED")
+    print("ALL 8 UNIT TESTS PASSED")

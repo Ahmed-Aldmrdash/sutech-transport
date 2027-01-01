@@ -5,9 +5,11 @@
 ### اتعمل في الكود
 - **ملف الخطوط الكامل (25 مسارًا و171 محطة):** اتضاف بالكامل بمحطاته ومواعيد الركوب الصبح في `data/knowledge.md` (قسم 9) وفي `data/chunks.jsonl` (بإجمالي **98 chunk** ثنائي اللغة: 49 عربي + 49 إنجليزي).
 - `search.py` فيه البرومبت الوحيد واسترجاع أعلى `TOP = 6` قطع بـ NumPy cosine search، والسيرفر `app.py` بيستخدمه.
-- اتضاف **Retry تلقائي** في `search.generate_answer()` لتفادي أخطاء Gemini المؤقتة (`503 UNAVAILABLE` / أخطاء الشبكة اللحظية).
-- `POST /chat` بياخد `question` (لحد 500 حرف) و`history` (لحد 6 رسايل) و`student_context`، وبيرجّع `answer` و`sources` و`needs_office`.
-- صفحة التجربة المحلية `chat.html` بقت تبعت آخر 6 رسائل `history` مع السؤال عشان أسئلة المتابعة تشتغل فيها كمان.
+- اتضاف **Retry تلقائي** في `search.generate_answer()` بمجموع انتظار أقل من 20 ثانية (`3 + 5 + 8 = 16s` لحالات `429` و`1 + 2 + 4 = 7s` لباقي الأخطاء المؤقتة) بحيث يخلص دايمًا قبل مهلة الباك إند (`25s`).
+- `POST /chat` بياخد `question` (لحد 500 حرف) و`history` (لحد **10 رسايل = آخر 5 أسئلة وردودها** في الفرونت والباك والـ AI) و`student_context`، وبيرجّع `answer` و`sources` و`needs_office`.
+- `POST /reload` محمي بنفس `X-Internal-API-Key` لإعادة تحميل الـ index وتفريغ الكاش بدون ريستارت للسيرفر.
+- صفحة التجربة المحلية `chat.html` بتبعت آخر 10 رسايل (5 أسئلة) `history` مع السؤال زي التطبيق الحقيقي.
+- سكربت `check_kb_sync.py` بيتحقق إن `data/knowledge.md` و`data/chunks.jsonl` متطابقين (كل الـ 25 مسار ومواعيدهم والبيانات الرسمية).
 - أسئلة الخطوط الـ 8 في `test_bot.py` اتحولت من `manual` لـ `answer`.
 - `/chat` مقفول من غير `X-Internal-API-Key` صح (`401`). لو `INTERNAL_API_KEY` مش متظبط على السيرفر بيرجّع `503`، مش بيفتح للكل. للتجربة المحلية بس: `ALLOW_NO_KEY=1`.
 - السيرفر بيقوم حتى لو `GEMINI_API_KEY` ناقص. `/health` بيقول `degraded` وبيكتب المشكلة، و`/chat` بيرجّع `503`.
@@ -38,12 +40,9 @@
 - قيم `latest_payment.status`: `pending_review` / `approved` / `rejected`.
 - مفتاح ناقص أو `null` معناه "مفيش بيانات"، والبوت هيقول إنه مش شايفها.
 
-## ملاحظات المتبقي في جزء الباك (عبدالله — `mohamed-ali/backend/app/modules/assistant/`)
+## حالة الربط مع الباك إند (`mohamed-ali/backend/app/modules/assistant/`)
 
-البوابة الأساسية (`/api/v1/assistant/ask` + `rate_limit.py` + `student_context.py`) اتبنت واندمجت على `main`، فاضل نقطتين صغيرتين للتأكد من عملها لايف:
-
-1. **قراءة `.env` في `service.py`:** حاليًا `SUTECH_AI_SERVICE_URL` و`SUTECH_AI_INTERNAL_API_KEY` بيتقروا بـ `os.getenv()` من غير `load_dotenv()` (لأن `app/core/config.py` بيستخدم `BaseSettings`). لو المفتاح في `.env` بس مش هيتقري، والباك في `development` هيحوّل لـ `_demo_ai_reply()` في صمت عند `401`. الأفضل نقلهم لـ `Settings` في `config.py`.
-2. **وصول `next_trip` في `student_context`:** التأكد في بيانات الـ `seed` إن الطالب النشط (`active`) ليه رحلة بتاريخ اليوم أو القادم في جدول `trips` عشان `next_trip` تتبعت للبوت في الاختبار الحي.
+البوابة الأساسية (`/api/v1/assistant/ask` + `rate_limit.py` + `student_context.py`) اندمجت على `main` وتم توحيد حد `history` إلى **10 رسائل (5 أسئلة وردودها)** في الفرونت (`schema.ts`) والباك (`schemas.py`) والـ AI (`app.py` / `search.py`)، كما تم نقل قراءة `SUTECH_AI_SERVICE_URL` و`SUTECH_AI_INTERNAL_API_KEY` إلى `Settings` في `app/core/config.py`.
 
 ## على جهازك قبل التشغيل
 - ملف `assistant/.env` فيه مفاتيح حقيقية — **متضيفوش في git ولا تبعتوه في zip** (هو في `.gitignore`).

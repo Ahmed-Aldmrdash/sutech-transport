@@ -36,10 +36,10 @@ class HistoryTurn(BaseModel):
 
 
 class AskRequest(BaseModel):
-    """POST /assistant/ask: السؤال وآخر 6 أدوار على الأكثر، والتاريخ يأتي من جسم الطلب."""
+    """POST /assistant/ask: السؤال وآخر 10 أدوار (5 أسئلة وردودها) على الأكثر، والتاريخ يأتي من جسم الطلب."""
 
     question: str = Field(..., min_length=1, max_length=500)
-    history: list[HistoryTurn] = Field(..., max_length=6)
+    history: list[HistoryTurn] = Field(..., max_length=10)
 
     @field_validator("question")
     @classmethod

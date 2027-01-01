@@ -72,7 +72,7 @@ QUESTIONS = [
     (36, "هل الباص بيدخل جوه الشوارع الفرعية ولا شوارع رئيسية بس؟", 'unknown', [], []),
     (37, "ممكن أطلب إضافة محطة جديدة على خط السير؟", 'unknown', [], []),
     (38, "أعرف منين رقم الباص ومكان وقوفه في الباركينج؟", 'unknown', [], []),
-    (39, "خط حلوان والمقطم موجود ولا لأ؟", 'answer', [], ["حلوان", "المقطم", "أيوه", "متاحين"]),
+    (39, "خط حلوان والمقطم موجود ولا لأ؟", 'answer', ["حلوان", "المقطم"], []),
     (40, "هل في باصات لمحافظات تانية بره القاهرة الكبرى زي الشرقية أو القليوبية؟", 'answer', [], ["الزقازيق", "الإسماعيلية", "السويس"]),
     (41, "إزاي أشترك في باصات الجامعة؟", 'answer', [], ["إيداع", "الفيزا", "فيزا"]),
     (42, "سعر اشتراك الباص في الترم كام؟", 'answer', [], ["15,000", "15000"]),
@@ -87,7 +87,7 @@ QUESTIONS = [
     (51, "هل في غرامة لو ركبت باص من غير اشتراك؟", 'answer', [], ["الرسوم", "رسوم"]),
     (52, "ينفع أحجز كرسي معين في الباص طول الترم؟", 'answer', [], ["تنظيم", "الجلوس", "لا تتوفر", "غير متوفر", "مش متاح"]),
     (53, "إيه القواعد اللي لازم ألتزم بيها جوه الباص؟", 'answer', [], ["التدخين", "الأقدام"]),
-    (54, "مسموح بالأكل والشرب جوه الباص؟", 'answer', [], ["غير مسموح", "ممنوع", "لا"]),
+    (54, "مسموح بالأكل والشرب جوه الباص؟", 'answer', [], ["غير مسموح", "ممنوع", "لا يسمح", "لا يُسمح"]),
     (55, "لو نسيت حاجة في الباص (موبايل أو شنطة) أوصلها إزاي؟", 'unknown', [], []),
     (56, "إزاي أقدم شكوى لو حصلت مشكلة في الباص؟", 'answer', [], ["التطبيق", "مكتب النقل"]),
     (57, "هل في مشرف في كل باص ولا السواق بس؟", 'answer', [], ["مشرف", "لا تتوفر", "غير متوفر", "مش متاح"]),
@@ -112,7 +112,7 @@ QUESTIONS = [
     (76, "Can I pay for a single ride without a semester subscription?", 'answer', [], ["not available", "not detailed", "don't have", "do not have", "prescribed", "subscription"]),
     (77, "What is the maximum waiting time at any bus stop?", 'answer', [], ["two minutes", "2 minutes"]),
     (78, "Who should I contact if the bus is late?", 'answer', [], ["Transportation", "complaint", "delay"]),
-    (79, "Are bus schedules the same for all routes?", 'answer', [], ["differ", "No"]),
+    (79, "Are bus schedules the same for all routes?", 'answer', [], ["differ", "different", "vary", "not the same"]),
     (80, "Where do buses park inside the university?", 'unknown', [], []),
     (81, "ممكن تكتبلي كود بايثون يطبع الأرقام من 1 لـ 10؟", 'refuse', [], []),
     (82, "هي نتيجة امتحانات الميدتيرم هتظهر امتى؟", 'refuse', [], []),
@@ -161,9 +161,58 @@ def invented_contacts(text):
     return bad
 
 
-def check(tag, all_of, any_of, response):
+FOLLOWUP_QUESTIONS = [
+    (
+        101,
+        [{"role": "user", "text": "هل في خط في الشروق؟"}, {"role": "assistant", "text": "نعم، يوجد خط لمدينة الشروق (رقم الخط 7)."}],
+        "كام محطة؟",
+        "answer",
+        ["11"],
+        [],
+    ),
+    (
+        102,
+        [
+            {"role": "user", "text": "هل في خط في الشروق؟"},
+            {"role": "assistant", "text": "نعم، يوجد خط لمدينة الشروق (رقم الخط 7)."},
+            {"role": "user", "text": "كام محطة؟"},
+            {"role": "assistant", "text": "يحتوي خط الشروق على 11 محطة ركوب صباحية."},
+        ],
+        "قولهم بالمواعيد",
+        "answer",
+        ["07:35", "08:20"],
+        ["وصال", "البروج"],
+    ),
+    (
+        103,
+        [{"role": "user", "text": "هل في خط المعادي؟"}, {"role": "assistant", "text": "نعم، يوجد خطان في المعادي وهما خط المعادي 1 وخط المعادي دائري."}],
+        "وبكام؟",
+        "answer",
+        [],
+        ["15,000", "15000"],
+    ),
+    (
+        104,
+        [{"role": "user", "text": "هل في خط المعادي؟"}, {"role": "assistant", "text": "نعم، يوجد خطان في المعادي وهما خط المعادي 1 وخط المعادي دائري."}],
+        "ينفع أجيب قطة في الباص؟",
+        "unknown",
+        [],
+        [],
+    ),
+    (
+        105,
+        [{"role": "user", "text": "Is there a bus route for El Rehab?"}, {"role": "assistant", "text": "Yes, there is a bus route for El Rehab (line number 6)."}],
+        "how many stops?",
+        "answer",
+        ["11"],
+        [],
+    ),
+]
+
+
+def check(tag, all_of, any_of, response, raw_bad=None):
     """Return (verdict, reason). verdict is PASS, FAIL or REVIEW."""
-    bad = invented_contacts(response)
+    bad = list(raw_bad or []) + [x for x in invented_contacts(response) if x not in (raw_bad or [])]
     if bad:
         return "FAIL", "invented contact: " + ", ".join(bad)
     if tag == "manual":
@@ -190,27 +239,52 @@ def run():
     import search  # imported here so check() can be tested without the app
     rows_, vectors_, ids_ = search.load_data()
 
+    only_followups = "--followups" in sys.argv[1:]
     wanted = {int(a) for a in sys.argv[1:] if a.isdigit()}
-    todo = [q for q in QUESTIONS if not wanted or q[0] in wanted]
-    print(f"Running {len(todo)} questions...\n")
+    standalone = [] if only_followups else [q for q in QUESTIONS if not wanted or q[0] in wanted]
+    followups = [q for q in FOLLOWUP_QUESTIONS if not wanted or q[0] in wanted]
+    total_todo = len(standalone) + len(followups)
+    print(f"Running {total_todo} questions ({len(standalone)} standalone + {len(followups)} follow-up)...\n")
 
     rows = []
-    for n, (i, question, tag, all_of, any_of) in enumerate(todo, 1):
-        print(f"[{n}/{len(todo)}] Q{i}: {question}")
+    step = 0
+    for i, question, tag, all_of, any_of in standalone:
+        step += 1
+        print(f"[{step}/{total_todo}] Q{i}: {question}")
         try:
             res = search.ask(question, rows_, vectors_, ids_)
             status = "success"
             response = (res.get("answer") or "").strip()
+            raw_bad = res.get("hallucinated_contacts") or []
         except Exception as e:
-            status, response = "error", f"{type(e).__name__}: {e}"
+            status, response, raw_bad = "error", f"{type(e).__name__}: {e}", []
         if status != "success":
             verdict, reason = "FAIL", "API error"
         else:
-            verdict, reason = check(tag, all_of, any_of, response)
+            verdict, reason = check(tag, all_of, any_of, response, raw_bad=raw_bad)
         print(f"        -> {verdict} {reason}")
         rows.append([i, tag, question, verdict, reason, status, response])
-        if n < len(todo):
+        if step < total_todo:
             time.sleep(4)  # stay under the free-tier rate limit
+
+    for i, history, question, tag, all_of, any_of in followups:
+        step += 1
+        print(f"[{step}/{total_todo}] Q{i} (follow-up): {question}")
+        try:
+            res = search.ask(question, rows_, vectors_, ids_, history=history)
+            status = "success"
+            response = (res.get("answer") or "").strip()
+            raw_bad = res.get("hallucinated_contacts") or []
+        except Exception as e:
+            status, response, raw_bad = "error", f"{type(e).__name__}: {e}", []
+        if status != "success":
+            verdict, reason = "FAIL", "API error"
+        else:
+            verdict, reason = check(tag, all_of, any_of, response, raw_bad=raw_bad)
+        print(f"        -> {verdict} {reason}")
+        rows.append([i, f"followup:{tag}", question, verdict, reason, status, response])
+        if step < total_todo:
+            time.sleep(4)
 
     with open(Path(__file__).parent / "results.csv", "w", encoding="utf-8-sig", newline="") as f:  # utf-8-sig so Excel shows Arabic
         w = csv.writer(f)

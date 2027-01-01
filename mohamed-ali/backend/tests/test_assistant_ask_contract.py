@@ -65,10 +65,10 @@ class AskSchemaTests(unittest.TestCase):
         with self.assertRaises(ValidationError):
             AskRequest(question="q")
 
-    def test_history_up_to_six_turns(self):
-        self.assertEqual(len(AskRequest(question="q", history=turns(6)).history), 6)
+    def test_history_up_to_ten_turns(self):
+        self.assertEqual(len(AskRequest(question="q", history=turns(10)).history), 10)
         with self.assertRaises(ValidationError):
-            AskRequest(question="q", history=turns(7))
+            AskRequest(question="q", history=turns(11))
 
     def test_role_enum_and_text_limit(self):
         with self.assertRaises(ValidationError):

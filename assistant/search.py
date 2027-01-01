@@ -64,8 +64,7 @@ RULES
 4. If the question is about the bus service but the INFO does not contain the exact answer, say clearly that this
     information is not available, IN THE STUDENT'S LANGUAGE (Arabic: "هذه المعلومة غير متاحة لديّ حاليًا."; English: "I don't have that information right now."),
     then direct the student to the Transportation Department (office A039, email transportation@sut.edu.eg, phone 01040772030).
-    NEVER invent any other email or phone number. Do not answer with something close or not written in INFO. Example: if the student asks how early to gather
-    before departure and INFO only gives the maximum waiting time, the exact answer is NOT in INFO, so say it is not available.
+    NEVER invent any other email or phone number. Do not answer with something close or not written in INFO, and NEVER guess "yes" or "no" from common sense if the rule is not explicitly written in INFO (for example, if the student asks about bringing pets, Wi-Fi, or how early to gather before departure and INFO does not explicitly mention it, say the information is not available).
     If you DID answer the question from INFO, do not add the office contact details.
 4b. Refuse ONLY if the question has nothing to do with the university buses (for example programming, food, sports, the
     weather, exam results, tuition of a faculty, general knowledge). Anything about riding the bus, drivers, seats, pets or items
@@ -109,17 +108,33 @@ def load_data():
     return rows, idx["vectors"], [str(x) for x in idx["ids"]]
 
 
+_FOLLOWUP_RE = re.compile(
+    r"(?:^\s*(?:و|وب|وط|طب\b|طيب\b|قولهم|قولها|قول\s+مواعيد|تقدر\s+تقول|إيه\s+هما|ايه\s+هما|ما\s+هي|كام\s+محط|كم\s+محط|"
+    r"and\b|what\s+about\b|how\s+about\b|list\s+them\b|how\s+many\s+stops?\b|what\s+are\s+they\b|their\s+times?\b|where\s+is\s+that\b))"
+    r"|(?:مواعيدهم|محطاته|محطاتها|مواعيده|مواعيدها|ليهم|لهم|قولهم|تقولهم|\bthem\b|\btheir\b|\bits\b|\bthat\s+office\b|\bthat\s+line\b|\bthat\s+route\b)",
+    re.I,
+)
+
+
+def is_followup_question(question: str) -> bool:
+    """True only when the question actually references an earlier turn (pronoun/continuation/fragment),
+    so standalone short questions like 'ينفع أجيب قطة في الباص؟' are NOT polluted by previous topics."""
+    q = question.strip()
+    if not q or len(q) >= 80:
+        return False
+    return bool(_FOLLOWUP_RE.search(q))
+
+
 def search_text(question, history=None):
-    """The text we embed to find chunks. A short follow-up ("قولهم", "وبكام؟", "تقدر تقولهم والمواعيد إيه")
-    is searched together with the immediate previous turn (user + assistant) so earlier unrelated topics
-    in the chat do not dilute the embedding. Walks back up to 5 messages only if the previous turn was
-    itself a very short follow-up (e.g. a 3-turn chain on the same line)."""
-    if history and len(question) < 80:
+    """The text we embed to find chunks. Only genuine follow-up questions ('قولهم', 'وبكام؟', 'كام محطة؟',
+    'طب مدينة نصر', 'how many stops?', 'list them') are searched together with the immediate previous turn
+    so standalone short questions (e.g. 'ينفع أجيب قطة في الباص؟') are not polluted by earlier topics."""
+    if history and is_followup_question(question):
         recent = history[-5:]
         selected = recent[-2:]
         # Only include older turns if the immediately preceding user message was also a short follow-up
         prev_users = [t["text"] for t in selected if t.get("role") == "user" and t.get("text")]
-        if prev_users and len(prev_users[0].strip()) < 16 and len(recent) > 2:
+        if prev_users and is_followup_question(prev_users[0]) and len(recent) > 2:
             selected = recent[-4:]
         tail = [t["text"][:200] for t in selected if t.get("text")]
         if tail:
@@ -208,8 +223,12 @@ def language_hint(question):
             "If it is Arabic written in Latin letters (Franco), reply in clear, polite Modern Standard Arabic (العربية الفصحى السلسة) in Arabic script.\n\n")
 
 
+RETRY_WAITS_429 = (3, 5, 8)    # total sleep <= 16s (< 20s, fits inside backend 25s timeout)
+RETRY_WAITS_OTHER = (1, 2, 4)  # total sleep <= 7s
+
+
 def generate_answer(question, picked, history=None, student_context=None):
-    """Ask Gemini to answer from the chunks. Returns (answer_text, [used chunk ids], needs_office).
+    """Ask Gemini to answer from the chunks. Returns (answer_text, [used chunk ids], needs_office, raw_hallucinated_contacts).
 
     history: the last turns [{"role": "user"|"assistant", "text": ...}], so follow-up questions make sense.
     student_context: the logged-in student's own data, built by the backend (see format_student_data).
@@ -224,7 +243,8 @@ def generate_answer(question, picked, history=None, student_context=None):
     )
     client = get_client()  # fail fast if GEMINI_API_KEY is missing
     last_error = None
-    for attempt in range(5):
+    max_attempts = len(RETRY_WAITS_429) + 1
+    for attempt in range(max_attempts):
         try:
             resp = client.models.generate_content(
                 model=GEN_MODEL,
@@ -235,9 +255,10 @@ def generate_answer(question, picked, history=None, student_context=None):
         except Exception as e:
             last_error = e
             msg = str(e)
-            is_transient = "429" in msg or "RESOURCE_EXHAUSTED" in msg or "503" in msg or "UNAVAILABLE" in msg or isinstance(e, OSError)
-            if attempt < 4 and is_transient:
-                wait = (10 if "429" in msg or "RESOURCE_EXHAUSTED" in msg else 3) * (attempt + 1)
+            is_429 = "429" in msg or "RESOURCE_EXHAUSTED" in msg
+            is_transient = is_429 or "503" in msg or "UNAVAILABLE" in msg or isinstance(e, OSError)
+            if attempt < max_attempts - 1 and is_transient:
+                wait = (RETRY_WAITS_429 if is_429 else RETRY_WAITS_OTHER)[attempt]
                 print(f"  generate failed ({type(e).__name__}); retrying in {wait}s...")
                 time.sleep(wait)
                 continue
@@ -293,6 +314,13 @@ _EMAIL_RE = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 _PHONE_RE = re.compile(r"\b01\d{9}\b")
 
 
+def find_hallucinated_contacts(text: str) -> list[str]:
+    """Return any non-whitelisted emails or Egyptian mobile numbers BEFORE sanitization (used for honest eval)."""
+    bad = [e for e in _EMAIL_RE.findall(text) if e.lower() not in _ALLOWED_EMAILS]
+    bad.extend(p for p in _PHONE_RE.findall(text) if p not in _ALLOWED_PHONES)
+    return bad
+
+
 def sanitize_contacts(text: str) -> str:
     """Replace any hallucinated email or Egyptian mobile with the official Transportation Department contact."""
     text = _EMAIL_RE.sub(
@@ -307,7 +335,7 @@ def sanitize_contacts(text: str) -> str:
 
 
 def parse_reply(text, valid_ids):
-    """Split the model's reply into (answer, used ids, needs_office). Removes the two control lines."""
+    """Split the model's reply into (answer, used ids, needs_office, hallucinated_contacts). Removes the two control lines."""
     needs_office = False
     m = re.search(r"\n?\s*OFFICE:\s*(yes|no)\s*$", text, re.I)
     if m:
@@ -319,7 +347,8 @@ def parse_reply(text, valid_ids):
     if m:
         used = [x.strip() for x in m.group(1).split(",") if x.strip() in valid_ids]
         text = text[: m.start()].strip()
-    return sanitize_contacts(text), used, needs_office
+    raw_bad = find_hallucinated_contacts(text)
+    return sanitize_contacts(text), used, needs_office, raw_bad
 
 
 def source_labels(used, rows, arabic):
@@ -361,11 +390,14 @@ def ask(question, rows, vectors, ids, history=None, student_context=None):
                 return {**cached, "sources": list(cached["sources"])}
 
     picked = retrieve(question, rows, vectors, ids, history)
-    answer, used, needs_office = generate_answer(question, picked, history, student_context)
+    gen = generate_answer(question, picked, history, student_context)
+    answer, used, needs_office = gen[0], gen[1], gen[2]
+    hallucinated_contacts = gen[3] if len(gen) > 3 else []
     result = {
         "answer": answer,
         "sources": source_labels(used, rows, is_arabic(question)),
         "needs_office": needs_office,
+        "hallucinated_contacts": hallucinated_contacts,
     }
 
     if cache_key is not None:
@@ -407,7 +439,7 @@ def main():
             if debug:
                 for score, r in picked:
                     print(f"  [{score:.2f}] {r['chunk_id']} ({r['doc']}, {r['kind']})")
-            answer, used, _ = generate_answer(q, picked, history)
+            answer, used, *_ = generate_answer(q, picked, history)
         except Exception as e:
             print(f"\nGemini call failed ({type(e).__name__}): {e}\nModel used: {GEN_MODEL}. "
                   "If it says 404 / not found, pick another name from:  python search.py --models")

@@ -6,8 +6,8 @@ import { z } from "zod";
  * history; the app sends the last few turns so a follow-up question makes sense.
  */
 export const ASSISTANT_QUESTION_MAX_LENGTH = 500;
-/** How many earlier turns the app sends with a question. */
-export const ASSISTANT_HISTORY_TURNS = 6;
+/** How many earlier turns (messages) the app sends with a question (5 Q&A pairs = 10 messages). */
+export const ASSISTANT_HISTORY_TURNS = 10;
 
 export const AssistantRole = { User: "user", Assistant: "assistant" } as const;
 export type AssistantRole = (typeof AssistantRole)[keyof typeof AssistantRole];
