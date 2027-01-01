@@ -150,7 +150,7 @@ flowchart LR
 ```
 
 - **One contract.** Every endpoint is defined once in the front end with a Zod schema and exported to
-  [`frontend/openapi.json`](frontend/openapi.json) (over 90 operations). The Back End team builds
+  [`frontend/openapi.json`](frontend/openapi.json) (116 operations). The Back End team builds
   against it, and switching from demo to live is one setting: `NEXT_PUBLIC_API_MODE=live`.
 - **Tracking** comes from a GPS device installed in each bus, not from the driver's phone.
 - **The AI assistant** ([`assistant/`](assistant/)) answers students' questions from the
@@ -161,7 +161,7 @@ flowchart LR
 | Layer | Tools |
 | --- | --- |
 | Front end | Next.js 16 (App Router, Turbopack), React 19, TypeScript, Tailwind CSS 4, next-intl, Zod, Leaflet, Serwist (PWA), Lucide icons |
-| Back end | Python, FastAPI, SQLAlchemy (async), PostgreSQL, Alembic, Docker Compose (in progress by the Back End team) |
+| Back end | Python, FastAPI, SQLAlchemy (async), PostgreSQL, Alembic, Docker Compose, WebSocket, Ed25519-signed QR cards |
 | AI | Python, FastAPI, Google Gemini, NumPy vector search |
 | Quality | Vitest + Testing Library, Playwright end-to-end on phone and laptop, axe accessibility checks, ESLint, Prettier, Knip |
 | Delivery | GitHub Actions CI, Vercel |
@@ -173,7 +173,7 @@ flowchart LR
 frontend/          The production PWA (Next.js + TypeScript)
   openapi.json     Every endpoint the app calls: the contract for the back end
 assistant/         The AI assistant service (FastAPI + Gemini) with a chat page
-mohamed-ali/backend/  The FastAPI back end foundation (PostgreSQL, Alembic), being built by the Back End team
+mohamed-ali/backend/  The FastAPI back end: every endpoint of the contract, PostgreSQL, Alembic, demo seed with the 25 real lines
 docs/
   backend-agreement/  Front end ↔ back end agreement (Arabic + English)
   design-system/      Colours, type, tokens and a live style guide
@@ -204,8 +204,9 @@ npm run dev                  # http://localhost:3000
 | `npm run e2e` | End-to-end tests on a phone and a laptop viewport |
 | `npm run openapi` | Regenerates the API contract for the back end |
 
-The AI assistant has its own guide in [assistant/README.md](assistant/README.md), and the back end in
-[mohamed-ali/backend/README.md](mohamed-ali/backend/README.md).
+**Run everything live** (front end + real back end + AI assistant on your machine): follow
+[RUN_LIVE.md](RUN_LIVE.md). The AI assistant has its own guide in [assistant/README.md](assistant/README.md),
+and the back end in [mohamed-ali/backend/README.md](mohamed-ali/backend/README.md).
 
 ## 📈 Project status
 
@@ -214,9 +215,11 @@ The AI assistant has its own guide in [assistant/README.md](assistant/README.md)
 | Front end, all 12 roles | ✅ Done and tested (unit, end-to-end, accessibility) |
 | Design system and logo | ✅ Done |
 | API contract with the back end | ✅ Agreed ([English](docs/backend-agreement/SUtech-Frontend-Backend-Agreement.en.md) · [العربية](docs/backend-agreement/SUtech-Frontend-Backend-Agreement.ar.md)) |
-| Back end (FastAPI) | 🔄 In progress: the foundation is merged ([`mohamed-ali/backend`](mohamed-ali/backend/)), feature modules are next |
-| AI assistant | 🔄 In progress |
-| Real GPS devices and live pilot | ⏳ Next |
+| Back end (FastAPI) | ✅ Done: all 116 endpoints of the contract, 147 tests, 15 end-to-end scenarios pass against the front end ([`mohamed-ali/backend`](mohamed-ali/backend/)) |
+| AI assistant | ✅ Done: answers from the real rules and the 25 lines, 94% on a 100-question test, wired to the back end |
+| Final testing with the university | 🔄 Now (January 2027) |
+| Server hosting, SMS for sign-in codes | ⏳ Next |
+| Real GPS devices and a live pilot line | ⏳ Next |
 
 ## 👥 Team
 

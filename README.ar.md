@@ -90,7 +90,7 @@
 | الجزء | الأدوات |
 | --- | --- |
 | الواجهة | Next.js 16 و React 19 و TypeScript و Tailwind CSS 4 و next-intl و Zod و Leaflet و PWA |
-| الخادم | Python و FastAPI و PostgreSQL و Alembic (يعمل عليه فريق الخادم) |
+| الخادم | Python و FastAPI و PostgreSQL و Alembic و WebSocket وبطاقات QR موقّعة رقميًا |
 | الذكاء الاصطناعي | Python و FastAPI و Google Gemini والبحث بالمتجهات (vectors) |
 | الجودة | Vitest و Playwright على الهاتف والحاسوب، وفحص إمكانية الوصول (axe)، و ESLint و Prettier |
 | النشر | GitHub Actions و Vercel |
@@ -102,8 +102,10 @@
 | الواجهة لجميع الأدوار الـ 12 | ✅ مكتملة ومختبرة |
 | الهوية البصرية والشعار | ✅ مكتملة |
 | الاتفاق بين الواجهة والخادم | ✅ معتمد ([عربي](docs/backend-agreement/SUtech-Frontend-Backend-Agreement.ar.md) · [English](docs/backend-agreement/SUtech-Frontend-Backend-Agreement.en.md)) |
-| الخادم (FastAPI) | 🔄 رُفع الأساس ([`mohamed-ali/backend`](mohamed-ali/backend/))، والوحدات قيد التطوير |
-| المساعد الذكي | 🔄 قيد التطوير |
+| الخادم (FastAPI) | ✅ مكتمل: كل نقاط الاتصال الـ 116، و147 اختبارًا، و15 سيناريو كاملًا ناجحًا مع الواجهة ([`mohamed-ali/backend`](mohamed-ali/backend/)) |
+| المساعد الذكي | ✅ مكتمل: يجيب من اللوائح الحقيقية والخطوط الـ 25، بنسبة 94% في اختبار من 100 سؤال، ومربوط بالخادم |
+| الاختبار النهائي مع الجامعة | 🔄 جارٍ الآن (يناير 2027) |
+| الاستضافة على خادم، وإرسال رمز الدخول برسالة SMS | ⏳ الخطوة القادمة |
 | أجهزة GPS الفعلية وتجربة على خط | ⏳ الخطوة القادمة |
 
 ## 👥 الفريق
@@ -136,7 +138,7 @@ npm run dev
 
 <div dir="rtl">
 
-ثم افتح `http://localhost:3000`. التفاصيل كاملة في [frontend/README.md](frontend/README.md)، وفهرس الملفات في [docs/README.md](docs/README.md).
+ثم افتح `http://localhost:3000`. لتشغيل النظام كاملًا (الواجهة والخادم والمساعد الذكي) اتبع [RUN_LIVE.md](RUN_LIVE.md). التفاصيل كاملة في [frontend/README.md](frontend/README.md)، وفهرس الملفات في [docs/README.md](docs/README.md).
 
 ---
 
