@@ -289,6 +289,21 @@ async def _rides_today(session: AsyncSession, *, trip_id: str, actor: Account) -
     return rider is not None
 
 
+async def _crews_trip(session: AsyncSession, *, trip_id: str, actor: Account) -> bool:
+    """True when the driver or supervisor works this trip (they follow every alert raised on it)."""
+    from app.modules.operations.models import Driver, Trip
+
+    if not _is_uuid(trip_id):
+        return False
+    trip = await session.get(Trip, UUID(trip_id))
+    if trip is None:
+        return False
+    if actor.role == "supervisor":
+        return trip.supervisor_user_id == actor.id
+    driver_id = await session.scalar(select(Driver.id).where(Driver.user_id == actor.id).limit(1))
+    return driver_id is not None and trip.driver_id == driver_id
+
+
 async def get_sos_for_actor(
     session: AsyncSession,
     *,
@@ -301,6 +316,8 @@ async def get_sos_for_actor(
     if report is None:
         raise _http_error(404, "NOT_FOUND", "SOS was not found")
     if report.raised_by_id == str(actor.id):
+        return serialize_sos(report)
+    if actor.role in {"driver", "supervisor"} and await _crews_trip(session, trip_id=report.trip_id, actor=actor):
         return serialize_sos(report)
     if actor.role in {"student", "employee"} and await _rides_today(
         session, trip_id=report.trip_id, actor=actor

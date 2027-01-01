@@ -32,6 +32,10 @@ STAFF_PREFIX = {
     "hse":"HSE", "registration":"REG", "employee":"EMP",
 }
 PHONE_PREFIX = ("010", "011", "012", "015")
+OFFICE_ROLES = (
+    "transport_admin", "finance", "clinic", "student_affairs", "secretary_general",
+    "bus_company", "hse", "registration", "super_admin",
+)
 
 class UserCreate(BaseModel):
     name: str = Field(min_length=1, max_length=200)
@@ -218,14 +222,15 @@ async def _discipline(session: AsyncSession, student_id: UUID) -> dict:
 
 @router.get("/admin/users", operation_id="admin.users.list")
 async def users_list(q: str | None = None, role: str | None = None, session: AsyncSession = Depends(get_db_session),
-                     _: Account = Depends(require_operation("admin.users.list")), lang: str = Header(default="en", alias="Accept-Language")):
-    stmt = select(Account).where(Account.role.not_in(["student", "parent"]))
+                     actor: Account = Depends(require_operation("admin.users.list")), lang: str = Header(default="en", alias="Accept-Language")):
+    # The users page manages office accounts only: riders, guardians, crew and employees live elsewhere.
+    stmt = select(Account).where(Account.role.in_(OFFICE_ROLES))
     if q: stmt = stmt.where(or_(Account.name.ilike(f"%{q}%"), Account.identifier.ilike(f"%{q}%"), Account.phone.ilike(f"%{q}%")))
     if role: stmt = stmt.where(Account.role == role)
     accounts = list((await session.scalars(stmt.order_by(Account.created_at.desc(), Account.name))).all())
-    counts = {r: n for r, n in (await session.execute(select(Account.role, func.count()).where(Account.role.not_in(["student","parent"])).group_by(Account.role))).all()}
+    counts = {r: n for r, n in (await session.execute(select(Account.role, func.count()).where(Account.role.in_(OFFICE_ROLES)).group_by(Account.role))).all()}
     return {"items":[{"user_id":str(a.id),"identifier":a.identifier,"name":a.name_ar if lang.startswith("ar") and a.name_ar else a.name,
-        "role":a.role,"masked_phone":mask_phone(a.phone),"active":a.is_active,"is_you":False,"added_at":a.created_at} for a in accounts],
+        "role":a.role,"masked_phone":mask_phone(a.phone),"active":a.is_active,"is_you":a.id==actor.id,"added_at":a.created_at} for a in accounts],
         "counts":counts}
 
 @router.post("/admin/users", status_code=201, operation_id="admin.users.create", dependencies=[Depends(require_same_origin)])
@@ -307,13 +312,57 @@ async def students_list(q: str | None = None, line_id: UUID | None = None,
 
 @router.get("/admin/students/{student_id}", operation_id="ops.student")
 async def student_detail(student_id: UUID, session: AsyncSession = Depends(get_db_session),
-                         _: Account = Depends(require_operation("ops.student"))):
+                         viewer: Account = Depends(require_operation("ops.student")),
+                         lang: str = Header(default="ar", alias="Accept-Language")):
+    from app.modules.operations.models import RiderState, Trip, TripDirection, TripRider
+    from app.modules.subscriptions.router import ComplaintCategory, GuardianStudentLink
+
     a=await _account(session,student_id)
     if a.role not in {"student","employee"}: fail(404,"STUDENT_NOT_FOUND","Student not found")
-    return {"student_id":str(a.id),"rider_type":a.role,"identifier":a.identifier,"name":a.name,
-        "line":None,"stop_name":None,"subscription_status":None,"standing":(await _discipline(session,a.id))["standing"],
-        "faculty":a.faculty,"level":a.level,"phone":a.phone,"pickup_time":None,
-        "guardian":{"name":a.guardian_name,"phone":None},"trips":{"upcoming":[],"recent":[]},"requests":[]}
+    arabic=lang.lower().startswith("ar")
+    term=await session.scalar(select(Term).where(Term.is_current.is_(True)).limit(1))
+    sub=await session.scalar(select(Subscription).where(Subscription.user_id==a.id,Subscription.term_id==term.id)
+        .order_by(Subscription.created_at.desc()).limit(1)) if term else None
+    line=await session.get(Line,sub.line_id) if sub else None
+    stop=await session.get(Stop,sub.stop_id) if sub and sub.stop_id else None
+
+    guardian=None
+    if a.role=="student":
+        linked=await session.scalar(select(Account).join(GuardianStudentLink,GuardianStudentLink.guardian_account_id==Account.id)
+            .where(GuardianStudentLink.student_account_id==a.id).limit(1))
+        if linked:
+            guardian={"name":linked.name_ar if arabic and linked.name_ar else linked.name,"phone":linked.phone,"has_account":True}
+        elif a.guardian_name:
+            guardian={"name":a.guardian_name_ar if arabic and a.guardian_name_ar else a.guardian_name,"phone":None,"has_account":False}
+
+    # This term's morning trips so far.
+    counts={state:0 for state in RiderState}
+    if term:
+        rows=(await session.execute(select(TripRider.state,func.count()).join(Trip,Trip.id==TripRider.trip_id).where(
+            TripRider.student_id==a.id,Trip.direction==TripDirection.outbound,
+            Trip.service_date>=term.starts_on,Trip.service_date<=cairo_today()).group_by(TripRider.state))).all()
+        for state,n in rows: counts[state]=n
+
+    handles_requests=viewer.role!="student_affairs"
+    def handled_by_transport(r: Request) -> bool:
+        if r.kind==RequestKind.refund or r.kind==RequestKind.model_permit: return False
+        return not (r.kind==RequestKind.complaint and r.category==ComplaintCategory.payment)
+    requests=list((await session.scalars(select(Request).where(Request.student_id==a.id).order_by(Request.created_at.desc()))).all())
+
+    return {"student_id":str(a.id),"rider_type":a.role,"identifier":a.identifier,
+        "name":a.name_ar if arabic and a.name_ar else a.name,
+        "line":{"line_id":str(line.id),"code":line.code,"name":line.ar_name if arabic else (line.en_name or line.ar_name)} if line else None,
+        "stop_name":(stop.ar_name if arabic else (stop.en_name or stop.ar_name)) if stop else None,
+        "subscription_status":sub.status.value if sub else None,
+        "standing":(await _discipline(session,a.id))["standing"],
+        "faculty":(a.faculty_ar if arabic and a.faculty_ar else a.faculty),"level":a.level,"phone":a.phone,
+        "pickup_time":stop.pickup_time.strftime("%H:%M") if stop and stop.pickup_time else None,
+        "guardian":guardian,
+        "trips":{"rode":counts[RiderState.boarded]+counts[RiderState.checked_out],
+            "not_going":counts[RiderState.not_going],"absent":counts[RiderState.absent]},
+        "requests":[{"request_id":str(r.id),"reference":r.reference,
+            "kind":"line_change" if r.kind.value=="change_line" else r.kind.value,"status":r.status.value,
+            "received_at":r.created_at,"handled_here":handles_requests and handled_by_transport(r)} for r in requests]}
 
 @router.post("/admin/announcements", status_code=201, operation_id="announcements.create", dependencies=[Depends(require_same_origin)])
 async def announcement_create(body: AnnouncementCreate, session: AsyncSession=Depends(get_db_session),
@@ -412,20 +461,49 @@ async def open_event_registration(event_id:UUID,body:EventRegistrationOpen,sessi
         fail(409,"REGISTRATION_ALREADY_OPEN","Registration is already open")
     if win: win.opens_at=now;win.closes_at=body.closes_at;win.places=body.places;win.is_open=True;win.closed_reason=None
     else: session.add(EventRegistrationWindow(event_id=event_id,opens_at=now,closes_at=body.closes_at,places=body.places,is_open=True))
-    await session.commit(); return await event_registration_view(session,event_id)
+    await session.commit(); return await event_registration_view(session,event_id,actor)
 
-async def event_registration_view(session:AsyncSession,event_id:UUID):
-    win=await session.scalar(select(EventRegistrationWindow).where(EventRegistrationWindow.event_id==event_id))
+def _hhmm(value: time | None) -> str | None:
+    return value.strftime("%H:%M") if value else None
+
+SEATS_BY_BUS = {BusType.minibus: 14, BusType.coaster: 21, BusType.midibus: 33, BusType.large_bus: 50}
+
+def _event_on(event: BusEventRequest) -> bool:
+    """Only a request still on (waiting for Abu El Hol or confirmed) takes students."""
+    return event.status in {EventRequestStatus.waiting_company, EventRequestStatus.confirmed}
+
+def _registration_status(event: BusEventRequest, win: EventRegistrationWindow, count: int, now: datetime) -> str:
+    if not _event_on(event) or not win.is_open or now >= win.closes_at or now >= _event_starts_at_utc(event):
+        return "closed"
+    return "full" if count >= win.places else "open"
+
+async def event_registration_view(session:AsyncSession,event_id:UUID,actor:Account|None=None,lang:str="ar"):
+    """The office's view of an event's student registration (contract: events.getRegistration)."""
     event=await session.get(BusEventRequest,event_id)
     if not event: fail(404,"EVENT_NOT_FOUND","Event not found")
-    count=await session.scalar(select(func.count()).select_from(EventStudentRegistration).where(EventStudentRegistration.event_id==event_id))
-    return {"event_id":str(event_id),"state":"open" if win and win.is_open and win.closes_at>datetime.now(timezone.utc) else "closed",
-        "opens_at":win.opens_at if win else None,"closes_at":win.closes_at if win else None,
-        "places":win.places if win else 0,"registered":count or 0,"items":[]}
+    win=await session.scalar(select(EventRegistrationWindow).where(EventRegistrationWindow.event_id==event_id))
+    now=datetime.now(timezone.utc)
+    rows=list((await session.execute(select(EventStudentRegistration,Account).join(
+        Account,Account.id==EventStudentRegistration.student_id).where(
+        EventStudentRegistration.event_id==event_id).order_by(EventStudentRegistration.created_at))).all())
+    arabic=lang.lower().startswith("ar")
+    registration=None
+    if win:
+        registration={"status":_registration_status(event,win,len(rows),now),"closes_at":win.closes_at,
+            "places":win.places,"registered_count":len(rows)}
+    return {
+        "registration":registration,
+        "places_max":max(1,event.seats_requested or event.buses_requested*SEATS_BY_BUS.get(event.bus_type,21)),
+        "can_open":win is None and _event_on(event) and event.event_date>=cairo_today() and now<_event_starts_at_utc(event),
+        "can_manage":actor is None or actor.role=="transport_admin",
+        "items":[{"student_id":str(a.id),"name":(a.name_ar if arabic and a.name_ar else a.name),"identifier":a.identifier,
+            "faculty":(getattr(a,"faculty_ar",None) if arabic and getattr(a,"faculty_ar",None) else a.faculty),
+            "level":a.level,"phone":r.phone or a.phone or "","note":r.note,"registered_at":r.created_at} for r,a in rows],
+    }
 
 @router.get("/admin/events/{event_id}/registration",operation_id="events.getRegistration")
-async def get_event_registration(event_id:UUID,session:AsyncSession=Depends(get_db_session),actor:Account=Depends(require_operation("events.getRegistration"))):
-    return await event_registration_view(session,event_id)
+async def get_event_registration(event_id:UUID,session:AsyncSession=Depends(get_db_session),actor:Account=Depends(require_operation("events.getRegistration")),lang:str=Header(default="ar",alias="Accept-Language")):
+    return await event_registration_view(session,event_id,actor,lang)
 
 @router.post("/admin/events/{event_id}/registration/close",operation_id="events.closeRegistration",dependencies=[Depends(require_same_origin)])
 async def close_event_registration(event_id:UUID,session:AsyncSession=Depends(get_db_session),actor:Account=Depends(require_operation("events.closeRegistration")),key:str=Header(alias="Idempotency-Key",min_length=1)):
@@ -434,7 +512,7 @@ async def close_event_registration(event_id:UUID,session:AsyncSession=Depends(ge
     event=await session.get(BusEventRequest,event_id)
     if event and datetime.now(timezone.utc)>=_event_starts_at_utc(event): fail(409,"EVENT_ALREADY_STARTED","Registration must close before the event starts")
     win.is_open=False;win.closed_reason="closed_by_office";await session.commit()
-    return await event_registration_view(session,event_id)
+    return await event_registration_view(session,event_id,actor)
 
 @router.get("/student/events",operation_id="events.listForStudent")
 async def list_student_events(session:AsyncSession=Depends(get_db_session),actor:Account=Depends(require_operation("events.listForStudent"))):
@@ -450,8 +528,8 @@ async def list_student_events(session:AsyncSession=Depends(get_db_session),actor
             EventStudentRegistration.event_id==event.id,EventStudentRegistration.student_id==actor.id))
         count=count or 0
         items.append({"event_id":str(event.id),"title":event.title,"kind":event.kind,"event_date":event.event_date,
-            "departs_at":event.departs_at,"returns_at":event.returns_at,"pickup":event.pickup,"destination":event.destination,
-            "registration":{"status":"full" if count>=win.places else "open","closes_at":win.closes_at,
+            "departs_at":_hhmm(event.departs_at),"returns_at":_hhmm(event.returns_at),"pickup":event.pickup,"destination":event.destination,
+            "registration":{"status":_registration_status(event,win,count,now),"closes_at":win.closes_at,
                 "places":win.places,"registered_count":count},
             "my_registration":{"registered_at":registration.created_at,"phone":registration.phone or ""} if registration else None})
     return {"items":items}

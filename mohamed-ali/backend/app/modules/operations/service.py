@@ -828,6 +828,41 @@ _OUTCOME = {
 }
 
 
+CHECKOUT_REASON_TEXT = {
+    "unwell": ("شعر بتعب", "Felt unwell"),
+    "guardian_pickup": ("ولي الأمر استلمه", "Picked up by a guardian"),
+    "personal": ("سبب شخصي", "Personal reason"),
+    "other": ("سبب آخر", "Other reason"),
+}
+
+
+def checkout_reason_text(lang: str, reason: Any) -> Optional[str]:
+    if not reason:
+        return None
+    ar, en = CHECKOUT_REASON_TEXT.get(reason.value, (reason.value, reason.value))
+    return pick_lang(lang, ar, en)
+
+
+def line_summary(lang: str, line: Line) -> dict[str, Any]:
+    return {"line_id": str(line.id), "code": line.code, "name": pick_lang(lang, line.ar_name, line.en_name) or ""}
+
+
+def trip_record(lang: str, rider: TripRider, trip: Trip, line: Line, stop: Optional[Stop]) -> dict[str, Any]:
+    """One trip as the rider's history shows it (contract: tripRecord)."""
+    return {
+        "trip_id": str(trip.id),
+        "service_date": trip.service_date,
+        "direction": trip.direction.value,
+        "line": line_summary(lang, line),
+        "stop_name": (pick_lang(lang, stop.ar_name, stop.en_name) or "") if stop else "",
+        "outcome": _OUTCOME[rider.state],
+        "boarded_at": rider.boarded_at,
+        "arrived_at": rider.arrived_at,
+        "checked_out_at": rider.checked_out_at,
+        "checkout_reason": checkout_reason_text(lang, rider.checkout_reason),
+    }
+
+
 async def my_attendance(
     session: AsyncSession, student_id: uuid.UUID, lang: str, page: int, page_size: int, outcome: Optional[str]
 ) -> dict[str, Any]:
@@ -861,21 +896,7 @@ async def my_attendance(
             .offset((page - 1) * page_size)
         )
     ).all()
-    items = [
-        {
-            "trip_id": str(t.id),
-            "service_date": t.service_date,
-            "direction": t.direction.value,
-            "line": pick_lang(lang, l.ar_name, l.en_name),
-            "stop_name": pick_lang(lang, s.ar_name, s.en_name) if s else None,
-            "outcome": _OUTCOME[r.state],
-            "boarded_at": r.boarded_at,
-            "arrived_at": r.arrived_at,
-            "checked_out_at": r.checked_out_at,
-            "checkout_reason": r.checkout_reason.value if r.checkout_reason else None,
-        }
-        for r, t, l, s in rows
-    ]
+    items = [trip_record(lang, r, t, l, st) for r, t, l, st in rows]
     return {"items": items, "total": total or 0, "summary": summary}
 
 
@@ -931,23 +952,12 @@ async def next_trip_for_student(session: AsyncSession, student_id: uuid.UUID, la
 
 
 async def parent_child_day(session: AsyncSession, parent: Account, student_id: uuid.UUID, lang: str) -> dict[str, Any]:
-    # Verify guardian link by phone match if auth_accounts has guardian link
+    """Where the guardian's child is in today's trip to campus (contract: parent.getChildDay).
+
+    The router checks the guardian link before this runs.
+    """
     today = cairo_today()
     await ensure_trips_for_date(session, today)
-    line_id = await student_active_line_id(session, student_id)
-    if not line_id:
-        return {"service_date": today, "status": "no_subscription", "events": [], "bus": None, "days_off": []}
-    if not is_service_day(today):
-        return {"service_date": today, "status": "no_service", "events": [], "bus": None, "days_off": []}
-    row = (
-        await session.execute(
-            select(TripRider, Trip, Bus)
-            .join(Trip, Trip.id == TripRider.trip_id)
-            .join(Bus, Bus.id == Trip.bus_id)
-            .where(TripRider.student_id == student_id, Trip.service_date == today, Trip.direction == TripDirection.outbound)
-            .limit(1)
-        )
-    ).first()
     absences = (
         await session.scalars(
             select(Absence)
@@ -959,31 +969,96 @@ async def parent_child_day(session: AsyncSession, parent: Account, student_id: u
         {"service_date": a.service_date, "reason": a.reason.value, "note": a.note, "reported_at": a.created_at}
         for a in absences
     ]
-    if not row:
-        return {"service_date": today, "status": "waiting", "events": [], "bus": None, "days_off": days_off}
-    rider, trip, bus = row
-    drv = await session.get(Driver, trip.driver_id) if trip.driver_id else None
-    events = []
-    if rider.boarded_at:
-        events.append({"type": "boarded", "at": rider.boarded_at, "detail": None})
-    if rider.arrived_at:
-        events.append({"type": "arrived", "at": rider.arrived_at, "detail": None})
-    if rider.checked_out_at:
-        events.append({"type": "checked_out", "at": rider.checked_out_at, "detail": rider.checkout_reason.value if rider.checkout_reason else None})
-    status = rider.state.value
-    if rider.state == RiderState.waiting and trip.status == TripStatus.in_progress:
-        status = "bus_on_way"
-    return {
-        "service_date": today,
-        "status": status,
-        "events": events,
+    recent_rows = (
+        await session.execute(
+            select(TripRider, Trip, Line, Stop)
+            .join(Trip, Trip.id == TripRider.trip_id)
+            .join(Line, Line.id == Trip.line_id)
+            .outerjoin(Stop, Stop.id == TripRider.stop_id)
+            .where(
+                TripRider.student_id == student_id,
+                Trip.direction == TripDirection.outbound,
+                Trip.service_date < today,
+                TripRider.state != RiderState.waiting,
+            )
+            .order_by(Trip.service_date.desc())
+            .limit(5)
+        )
+    ).all()
+    recent = [trip_record(lang, r, t, l, st) for r, t, l, st in recent_rows]
+    base = {"student_id": str(student_id), "service_date": today, "trip": None, "events": [], "recent": recent, "days_off": days_off}
+
+    line_id = await student_active_line_id(session, student_id)
+    if not line_id:
+        return {**base, "status": "no_subscription"}
+    line = await session.get(Line, line_id)
+    stop_id = await session.scalar(
+        text(
+            "SELECT stop_id FROM subscriptions WHERE student_id = :s AND status = 'active' "
+            "ORDER BY activated_at DESC NULLS LAST LIMIT 1"
+        ),
+        {"s": student_id},
+    )
+    row = (
+        await session.execute(
+            select(TripRider, Trip, Bus)
+            .join(Trip, Trip.id == TripRider.trip_id)
+            .join(Bus, Bus.id == Trip.bus_id)
+            .where(TripRider.student_id == student_id, Trip.service_date == today, Trip.direction == TripDirection.outbound)
+            .limit(1)
+        )
+    ).first()
+    rider, trip, bus = row if row else (None, None, None)
+    if bus is None:
+        assignment = await session.scalar(
+            select(LineAssignment).where(LineAssignment.line_id == line_id, LineAssignment.is_active.is_(True)).limit(1)
+        )
+        bus = await session.get(Bus, assignment.bus_id) if assignment else None
+    stop_key = rider.stop_id if rider and rider.stop_id else (as_uuid(stop_id) if stop_id else None)
+    stop = await session.get(Stop, stop_key) if stop_key else None
+    driver_id = (trip.driver_id if trip else None) or (bus.default_driver_id if bus else None)
+    drv = await session.get(Driver, driver_id) if driver_id else None
+    base["trip"] = {
+        "line": line_summary(lang, line),
+        "stop": {
+            "name": (pick_lang(lang, stop.ar_name, stop.en_name) or "") if stop else "",
+            "pickup_time": hhmm(stop.pickup_time) if stop else None,
+        },
+        "campus_arrival": {"from": hhmm(line.arrival_campus_from), "to": hhmm(line.arrival_campus_to)},
         "bus": {
-            "plate": bus.plate_number,
-            "bus_type": bus.bus_type.value,
+            "bus_type": bus.bus_type.value if bus else (line.bus_type.value if line.bus_type else "coaster"),
+            "plate": bus.plate_number if bus else "",
             "driver": {"name": drv.full_name, "phone": drv.phone_number} if drv else None,
         },
-        "days_off": days_off,
     }
+    if not is_service_day(today):
+        return {**base, "status": "no_service"}
+
+    events: list[dict[str, Any]] = []
+    off_today = next((a for a in absences if a.service_date == today), None)
+    if off_today:
+        events.append({"kind": "not_going", "at": off_today.created_at, "detail": off_today.note})
+    if trip and trip.started_at:
+        events.append({"kind": "bus_left", "at": trip.started_at, "detail": None})
+    if rider and rider.boarded_at:
+        events.append({"kind": "boarded", "at": rider.boarded_at, "detail": base["trip"]["stop"]["name"] or None})
+    if rider and rider.checked_out_at:
+        events.append({"kind": "checked_out", "at": rider.checked_out_at, "detail": checkout_reason_text(lang, rider.checkout_reason)})
+    if rider and rider.arrived_at:
+        events.append({"kind": "arrived", "at": rider.arrived_at, "detail": None})
+    if rider and rider.state == RiderState.absent:
+        events.append({"kind": "absent", "at": (trip.ended_at if trip and trip.ended_at else utcnow()), "detail": None})
+    events.sort(key=lambda e: e["at"])
+
+    if off_today or (rider and rider.state == RiderState.not_going):
+        status = "not_going"
+    elif rider is None or rider.state == RiderState.waiting:
+        status = "bus_on_way" if trip and trip.status == TripStatus.in_progress else "waiting"
+    elif rider.state == RiderState.boarded:
+        status = "arrived" if rider.arrived_at else "boarded"
+    else:
+        status = rider.state.value  # checked_out or absent
+    return {**base, "status": status, "events": events}
 
 
 # ---- Office: live, lines, attendance, CRUD, replacement ----
@@ -1284,18 +1359,27 @@ async def delete_line(session: AsyncSession, user: Account, line_id: uuid.UUID) 
     return await admin_lines(session)
 
 
-async def admin_attendance(session: AsyncSession, line_id: uuid.UUID, d: date) -> dict[str, Any]:
+EMPTY_COUNTS = {"total": 0, "waiting": 0, "boarded": 0, "checked_out": 0, "not_going": 0, "suspended": 0, "absent": 0}
+
+
+async def admin_attendance(session: AsyncSession, line_id: uuid.UUID, d: Optional[date], lang: str = "ar") -> dict[str, Any]:
+    """One line's morning trip on one day (contract: ops.attendance). Without a date: today."""
+    d = d or cairo_today()
     if d > cairo_today() or d < cairo_today() - timedelta(days=31):
         raise err(422, "DATE_INVALID")
-    await _get_line(session, line_id)
+    line = await _get_line(session, line_id)
+    base = {"date": d, "line": line_summary(lang, line)}
     if not is_service_day(d):
-        return {"is_service_day": False, "trip_status": "no_service", "counts": None, "riders": []}
+        return {**base, "is_service_day": False, "trip_status": None, "counts": dict(EMPTY_COUNTS), "riders": []}
+    if d == cairo_today():
+        await ensure_trips_for_date(session, d)
     trip = await session.scalar(
         select(Trip).where(Trip.line_id == line_id, Trip.service_date == d, Trip.direction == TripDirection.outbound).limit(1)
     )
     if not trip:
-        return {"is_service_day": True, "trip_status": "no_service", "counts": None, "riders": []}
+        return {**base, "is_service_day": True, "trip_status": None, "counts": dict(EMPTY_COUNTS), "riders": []}
     return {
+        **base,
         "is_service_day": True,
         "trip_status": trip.status.value,
         "counts": await _counts(session, trip.id),
@@ -1390,12 +1474,12 @@ async def update_line(session: AsyncSession, user: Account, line_id: uuid.UUID, 
     return await line_detail(session, user, line.id, "ar")
 
 
-async def set_return_time(session: AsyncSession, user: Account, body: ReturnTimeIn) -> dict[str, Any]:
+async def set_return_time(session: AsyncSession, user: Account, body: ReturnTimeIn, lang: str = "ar") -> dict[str, Any]:
     h, m = (int(x) for x in body.return_departure_time.split(":"))
     t = time(h, m)
     if not (RETURN_TIME_MIN <= t <= RETURN_TIME_MAX):
         raise err(422, "RETURN_TIME_OUT_OF_RANGE", "Return time must be between 12:00 and 20:00")
-    q = select(Line)
+    q = select(Line).where(Line.is_active.is_(True))
     if body.line_ids:
         q = q.where(Line.id.in_(body.line_ids))
     lines = (await session.scalars(q)).all()
@@ -1406,57 +1490,86 @@ async def set_return_time(session: AsyncSession, user: Account, body: ReturnTime
     record_audit(as_uuid(user.id), "return_time_changed", "timetable", ",".join(l.code for l in lines)[:200], body.return_departure_time)
     await session.commit()
     emit_event("announcement.service_change", {"line_ids": [str(l.id) for l in lines], "return_departure_time": body.return_departure_time})
-    return await timetable(session)
+    return await timetable(session, lang)
 
 
-async def timetable(session: AsyncSession) -> dict[str, Any]:
-    lines = (await session.scalars(select(Line).options(selectinload(Line.stops)).order_by(Line.code))).all()
+def line_code_key(code: str) -> tuple:
+    """University line numbers sort as numbers: 1-1, 1-2, 2, ... 14-1, 14-2, ... 23."""
+    return tuple(int(part) if part.isdigit() else part for part in code.replace("-", " ").split())
+
+
+async def timetable(session: AsyncSession, lang: str = "ar") -> dict[str, Any]:
+    """Every active line's day (contract: admin.timetable.get)."""
+    lines = (await session.scalars(
+        select(Line).options(selectinload(Line.stops)).where(Line.is_active.is_(True))
+    )).all()
+    lines = sorted(lines, key=lambda l: line_code_key(l.code))
     return {
         "default_return_time": hhmm(DEFAULT_RETURN_TIME),
         "items": [
             {
-                "line": l.code,
+                "line": line_summary(lang, l),
                 "stop_count": len(l.stops),
                 "first_pickup_time": hhmm(first_pickup_time(l)),
-                "campus_arrival": hhmm(l.arrival_campus_to),
-                "return_departure_time": hhmm(l.return_departure_time),
+                "campus_arrival": {"from": hhmm(l.arrival_campus_from), "to": hhmm(l.arrival_campus_to)},
+                "return_departure_time": hhmm(l.return_departure_time or DEFAULT_RETURN_TIME),
+                # Who changed it is not stored yet: the audit log has it. null while it is the default.
                 "changed_by_name": None,
-                "changed_at": l.updated_at,
+                "changed_at": l.updated_at if l.return_departure_time else None,
             }
             for l in lines
         ],
     }
 
 
-async def replacement_options(session: AsyncSession, trip_id: uuid.UUID) -> dict[str, Any]:
+def fleet_driver_out(driver: Driver, today: date) -> dict[str, Any]:
+    expiry = driver.license_expires_on
+    state = "expired" if not expiry or expiry < today else "expiring" if (expiry - today).days <= 30 else "ok"
+    return {"driver_id": str(driver.id), "name": driver.name_en or driver.full_name,
+        "name_ar": driver.name_ar or driver.full_name, "name_en": driver.name_en or driver.full_name,
+        "phone": driver.phone_number, "license_number": driver.license_number or "",
+        "license_expires_on": expiry or today, "license_state": state,
+        "updated_by_company_at": driver.updated_by_company_at}
+
+
+async def replacement_options(session: AsyncSession, trip_id: uuid.UUID, lang: str = "ar") -> dict[str, Any]:
+    """The trip's bus and driver now, and who is free at the garage (contract: emergencies.replacementOptions)."""
     trip = await _trip_or_404(session, trip_id)
-    busy_bus = select(Trip.bus_id).where(Trip.service_date == trip.service_date, Trip.status != TripStatus.ended)
-    busy_drv = select(Trip.driver_id).where(
+    today = cairo_today()
+    busy_bus = set((await session.scalars(select(Trip.bus_id).where(
+        Trip.service_date == trip.service_date, Trip.status != TripStatus.ended
+    ))).all())
+    busy_drv = set((await session.scalars(select(Trip.driver_id).where(
         Trip.service_date == trip.service_date, Trip.status != TripStatus.ended, Trip.driver_id.is_not(None)
-    )
-    spares = (
-        await session.scalars(select(Bus).where(Bus.is_spare.is_(True), Bus.is_active.is_(True), Bus.id.not_in(busy_bus)))
-    ).all()
-    drivers = (await session.scalars(select(Driver).where(Driver.is_active.is_(True), Driver.id.not_in(busy_drv)))).all()
-    cur_bus = await session.get(Bus, trip.bus_id)
-    cur_drv = await session.get(Driver, trip.driver_id) if trip.driver_id else None
+    ))).all())
+    fleet = await admin_buses(session)
+    by_bus = {item["bus_id"]: item for item in fleet["items"]}
+    line = await session.get(Line, trip.line_id)
+    bus_item = by_bus.get(str(trip.bus_id))
+    if bus_item is None:
+        raise err(409, "BUS_NOT_AVAILABLE", "The trip's bus is no longer active")
+    driver_id = trip.driver_id
+    if driver_id is None:
+        cur_bus = await session.get(Bus, trip.bus_id)
+        driver_id = cur_bus.default_driver_id if cur_bus else None
+    cur_drv = await session.get(Driver, driver_id) if driver_id else None
+    if cur_drv is None:
+        raise err(409, "NO_DRIVER_ON_TRIP", "The trip has no driver")
+    counts = await _counts(session, trip.id)
+    buses = [
+        item for item in fleet["items"]
+        if uuid.UUID(item["bus_id"]) not in busy_bus and item["today"] == "spare" and item["driver"]
+        and uuid.UUID(item["driver"]["driver_id"]) not in busy_drv
+    ]
+    drivers = [d for d in fleet["spare_drivers"] if uuid.UUID(d["driver_id"]) not in busy_drv]
     return {
-        "current": {
-            "bus": {"bus_id": str(cur_bus.id), "plate": cur_bus.plate_number},
-            "driver": {"driver_id": str(cur_drv.id), "name": cur_drv.full_name} if cur_drv else None,
-            "riders": (await _counts(session, trip.id))["total"],
-        },
-        "spare_buses": [
-            {
-                "bus_id": str(b.id),
-                "plate": b.plate_number,
-                "bus_type": b.bus_type.value,
-                "seats": b.capacity,
-                "driver": {"driver_id": str(b.default_driver_id)} if b.default_driver_id else None,
-            }
-            for b in spares
-        ],
-        "spare_drivers": [{"driver_id": str(d.id), "name": d.full_name, "phone": d.phone_number} for d in drivers],
+        "trip_id": str(trip.id),
+        "line": line_summary(lang, line),
+        "bus": bus_item,
+        "driver": fleet_driver_out(cur_drv, today),
+        "riders": counts["total"] - counts["not_going"],
+        "buses": buses,
+        "drivers": drivers,
     }
 
 
@@ -1637,19 +1750,35 @@ async def bus_company_request_detail(session: AsyncSession, viewer_role: str, ev
     e = await session.get(BusEventRequest, event_id)
     if not e:
         raise err(404, "NOT_FOUND", "Event request not found")
+    # The company's buses with no other event that day (a line bus still runs its line).
+    taken: set[str] = set()
+    others = (await session.scalars(select(BusEventRequest).where(
+        BusEventRequest.event_date == e.event_date, BusEventRequest.id != e.id,
+        BusEventRequest.status == EventRequestStatus.confirmed,
+    ))).all()
+    for other in others:
+        taken.update(str(x) for x in (other.company_reply_bus_ids or []))
     buses = (
-        await session.scalars(select(Bus).where(Bus.is_active.is_(True)).order_by(Bus.is_spare.desc(), Bus.bus_code))
+        await session.scalars(select(Bus).where(Bus.is_active.is_(True), Bus.owner == BusOwner.abu_el_hol)
+            .order_by(Bus.is_spare.desc(), Bus.bus_code))
     ).all()
-    available = [
-        {
+    available = []
+    for b in buses:
+        if str(b.id) in taken:
+            continue
+        driver = await session.get(Driver, b.default_driver_id) if b.default_driver_id else None
+        assignment = await session.scalar(select(LineAssignment).where(
+            LineAssignment.bus_id == b.id, LineAssignment.is_active.is_(True)).limit(1))
+        line = await session.get(Line, assignment.line_id) if assignment else None
+        available.append({
             "bus_id": str(b.id),
             "plate": b.plate_number,
             "bus_type": b.bus_type.value,
             "seats": b.capacity,
-            "is_spare": b.is_spare,
-        }
-        for b in buses
-    ]
+            "driver_name": (driver.name_ar or driver.full_name) if driver else "",
+            "driver_phone": driver.phone_number if driver else "",
+            "line": {"line_id": str(line.id), "code": line.code, "name": line.ar_name} if line else None,
+        })
     return {"event": await _event_out(session, e, viewer_role), "available_buses": available}
 
 

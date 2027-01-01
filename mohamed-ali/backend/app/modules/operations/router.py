@@ -248,11 +248,12 @@ async def get_admin_line(
 @router.get("/admin/attendance")
 async def get_admin_attendance(
     line_id: uuid.UUID,
-    date: date,
+    date: Optional[date] = None,
     session: AsyncSession = Depends(get_db_session),
+    lang: str = Depends(get_lang),
     user: Account = Depends(office),
 ):
-    return await service.admin_attendance(session, line_id, date)
+    return await service.admin_attendance(session, line_id, date, lang)
 
 
 @router.get("/admin/trips/{trip_id}/riders")
@@ -456,18 +457,20 @@ async def post_admin_assignment(
 @router.get("/admin/timetable")
 async def get_admin_timetable(
     session: AsyncSession = Depends(get_db_session),
+    lang: str = Depends(get_lang),
     user: Account = Depends(office),
 ):
-    return await service.timetable(session)
+    return await service.timetable(session, lang)
 
 
 @router.put("/admin/timetable/return-time", dependencies=[csrf])
 async def put_return_time(
     body: ReturnTimeIn,
     session: AsyncSession = Depends(get_db_session),
+    lang: str = Depends(get_lang),
     user: Account = Depends(office),
 ):
-    return await service.set_return_time(session, user, body)
+    return await service.set_return_time(session, user, body, lang)
 
 
 # ---- Replacement (transport_admin ONLY; super_admin gets 403) ----
@@ -475,9 +478,10 @@ async def put_return_time(
 async def get_replacement_options(
     trip_id: uuid.UUID,
     session: AsyncSession = Depends(get_db_session),
+    lang: str = Depends(get_lang),
     user: Account = Depends(transport_only),
 ):
-    return await service.replacement_options(session, trip_id)
+    return await service.replacement_options(session, trip_id, lang)
 
 
 @router.post("/admin/trips/{trip_id}/replacement", status_code=201, dependencies=[csrf])

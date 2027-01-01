@@ -926,25 +926,15 @@ async def create_subscription(session: AsyncSession, user_id: uuid.UUID, body: S
         term_id=term.id,
         line_id=body.line_id,
         stop_id=body.stop_id,
-        status=SubscriptionStatus.payment_review if is_free_employee else SubscriptionStatus.reserved,
+        # Ahmed, 22 Dec: an employee's subscription is free and active at once (no payment, no office review).
+        status=SubscriptionStatus.active if is_free_employee else SubscriptionStatus.reserved,
         price_piasters=0 if is_free_employee else route.price,
         reserved_until=None if is_free_employee else utcnow() + HOLD_DURATION,
+        activated_at=utcnow() if is_free_employee else None,
         start_date=term.starts_on,
         end_date=term.ends_on,
     )
     session.add(s)
-    if is_free_employee:
-        # Employee subscriptions are free but still require office approval; no receipt is requested.
-        session.add(Payment(
-            subscription=s,
-            user_id=user_id,
-            method=PaymentMethod.card_at_office,
-            reference_number=f"EMPLOYEE-FREE-{uuid.uuid4().hex}",
-            amount_piasters=0,
-            paid_on=cairo_today(),
-            payer_name=account.name,
-            status=PaymentStatus.pending_review,
-        ))
     try:
         await session.commit()
     except IntegrityError:
@@ -1453,11 +1443,24 @@ async def paid_piasters(session: AsyncSession, sub: Subscription) -> int:
     return val or 0
 
 
+def _timeline_actor(by: "RequestActor") -> str:
+    """Map stored actors onto the contract's five: HSE is the safety desk, registration acts for the office."""
+    if by == RequestActor.hse:
+        return "safety"
+    return by.value if by.value in {"student", "guardian", "transport_office", "finance"} else "transport_office"
+
+
 async def request_out(session: AsyncSession, r: Request, lang: str = "ar") -> dict:
     timeline = [
-        {"status": e.status.value, "at": e.at, "by": e.by.value if e.by.value in {"student", "guardian", "transport_office", "finance", "safety"} else "transport_office", "note": e.note}
+        {"status": e.status.value, "at": e.at, "by": _timeline_actor(e.by), "note": e.note}
         for e in (r.events or [])
     ]
+    if not timeline:
+        # Rows created outside the request endpoints (seed, imports) have no events: the contract needs at least "submitted".
+        opened = r.status if r.status in {RequestStatus.submitted, RequestStatus.awaiting_guardian} else RequestStatus.submitted
+        timeline.append({"status": opened.value, "at": r.created_at, "by": "student", "note": None})
+        if r.status != opened:
+            timeline.append({"status": r.status.value, "at": r.updated_at or r.created_at, "by": "transport_office", "note": None})
     details: dict = {}
     if r.kind == RequestKind.change_line:
         sub = await session.get(Subscription, r.subscription_id) if r.subscription_id else None
