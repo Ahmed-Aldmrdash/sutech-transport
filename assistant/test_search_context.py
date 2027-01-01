@@ -10,10 +10,22 @@ def test_short_follow_up_includes_assistant_topic():
     assert search.search_text("وبكام؟", history) == "هل في خط المعادي؟\nأيوه خط المعادي موجود\nوبكام؟"
 
 
-def test_retrieval_uses_only_last_five_bounded_turns():
-    history = [{"role": "user", "text": str(i) * 250} for i in range(7)]
-    expected = [turn["text"][:200] for turn in history[-5:]] + ["and then?"]
-    assert search.search_text("and then?", history) == "\n".join(expected)
+def test_retrieval_focuses_on_latest_topic_and_sanitizes_contacts():
+    history = [
+        {"role": "user", "text": "الباص بيوصل الجامعة الساعة كام؟"},
+        {"role": "assistant", "text": "الباص بيوصل الجامعة الساعة 08:30."},
+        {"role": "user", "text": "السعر كام"},
+        {"role": "assistant", "text": "رسوم الاشتراك 15,000 جنيه."},
+        {"role": "user", "text": "كام عدد محطات الشروق"},
+        {"role": "assistant", "text": "خط الشروق فيه 11 محطة ركوب الصبح."},
+    ]
+    q = search.search_text("قولهم", history)
+    assert "خط الشروق" in q
+    assert "15,000" not in q
+    cleaned = search.sanitize_contacts("تواصل على transport@sutek.edu.eg أو 01000000000")
+    assert "transportation@sut.edu.eg" in cleaned
+    assert "01040772030" in cleaned
+    assert "sutek" not in cleaned and "01000000000" not in cleaned
 
 
 def test_standalone_question_does_not_need_history():
