@@ -653,11 +653,17 @@ async def scan(session: AsyncSession, user: Account, trip_id: uuid.UUID, body: S
     else:
         if not body.qr_token:
             raise err(422, "VALIDATION_ERROR", "qr_token is required for qr scan")
+        from app.modules.subscriptions.router import verify_card_token
+
         try:
             qr_claims = verify_qr_token(body.qr_token, secret=get_qr_secret())
         except QRTokenError as exc:
-            code = "CARD_EXPIRED" if "expired" in str(exc).lower() else "CARD_INVALID"
-            raise err(400, code, str(exc)) from exc
+            if "expired" in str(exc).lower():
+                raise err(400, "CARD_EXPIRED", str(exc)) from exc
+            # The digital card (GET /card/me) signs its QR with the card's Ed25519 key, not this HMAC secret.
+            card = await verify_card_token(session, body.qr_token)
+            qr_claims = {"student_id": str(card["user_id"]), "line_id": str(card["line_id"]),
+                         "jti": card["jti"], "exp": card["exp"]}
         if str(qr_claims["line_id"]) != str(trip.line_id):
             raise err(409, "NOT_ON_THIS_TRIP", "QR line does not match trip line")
         student_id = as_uuid(qr_claims["student_id"])
@@ -817,7 +823,7 @@ async def cancel_absence(session: AsyncSession, student_id: uuid.UUID, absence_i
     for r in riders:
         r.state, r.going_not_reason = RiderState.waiting, None
     await session.commit()
-    return {"ok": True}
+    return await my_absences(session, student_id)
 
 
 _OUTCOME = {

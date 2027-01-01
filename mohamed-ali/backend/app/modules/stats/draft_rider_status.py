@@ -35,6 +35,8 @@ _SQL = text(f"""
     SELECT DISTINCT ON (sub.student_id, tr.id)
         sub.student_id AS student_id,
         l.code AS line,
+        l.id AS line_id,
+        l.ar_name AS line_name,
         st.ar_name AS stop_name,
         st.pickup_time AS pickup_time,
         t.id AS trip_id,
@@ -75,7 +77,7 @@ class DraftRiderStatusProvider:
         for sid, rs in by_student.items():
             with_trip = [r for r in rs if r["trip_id"] is not None]
             if not with_trip:
-                out[sid] = RiderStatus(status="no_service", line=rs[0]["line"])
+                out[sid] = RiderStatus(status="no_service", line=rs[0]["line"], line_id=rs[0]["line_id"], line_name=rs[0]["line_name"])
                 continue
             held = [r for r in with_trip if r["rider_id"] is not None]
             if not held:
@@ -91,7 +93,7 @@ class DraftRiderStatusProvider:
             else:  # a state the contract list does not have: refuse, do not map
                 raise HTTPException(status_code=409, detail={"code": "RIDER_STATE_UNMAPPED", "message": f"State {state!r} has no watchlist status."})
             out[sid] = RiderStatus(
-                status=status, line=r["line"], stop_name=r["stop_name"], pickup_time=r["pickup_time"],
+                status=status, line=r["line"], line_id=r["line_id"], line_name=r["line_name"], stop_name=r["stop_name"], pickup_time=r["pickup_time"],
                 boarded_at=r["boarded_at"], checked_out_at=r["checked_out_at"], checkout_reason=r["checkout_reason"],
             )
         return out

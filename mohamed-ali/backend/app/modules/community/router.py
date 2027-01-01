@@ -521,18 +521,18 @@ async def list_student_events(session:AsyncSession=Depends(get_db_session),actor
         EventRegistrationWindow,EventRegistrationWindow.event_id==BusEventRequest.id).where(
         EventRegistrationWindow.is_open.is_(True),EventRegistrationWindow.closes_at>now,
         BusEventRequest.event_date>=date.today()).order_by(BusEventRequest.event_date))).all())
-    items=[]
-    for event,win in rows:
-        count=await session.scalar(select(func.count()).select_from(EventStudentRegistration).where(EventStudentRegistration.event_id==event.id))
-        registration=await session.scalar(select(EventStudentRegistration).where(
-            EventStudentRegistration.event_id==event.id,EventStudentRegistration.student_id==actor.id))
-        count=count or 0
-        items.append({"event_id":str(event.id),"title":event.title,"kind":event.kind,"event_date":event.event_date,
-            "departs_at":_hhmm(event.departs_at),"returns_at":_hhmm(event.returns_at),"pickup":event.pickup,"destination":event.destination,
-            "registration":{"status":_registration_status(event,win,count,now),"closes_at":win.closes_at,
-                "places":win.places,"registered_count":count},
-            "my_registration":{"registered_at":registration.created_at,"phone":registration.phone or ""} if registration else None})
-    return {"items":items}
+    return {"items":[await _student_event(session,event,win,actor.id,now) for event,win in rows]}
+
+async def _student_event(session:AsyncSession,event:BusEventRequest,win:EventRegistrationWindow,student_id:UUID,now:datetime):
+    """One event as the student's events page shows it (contract: studentEvent)."""
+    count=await session.scalar(select(func.count()).select_from(EventStudentRegistration).where(EventStudentRegistration.event_id==event.id)) or 0
+    registration=await session.scalar(select(EventStudentRegistration).where(
+        EventStudentRegistration.event_id==event.id,EventStudentRegistration.student_id==student_id))
+    return {"event_id":str(event.id),"title":event.title,"kind":event.kind,"event_date":event.event_date,
+        "departs_at":_hhmm(event.departs_at),"returns_at":_hhmm(event.returns_at),"pickup":event.pickup,"destination":event.destination,
+        "registration":{"status":_registration_status(event,win,count,now),"closes_at":win.closes_at,
+            "places":win.places,"registered_count":count},
+        "my_registration":{"registered_at":registration.created_at,"phone":registration.phone or ""} if registration else None}
 
 @router.post("/student/events/{event_id}/registration",status_code=201,operation_id="events.register",dependencies=[Depends(require_same_origin)])
 async def register_student_event(event_id:UUID,body:EventStudentRegister,session:AsyncSession=Depends(get_db_session),actor:Account=Depends(require_operation("events.register")),key:str=Header(alias="Idempotency-Key",min_length=1)):
@@ -546,12 +546,7 @@ async def register_student_event(event_id:UUID,body:EventStudentRegister,session
     if count >= win.places: fail(409,"EVENT_FULL","No places remain")
     if await session.scalar(select(EventStudentRegistration.id).where(EventStudentRegistration.event_id==event_id,EventStudentRegistration.student_id==actor.id)): fail(409,"ALREADY_REGISTERED","Already registered")
     session.add(EventStudentRegistration(event_id=event_id,student_id=actor.id,phone=body.phone,note=body.note))
-    await session.commit();return await list_student_events_for_one(session,actor.id,event_id)
-
-async def list_student_events_for_one(session:AsyncSession,student_id:UUID,event_id:UUID):
-    event=await session.get(BusEventRequest,event_id)
-    row=await session.scalar(select(EventStudentRegistration).where(EventStudentRegistration.event_id==event_id,EventStudentRegistration.student_id==student_id))
-    return {"event_id":str(event_id),"registration_id":str(row.id),"event_title":event.title,"status":"registered","registered_at":row.created_at}
+    await session.commit();return await _student_event(session,event,win,actor.id,datetime.now(timezone.utc))
 
 @router.delete("/student/events/{event_id}/registration",operation_id="events.unregister",dependencies=[Depends(require_same_origin)])
 async def unregister_student_event(event_id:UUID,session:AsyncSession=Depends(get_db_session),actor:Account=Depends(require_operation("events.unregister")),key:str=Header(alias="Idempotency-Key",min_length=1)):
@@ -563,30 +558,45 @@ async def unregister_student_event(event_id:UUID,session:AsyncSession=Depends(ge
     row=await session.scalar(select(EventStudentRegistration).where(EventStudentRegistration.event_id==event_id,EventStudentRegistration.student_id==actor.id))
     if not row: fail(409,"NOT_REGISTERED","Not registered")
     if win.closes_at<=datetime.now(timezone.utc): fail(409,"REGISTRATION_CLOSED","Event is closed")
-    await session.delete(row);await session.commit();return await list_student_events(session,actor)
+    await session.delete(row);await session.commit();return await _student_event(session,event,win,actor.id,datetime.now(timezone.utc))
+
+async def _forward_out(session:AsyncSession,row:ComplaintForward,lang:str):
+    """One forwarded complaint as HSE / Registration see it (contract: forwardedComplaint)."""
+    from sqlalchemy.orm import selectinload
+    from app.modules.subscriptions.router import request_out, user_basic
+    req=await session.scalar(select(Request).options(selectinload(Request.events),selectinload(Request.attachments)).where(Request.id==row.request_id))
+    stu=await user_basic(session,req.student_id)
+    by=await session.get(Account,row.forwarded_by)
+    replier=await session.get(Account,row.replied_by) if row.replied_by else None
+    return {"forward_id":str(row.id),"to":row.target_role,"request":await request_out(session,req,lang),
+        "student":{"name":stu["name"],"identifier":stu["identifier"],"phone":stu["phone"] or "","faculty":stu["faculty"],"level":stu["level"]},
+        "office_note":row.note,"forwarded_by":by.name if by else "","forwarded_at":row.created_at,
+        "reply":{"note":row.reply,"by_name":replier.name if replier else "","at":row.replied_at} if row.replied_at else None}
 
 @router.get("/admin/forwarded-complaints",operation_id="requestDesk.listForwarded")
-async def forwarded_list(session:AsyncSession=Depends(get_db_session),actor:Account=Depends(require_operation("requestDesk.listForwarded"))):
+async def forwarded_list(session:AsyncSession=Depends(get_db_session),actor:Account=Depends(require_operation("requestDesk.listForwarded")),
+                         lang:str=Header(default="ar",alias="Accept-Language")):
     query=select(ComplaintForward)
     if actor.role != "super_admin": query=query.where(ComplaintForward.target_role==actor.role)
-    rows=list((await session.scalars(query.order_by(ComplaintForward.created_at.desc()))).all())
-    return {"items":[{"forward_id":str(r.id),"request_id":str(r.request_id),"note":r.note,"forwarded_at":r.created_at,
-        "replied":r.replied_at is not None,"reply":r.reply} for r in rows],"total":len(rows)}
+    rows=list((await session.scalars(query)).all())
+    waiting=sorted([r for r in rows if r.replied_at is None],key=lambda r:r.created_at)
+    replied=sorted([r for r in rows if r.replied_at is not None],key=lambda r:r.replied_at,reverse=True)
+    return {"items":[await _forward_out(session,r,lang) for r in waiting+replied]}
 
 @router.get("/admin/forwarded-complaints/{forward_id}",operation_id="requestDesk.getForwarded")
-async def forwarded_get(forward_id:UUID,session:AsyncSession=Depends(get_db_session),actor:Account=Depends(require_operation("requestDesk.getForwarded"))):
+async def forwarded_get(forward_id:UUID,session:AsyncSession=Depends(get_db_session),actor:Account=Depends(require_operation("requestDesk.getForwarded")),
+                        lang:str=Header(default="ar",alias="Accept-Language")):
     row=await session.get(ComplaintForward,forward_id)
     if not row or actor.role not in {row.target_role,"transport_admin","super_admin"}: fail(404,"NOT_FOUND","Forward not found")
-    request=await session.get(Request,row.request_id)
-    return {"forward_id":str(row.id),"request_id":str(row.request_id),"reference":request.reference if request else "",
-        "description":request.description if request else "","note":row.note,"reply":row.reply,"target_role":row.target_role}
+    return await _forward_out(session,row,lang)
 
 @router.post("/admin/forwarded-complaints/{forward_id}/reply",operation_id="requestDesk.replyForwarded",dependencies=[Depends(require_same_origin)])
-async def forwarded_reply(forward_id:UUID,body:ForwardReply,session:AsyncSession=Depends(get_db_session),actor:Account=Depends(require_operation("requestDesk.replyForwarded"))):
+async def forwarded_reply(forward_id:UUID,body:ForwardReply,session:AsyncSession=Depends(get_db_session),actor:Account=Depends(require_operation("requestDesk.replyForwarded")),
+                          lang:str=Header(default="ar",alias="Accept-Language")):
     row=await session.get(ComplaintForward,forward_id)
     if not row or actor.role!=row.target_role: fail(404,"NOT_FOUND","Forward not found")
     if row.replied_at: fail(409,"ALREADY_REPLIED","This forward already has a reply")
     row.reply=body.note;row.replied_by=actor.id;row.replied_at=datetime.now(timezone.utc);await session.commit()
-    return {"forward_id":str(row.id),"reply":row.reply,"replied_at":row.replied_at}
+    return await _forward_out(session,row,lang)
 
 def ok_admin(_:None): return None
