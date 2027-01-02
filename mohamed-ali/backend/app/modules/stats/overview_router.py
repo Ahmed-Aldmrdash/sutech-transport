@@ -2,6 +2,8 @@
 Default provider: draft_overview.DraftOverviewProvider."""
 from __future__ import annotations
 
+from app.common.i18n import place_name
+
 from datetime import date, datetime, time, timedelta, timezone
 from typing import Annotated
 from uuid import UUID
@@ -40,7 +42,7 @@ def get_overview_provider(session: AsyncSession = Depends(get_db_session)) -> Ov
             line = await session.get(Line, UUID(value))
         except ValueError:
             return None
-        return LineRef(line_id=str(line.id), code=line.code, name=line.ar_name) if line else None
+        return LineRef(line_id=str(line.id), code=line.code, name=place_name(line.ar_name, line.en_name)) if line else None
 
     async def emergencies(day: date) -> list[OverviewEmergency]:
         rows = (await session.scalars(

@@ -723,16 +723,16 @@ async def run_idempotent(
 # ---- Cross-module async queries (Nabil's lines/stops & Mahmoud's accounts) ----------------
 async def route_info(session: AsyncSession, line_id: uuid.UUID, lock: bool = False):
     """قراءة بيانات الخط والسعة والسعر من جدول routes الخاص بنبيل."""
-    sql = "SELECT id, code, ar_name AS name, total_seats AS capacity, price_piasters AS price, is_active FROM lines WHERE id = :i"
-    res = await session.execute(text(sql + (" FOR UPDATE" if lock else "")), {"i": line_id})
+    sql = "SELECT id, code, CASE WHEN :lang = 'en' AND COALESCE(en_name, '') <> '' THEN en_name ELSE ar_name END AS name, total_seats AS capacity, price_piasters AS price, is_active FROM lines WHERE id = :i"
+    res = await session.execute(text(sql + (" FOR UPDATE" if lock else "")), {"i": line_id, "lang": request_lang()})
     return res.first()
 
 
 async def stop_info(session: AsyncSession, stop_id: uuid.UUID, line_id: uuid.UUID):
     """قراءة بيانات المحطة من جدول stops الخاص بنبيل."""
     res = await session.execute(
-        text("SELECT id, ar_name AS name, pickup_time FROM stops WHERE id = :s AND line_id = :r"),
-        {"s": stop_id, "r": line_id},
+        text("SELECT id, CASE WHEN :lang = 'en' AND COALESCE(en_name, '') <> '' THEN en_name ELSE ar_name END AS name, pickup_time FROM stops WHERE id = :s AND line_id = :r"),
+        {"s": stop_id, "r": line_id, "lang": request_lang()},
     )
     return res.first()
 

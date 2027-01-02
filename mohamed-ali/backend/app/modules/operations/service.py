@@ -14,7 +14,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.common.i18n import person_name
+from app.common.i18n import person_name, place_name
 from app.modules.auth.models import Account
 from app.modules.operations.models import (
     Absence,
@@ -482,7 +482,7 @@ async def _rider_out(session: AsyncSession, r: TripRider, stops: dict[uuid.UUID,
         "name": name,
         "identifier": ident,
         "stop_order": stop.stop_order if stop else None,
-        "stop_name": stop.ar_name if stop else None,
+        "stop_name": place_name(stop.ar_name, stop.en_name) if stop else None,
         "pickup_time": hhmm(stop.pickup_time) if stop else None,
         "state": r.state.value,
         "boarded_at": r.boarded_at,
@@ -1238,7 +1238,7 @@ async def live_overview(session: AsyncSession) -> dict[str, Any]:
         status = {"not_started": "not_started", "in_progress": "on_the_road", "ended": "arrived"}[t.status.value]
         items.append(
             {
-                "line": {"line_id": str(line.id), "code": line.code, "name": line.ar_name},
+                "line": {"line_id": str(line.id), "code": line.code, "name": place_name(line.ar_name, line.en_name)},
                 "trip_id": str(t.id),
                 "bus": {
                     "plate": bus.plate_number,
@@ -1296,7 +1296,7 @@ async def admin_lines(session: AsyncSession) -> dict[str, Any]:
         total_reserved += reserved
         total_seats_free += free
         items.append({
-            "line": {"line_id": str(l.id), "code": l.code, "name": l.ar_name},
+            "line": {"line_id": str(l.id), "code": l.code, "name": place_name(l.ar_name, l.en_name)},
             "bus": {"plate": bus.plate_number, "bus_type": bus.bus_type.value,
                     "seats": bus.capacity, "driver_name": person_name(drv.full_name, getattr(drv, "name_ar", None)) if drv else "",
                     "driver_phone": drv.phone_number if drv else ""} if bus else None,
@@ -1362,8 +1362,8 @@ async def admin_buses(session: AsyncSession) -> dict[str, Any]:
             "updated_by_company_at": driver.updated_by_company_at} if driver else None)
         items.append({"bus_id":str(bus.id),"plate":bus.plate_number,"bus_type":bus.bus_type.value,"seats":bus.capacity,
             "driver_name":person_name(driver.full_name, getattr(driver, "name_ar", None)) if driver else "","driver_phone":driver.phone_number if driver else "",
-            "driver":driver_out,"line":{"line_id":str(line.id),"code":line.code,"name":line.ar_name} if line else None,
-            "today":status,"covering_line":{"line_id":str(covering.id),"code":covering.code,"name":covering.ar_name} if covering else None,
+            "driver":driver_out,"line":{"line_id":str(line.id),"code":line.code,"name":place_name(line.ar_name, line.en_name)} if line else None,
+            "today":status,"covering_line":{"line_id":str(covering.id),"code":covering.code,"name":place_name(covering.ar_name, covering.en_name)} if covering else None,
             "event_today":event})
         if trip:
             trips_out.append({"line_id":str(trip.line_id),"trip_id":str(trip.id)})
@@ -1399,7 +1399,7 @@ async def admin_line_detail(session: AsyncSession, line_id: uuid.UUID) -> dict[s
             stop_counts[stop.id] = stop_counts.get(stop.id, 0) + 1
         name, identifier = await student_display(session, sid)
         students.append({"student_id":str(sid),"identifier":identifier,"name":name,
-            "stop_order":stop.stop_order if stop else 1,"stop_name":stop.ar_name if stop else "",
+            "stop_order":stop.stop_order if stop else 1,"stop_name":place_name(stop.ar_name, stop.en_name) if stop else "",
             "pickup_time":hhmm(stop.pickup_time) if stop else None})
     a = await session.scalar(select(LineAssignment).where(LineAssignment.line_id == line.id, LineAssignment.is_active.is_(True)).limit(1))
     bus = await session.get(Bus, a.bus_id) if a else None
@@ -1409,12 +1409,12 @@ async def admin_line_detail(session: AsyncSession, line_id: uuid.UUID) -> dict[s
     reserved = int((await session.scalar(text(
         "SELECT COUNT(*) FROM subscriptions WHERE line_id=:l AND status IN ('reserved','payment_review')"), {"l": line.id})) or 0)
     return {
-        "line":{"line_id":str(line.id),"code":line.code,"name":line.ar_name},
+        "line":{"line_id":str(line.id),"code":line.code,"name":place_name(line.ar_name, line.en_name)},
         "bus":{"plate":bus.plate_number,"bus_type":bus.bus_type.value,"seats":bus.capacity,
             "driver_name":person_name(driver.full_name, getattr(driver, "name_ar", None)) if driver else "","driver_phone":driver.phone_number if driver else ""} if bus else None,
         "stops":len(line.stops),"first_pickup":hhmm(first_pickup_time(line)),"subscribers":active_subscribers,
         "reserved":reserved,"seats_free":max(line.total_seats-used,0),"seats":line.total_seats,
-        "stops_list":[{"order":s.stop_order,"name":s.ar_name,"pickup_time":hhmm(s.pickup_time),
+        "stops_list":[{"order":s.stop_order,"name":place_name(s.ar_name, s.en_name),"pickup_time":hhmm(s.pickup_time),
             "subscribers":stop_counts.get(s.id,0)} for s in line.stops],
         "students":students,"today_trip_id":str(trip.id) if trip else None,
     }
@@ -1457,7 +1457,7 @@ async def preview_line_merge(session: AsyncSession, body: LineMergeIn) -> dict[s
     source,target,rows,moving,by_stop,chosen_stops,destination_count,after=await _merge_rows(session,body)
     return {"moving_students":len(moving),"into_seats":target.total_seats,
         "into_subscribers_after":after,"fits":after<=target.total_seats,
-        "stops_moving":[{"order":s.stop_order,"name":s.ar_name,"pickup_time":hhmm(s.pickup_time),
+        "stops_moving":[{"order":s.stop_order,"name":place_name(s.ar_name, s.en_name),"pickup_time":hhmm(s.pickup_time),
             "students":by_stop.get(s.id,0)} for s in chosen_stops]}
 
 
@@ -1472,7 +1472,7 @@ async def merge_lines(session: AsyncSession, user: Account, body: LineMergeIn) -
         mapped=next((s for s in target.stops if s.ar_name.strip().casefold()==old_stop.ar_name.strip().casefold()),None)
         if mapped is None:
             max_order+=1
-            mapped=Stop(line_id=target.id,ar_name=old_stop.ar_name,en_name=old_stop.en_name,
+            mapped=Stop(line_id=target.id,ar_name=place_name(old_stop.ar_name, old_stop.en_name),en_name=old_stop.en_name,
                 stop_order=max_order,pickup_time=old_stop.pickup_time,lat=old_stop.lat,lng=old_stop.lng,note=old_stop.note)
             session.add(mapped); await session.flush()
             target.stops.append(mapped)
@@ -1559,7 +1559,7 @@ async def _planned_riders(session: AsyncSession, line_id: uuid.UUID, d: date) ->
             "name": name,
             "identifier": ident,
             "stop_order": stop.stop_order if stop else None,
-            "stop_name": stop.ar_name if stop else None,
+            "stop_name": place_name(stop.ar_name, stop.en_name) if stop else None,
             "pickup_time": hhmm(stop.pickup_time) if stop else None,
             "state": (RiderState.not_going if ab else RiderState.waiting).value,
             "boarded_at": None,
@@ -1628,7 +1628,7 @@ async def _replace_stops(session: AsyncSession, line: Line, stops: list[StopIn])
         h, m = (int(x) for x in s.pickup_time.split(":")) if s.pickup_time else (None, None)
         line.stops.append(
             Stop(
-                ar_name=s.ar_name,
+                ar_name=place_name(s.ar_name, s.en_name),
                 en_name=s.en_name,
                 stop_order=s.order,
                 pickup_time=time(h, m) if h is not None else None,
@@ -1658,7 +1658,7 @@ async def create_line(session: AsyncSession, user: Account, body: LineCreate) ->
     ) or 1_500_000
     stops = [
         Stop(
-            ar_name=stop.ar_name,
+            ar_name=place_name(stop.ar_name, stop.en_name),
             en_name=stop.en_name,
             stop_order=index,
             pickup_time=_hm(stop.pickup_time),
@@ -1690,7 +1690,7 @@ async def create_line(session: AsyncSession, user: Account, body: LineCreate) ->
         session.add(bus)
     line = Line(
         code=body.code,
-        ar_name=body.ar_name,
+        ar_name=place_name(body.ar_name, body.en_name),
         en_name=body.en_name,
         price_piasters=int(price),
         bus_type=body.bus_type,
@@ -2055,7 +2055,7 @@ async def bus_company_request_detail(session: AsyncSession, viewer_role: str, ev
             "seats": b.capacity,
             "driver_name": (driver.name_ar or driver.full_name) if driver else "",
             "driver_phone": driver.phone_number if driver else "",
-            "line": {"line_id": str(line.id), "code": line.code, "name": line.ar_name} if line else None,
+            "line": {"line_id": str(line.id), "code": line.code, "name": place_name(line.ar_name, line.en_name)} if line else None,
         })
     return {"event": await _event_out(session, e, viewer_role), "available_buses": available}
 

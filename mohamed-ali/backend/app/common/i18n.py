@@ -15,6 +15,14 @@ def request_lang() -> str:
     return _request_lang.get()
 
 
+def place_name(ar_name: Optional[str], en_name: Optional[str], lang: Optional[str] = None) -> str:
+    """A line or stop name in the request's language: the English name on English pages when there is one."""
+    use = lang or request_lang()
+    if use == "en" and en_name:
+        return en_name
+    return ar_name or en_name or ""
+
+
 def person_name(name: Optional[str], name_ar: Optional[str], lang: Optional[str] = None) -> str:
     """A person's name in the request's language: the Arabic name on Arabic pages when there is one."""
     use = lang or request_lang()
