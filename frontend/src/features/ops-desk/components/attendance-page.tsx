@@ -34,6 +34,9 @@ type StateFilter = "all" | RiderState;
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
+/** How far ahead the office can look: students report "not going" up to a week ahead. */
+const DAYS_AHEAD_MAX = 7;
+
 /** Who rode one line's morning trip on one day, rider by rider. */
 export function AttendancePage() {
   const t = useTranslations("desk.ops.attendance");
@@ -41,10 +44,12 @@ export function AttendancePage() {
   const router = useRouter();
   const pathname = usePathname();
   const today = todayInCairo();
+  // A coming week too: the roster shows who already said they won't ride.
+  const lastDay = addCalendarDays(today, DAYS_AHEAD_MAX);
   const askedDate = params.get("date") ?? "";
   const [chosenLine, setLineId] = useState(params.get("line") ?? "");
   const [date, setDate] = useState(
-    DATE_PATTERN.test(askedDate) && askedDate <= today ? askedDate : today,
+    DATE_PATTERN.test(askedDate) && askedDate <= lastDay ? askedDate : today,
   );
   const lines = useAsync((signal) => listOpsLines({ signal }), []);
   // With no line in the address, show the first line the server lists (never a guessed id).
@@ -92,12 +97,12 @@ export function AttendancePage() {
           type="date"
           label={t("day")}
           min={addCalendarDays(today, -SG_DAYS_BACK_MAX)}
-          max={today}
+          max={lastDay}
           value={date}
           containerClassName="w-full max-w-xs"
           onChange={(event) => {
             const value = event.target.value;
-            if (value) choose({ date: value > today ? today : value });
+            if (value) choose({ date: value > lastDay ? lastDay : value });
           }}
         />
       </div>

@@ -2,7 +2,7 @@
 
 import { Inbox } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { EmptyState } from "@/components/ui/empty-state";
 import { FilterChips } from "@/components/ui/filter-chips";
 import { PageHeader } from "@/components/ui/page-header";
@@ -23,6 +23,9 @@ const PAGE_SIZE = 20;
 const ALL = "all";
 type Filter = DeskStage | typeof ALL;
 const STAGES = [DeskStage.New, DeskStage.InReview, DeskStage.Closed] as const;
+
+/** How often an open queue asks the server for new requests. */
+const DESK_REFRESH_MS = 10_000;
 
 /** An office's queue of student requests: new first, then the ones being worked on. */
 export function RequestDeskPage({ section }: { section: DeskSection }) {
@@ -45,6 +48,14 @@ export function RequestDeskPage({ section }: { section: DeskSection }) {
       ),
     [section, filter, query, page],
   );
+  // New requests appear while the page is open, without a reload.
+  const { refresh } = state;
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") refresh();
+    }, DESK_REFRESH_MS);
+    return () => window.clearInterval(timer);
+  }, [refresh]);
   const onSearch = useCallback((value: string) => {
     setQuery(value);
     setPage(1);

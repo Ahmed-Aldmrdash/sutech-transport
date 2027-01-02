@@ -110,6 +110,40 @@ def emit_event(event_type: str, payload: dict[str, Any]) -> None:
     log.info("event %s %s", event_type, payload)
 
 
+GUARDIAN_NOTES = {
+    "child_not_going": ("لن يركب الحافلة", "أبلغ {name} أنه لن يركب حافلة الجامعة يوم {day}."),
+    "child_boarded": ("ركب الحافلة", "ركب {name} حافلة الجامعة."),
+    "child_checked_out": ("نزل من الحافلة أثناء الرحلة", "نزل {name} من الحافلة قبل الوصول."),
+    "child_arrived": ("وصل إلى الجامعة", "وصلت الحافلة إلى الجامعة و{name} عليها."),
+    "child_absent": ("لم يركب الحافلة", "وصلت الحافلة إلى الجامعة و{name} لم يركبها."),
+}
+
+
+async def notify_guardians(session: AsyncSession, student_id: uuid.UUID, kind: str, day: Optional[date] = None) -> None:
+    """Add a notification for every guardian linked to the student (saved with the caller's commit)."""
+    from app.modules.community.models import Notification
+
+    guardians = (
+        await session.execute(
+            text("SELECT guardian_account_id FROM guardian_student_links WHERE student_account_id = :s"),
+            {"s": str(student_id)},
+        )
+    ).scalars().all()
+    if not guardians:
+        return
+    name, _ = await student_display(session, student_id)
+    title, body = GUARDIAN_NOTES[kind]
+    for guardian_id in guardians:
+        session.add(Notification(
+            account_id=guardian_id,
+            kind=kind,
+            title=title,
+            body=body.format(name=name, day=day.strftime("%d/%m/%Y") if day else ""),
+            link_target="child_day",
+            link_id=str(student_id),
+        ))
+
+
 def record_audit(actor_id: uuid.UUID, action: str, area: str, target: str, detail: str = "") -> None:
     log.info("audit actor=%s action=%s area=%s target=%s detail=%s", actor_id, action, area, target, detail)
 
@@ -589,6 +623,7 @@ async def end_trip(session: AsyncSession, user: Account, trip_id: uuid.UUID) -> 
         ).all()
         for r in waiting_riders:
             r.state = RiderState.absent
+            await notify_guardians(session, r.student_id, "child_absent")
             emit_event("attendance.event", {"student_id": str(r.student_id), "type": "absent", "notify_guardian": True})
     boarded_riders = (
         await session.scalars(
@@ -597,6 +632,8 @@ async def end_trip(session: AsyncSession, user: Account, trip_id: uuid.UUID) -> 
     ).all()
     for r in boarded_riders:
         r.arrived_at = now
+        if trip.direction == TripDirection.outbound:
+            await notify_guardians(session, r.student_id, "child_arrived")
         emit_event("attendance.event", {"student_id": str(r.student_id), "type": "arrived"})
     trip.status, trip.ended_at, trip.ended_by_user_id = TripStatus.ended, now, as_uuid(user.id)
     await session.commit()
@@ -704,6 +741,8 @@ async def scan(session: AsyncSession, user: Account, trip_id: uuid.UUID, body: S
         ev = "checked_out"
 
     rider.scan_method, rider.scanned_by_user_id = body.method, as_uuid(user.id)
+    if trip.direction == TripDirection.outbound:
+        await notify_guardians(session, student_id, "child_boarded" if ev == "boarded" else "child_checked_out")
     await session.commit()
     emit_event("attendance.event", {"student_id": str(student_id), "type": ev, "trip_id": str(trip.id)})
     stop_rows = (await session.scalars(select(Stop).where(Stop.line_id == trip.line_id))).all()
@@ -793,6 +832,7 @@ async def create_absence(session: AsyncSession, student_id: uuid.UUID, body: Abs
     ).all()
     for r in riders:
         r.state, r.going_not_reason = RiderState.not_going, body.reason
+    await notify_guardians(session, student_id, "child_not_going", body.service_date)
     try:
         await session.commit()
     except IntegrityError:
@@ -1368,15 +1408,60 @@ async def delete_line(session: AsyncSession, user: Account, line_id: uuid.UUID) 
 EMPTY_COUNTS = {"total": 0, "waiting": 0, "boarded": 0, "checked_out": 0, "not_going": 0, "suspended": 0, "absent": 0}
 
 
+async def _planned_riders(session: AsyncSession, line_id: uuid.UUID, d: date) -> list[dict[str, Any]]:
+    """A coming day's roster, worked out without creating the trip: today's subscribers of the line,
+    marked not going where they already said they won't ride that day."""
+    stop_rows = (await session.scalars(select(Stop).where(Stop.line_id == line_id))).all()
+    stops = {s.id: s for s in stop_rows}
+    away = {
+        a.student_id: a
+        for a in (
+            await session.scalars(
+                select(Absence).where(Absence.service_date == d, Absence.status == AbsenceStatus.active)
+            )
+        ).all()
+    }
+    out = []
+    for sub in await active_subscribers(session, line_id):
+        sid = as_uuid(sub.student_id)
+        stop = stops.get(as_uuid(sub.stop_id)) if sub.stop_id else None
+        ab = away.get(sid)
+        name, ident = await student_display(session, sid)
+        out.append({
+            "student_id": str(sid),
+            "name": name,
+            "identifier": ident,
+            "stop_order": stop.stop_order if stop else None,
+            "stop_name": stop.ar_name if stop else None,
+            "pickup_time": hhmm(stop.pickup_time) if stop else None,
+            "state": (RiderState.not_going if ab else RiderState.waiting).value,
+            "boarded_at": None,
+            "checked_out_at": None,
+            "checkout_reason": None,
+            "checkout_note": None,
+            "scan_method": None,
+            "not_going_reason": ab.reason.value if ab else None,
+        })
+    out.sort(key=lambda r: r["stop_order"] if r["stop_order"] is not None else 10_000)
+    return out
+
+
 async def admin_attendance(session: AsyncSession, line_id: uuid.UUID, d: Optional[date], lang: str = "ar") -> dict[str, Any]:
     """One line's morning trip on one day (contract: ops.attendance). Without a date: today."""
     d = d or cairo_today()
-    if d > cairo_today() or d < cairo_today() - timedelta(days=31):
+    if d > cairo_today() + timedelta(days=ABSENCE_HORIZON_DAYS) or d < cairo_today() - timedelta(days=31):
         raise err(422, "DATE_INVALID")
     line = await _get_line(session, line_id)
     base = {"date": d, "line": line_summary(lang, line)}
     if not is_service_day(d):
         return {**base, "is_service_day": False, "trip_status": None, "counts": dict(EMPTY_COUNTS), "riders": []}
+    if d > cairo_today():
+        riders = await _planned_riders(session, line_id, d)
+        counts = dict(EMPTY_COUNTS)
+        for r in riders:
+            counts[r["state"]] += 1
+        counts["total"] = len(riders)
+        return {**base, "is_service_day": True, "trip_status": "not_started", "counts": counts, "riders": riders}
     if d == cairo_today():
         await ensure_trips_for_date(session, d)
     trip = await session.scalar(

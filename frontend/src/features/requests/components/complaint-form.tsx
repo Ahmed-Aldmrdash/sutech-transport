@@ -18,7 +18,7 @@ import { useRouter } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
 import { formatFileSize, todayInCairo } from "@/lib/format";
 import { createComplaint } from "../api";
-import { validateComplaint, type ComplaintValues } from "../request-validation";
+import { lastWorkingDay, validateComplaint, type ComplaintValues } from "../request-validation";
 import { COMPLAINT_CATEGORIES, ComplaintCategory } from "../schema";
 import { AttachmentsField } from "./attachments-field";
 import { REQUEST_SERVER_ERRORS, toUploads } from "./form-helpers";
@@ -53,7 +53,7 @@ export function ComplaintForm({
     {
       category: isActive ? "" : ComplaintCategory.Payment,
       lineId: subscription.line.line_id,
-      happenedOn: today,
+      happenedOn: lastWorkingDay(today),
       description: "",
       attachments: [],
     },

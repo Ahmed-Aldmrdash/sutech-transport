@@ -94,6 +94,8 @@ export const RequestErrorCode = {
   RequestAlreadyOpen: "REQUEST_ALREADY_OPEN",
   SameLine: "SAME_LINE",
   InvalidDates: "INVALID_DATES",
+  /** Friday or Saturday: the university and its buses are closed. */
+  DateOnWeekend: "DATE_ON_WEEKEND",
   /** Ordinary refunds are closed for the term (100% deduction); only exceptional cases remain. */
   RefundWindowClosed: "REFUND_WINDOW_CLOSED",
   /** Exceptional refund reasons need at least one supporting document. */

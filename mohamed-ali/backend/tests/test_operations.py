@@ -112,9 +112,13 @@ def test_end_outbound_trip_marks_waiting_as_absent(monkeypatch):
     session.scalar.return_value = driver_id
     session.scalars.side_effect = [_scalars_result([waiting_rider]), _scalars_result([boarded_rider])]
     monkeypatch.setattr(ops_service, "_trip_out", AsyncMock(return_value={"status": "ended"}))
+    notify = AsyncMock()
+    monkeypatch.setattr(ops_service, "notify_guardians", notify)
 
     result = asyncio.run(ops_service.end_trip(session, driver_user, trip.id))
     assert result["status"] == "ended"
+    notify.assert_any_await(session, waiting_rider.student_id, "child_absent")
+    notify.assert_any_await(session, boarded_rider.student_id, "child_arrived")
     assert trip.status == TripStatus.ended
     assert waiting_rider.state == RiderState.absent
     assert boarded_rider.arrived_at is not None
@@ -405,3 +409,25 @@ def test_gps_ingest_verifies_hmac_and_blocks_replay(monkeypatch):
         )
     assert exc.value.status_code == 409
     assert exc.value.detail["code"] == "GPS_REPLAY_DETECTED"
+
+
+def test_not_going_is_sent_to_every_guardian_as_a_notification(monkeypatch):
+    student, g1, g2 = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+    added = []
+
+    class Rows:
+        def scalars(self):
+            return self
+
+        def all(self):
+            return [str(g1), str(g2)]
+
+    session = AsyncMock()
+    session.execute.return_value = Rows()
+    session.add = added.append
+    monkeypatch.setattr(ops_service, "student_display", AsyncMock(return_value=("Ahmed", "240102791")))
+
+    asyncio.run(ops_service.notify_guardians(session, student, "child_not_going", date(2027, 1, 3)))
+    assert [n.account_id for n in added] == [str(g1), str(g2)]
+    assert all(n.kind == "child_not_going" and n.link_target == "child_day" for n in added)
+    assert "03/01/2027" in added[0].body and "Ahmed" in added[0].body
