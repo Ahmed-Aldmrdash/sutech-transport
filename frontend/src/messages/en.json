@@ -37,6 +37,16 @@
       "actualSize": "Show actual size"
     }
   },
+  "datePicker": {
+    "choose": "Choose a date",
+    "previousMonth": "Previous month",
+    "nextMonth": "Next month",
+    "month": "Month",
+    "year": "Year",
+    "today": "Today",
+    "clear": "Clear",
+    "weekendsOff": "Friday and Saturday are off"
+  },
   "theme": {
     "label": "Appearance",
     "light": "Light",

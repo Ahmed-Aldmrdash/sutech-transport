@@ -8,7 +8,7 @@ import { Card, CardBody } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { FilterChips } from "@/components/ui/filter-chips";
-import { TextField } from "@/components/ui/input";
+import { DateField } from "@/components/ui/date-field";
 import { PageHeader } from "@/components/ui/page-header";
 import { SelectField } from "@/components/ui/select-field";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -114,23 +114,21 @@ function ReportView({ catalog }: { catalog: ReportCatalog }) {
           />
           {usesPeriod ? (
             <>
-              <TextField
-                type="date"
+              <DateField
                 label={t("from")}
                 value={from}
                 max={to || undefined}
-                onChange={(event) => {
-                  setFrom(event.target.value);
+                onChange={(value) => {
+                  setFrom(value);
                   setPage(1);
                 }}
               />
-              <TextField
-                type="date"
+              <DateField
                 label={t("to")}
                 value={to}
                 min={from || undefined}
-                onChange={(event) => {
-                  setTo(event.target.value);
+                onChange={(value) => {
+                  setTo(value);
                   setPage(1);
                 }}
               />

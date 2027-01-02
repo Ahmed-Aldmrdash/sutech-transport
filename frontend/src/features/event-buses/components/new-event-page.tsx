@@ -7,6 +7,7 @@ import { Alert } from "@/components/ui/alert";
 import { BackLink } from "@/components/ui/back-link";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody } from "@/components/ui/card";
+import { DateField } from "@/components/ui/date-field";
 import { TextAreaField, TextField } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
 import { SelectField } from "@/components/ui/select-field";
@@ -126,8 +127,7 @@ export function NewEventPage() {
                 error={errorOf("title")}
                 onChange={(event) => update("title", event.target.value)}
               />
-              <TextField
-                type="date"
+              <DateField
                 label={t("date")}
                 hint={t("dateHint")}
                 required
@@ -135,7 +135,7 @@ export function NewEventPage() {
                 max={addCalendarDays(today, EVENT_DAYS_AHEAD_MAX)}
                 value={values.date}
                 error={errorOf("date")}
-                onChange={(event) => update("date", event.target.value)}
+                onChange={(value) => update("date", value)}
               />
               <div className="grid grid-cols-2 gap-4">
                 <TextField

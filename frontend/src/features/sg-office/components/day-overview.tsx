@@ -6,7 +6,7 @@ import { useEffect, type ReactNode } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
-import { TextField } from "@/components/ui/input";
+import { DateField } from "@/components/ui/date-field";
 import { StatTile } from "@/components/ui/stat-tile";
 import { Tone } from "@/components/ui/tone";
 import { TestDayButton } from "@/features/crew/components/test-day-button";
@@ -66,15 +66,13 @@ export function DayOverview<T extends SgOverview>({
   return (
     <>
       <div className="flex flex-wrap items-end gap-3">
-        <TextField
-          type="date"
+        <DateField
           label={t("day")}
           min={addCalendarDays(today, -SG_DAYS_BACK_MAX)}
           max={today}
           value={date}
           containerClassName="w-full max-w-xs"
-          onChange={(event) => {
-            const value = event.target.value;
+          onChange={(value) => {
             if (value) onDateChange(value > today ? today : value);
           }}
         />

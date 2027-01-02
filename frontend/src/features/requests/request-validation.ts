@@ -66,6 +66,17 @@ export function lastWorkingDay(date: string): string {
   return day;
 }
 
+/** The first day from `date` on that is not a Friday or Saturday. */
+export function nextWorkingDay(date: string): string {
+  let day = date;
+  while (isWeekend(day)) {
+    const d = new Date(`${day}T12:00:00Z`);
+    d.setUTCDate(d.getUTCDate() + 1);
+    day = d.toISOString().slice(0, 10);
+  }
+  return day;
+}
+
 /** Typed phone → "01xxxxxxxxx": Arabic digits, spaces, dashes and +20 are accepted. */
 export function normalizePhone(phone: string): string {
   const digits = toLatinDigits(phone).replace(/[\s-]/g, "");

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { expectNoSidewaysScroll, signIn, switchTo, watchForErrors } from "./helpers";
+import { expectNoSidewaysScroll, pickDate, signIn, switchTo, watchForErrors } from "./helpers";
 
 /** Phase 7: event buses between Transportation and Abu El Hol, and the Secretary General. */
 
@@ -28,7 +28,7 @@ test("transport asks for event buses, Abu El Hol confirms, transport sees them",
   await page.getByRole("link", { name: "New request" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Ask for event buses" })).toBeVisible();
   await page.getByLabel("Name").fill("Robotics fair visit");
-  await page.getByLabel("Day").fill(dayAhead());
+  await pickDate(page, "Day", dayAhead());
   await page.getByLabel("Leaves at").fill("08:00");
   await page.getByLabel("Returns at").fill("15:00");
   await page.getByLabel("Pick-up place").fill("Main gate");

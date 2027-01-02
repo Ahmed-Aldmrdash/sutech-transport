@@ -79,3 +79,14 @@ export async function unfoldMenu(page: Page) {
 export async function atSchoolMorning(page: Page) {
   await page.clock.setSystemTime(new Date("2026-11-15T05:30:00Z"));
 }
+
+/** Picks a day ("YYYY-MM-DD") in the app's own date picker. */
+export async function pickDate(page: Page, label: string, day: string) {
+  await page.getByRole("button", { name: label, exact: true }).click();
+  const picker = page.getByRole("dialog", { name: label });
+  await picker.getByRole("combobox", { name: "Year" }).selectOption(day.slice(0, 4));
+  await picker
+    .getByRole("combobox", { name: "Month" })
+    .selectOption(String(Number(day.slice(5, 7))));
+  await picker.locator(`[data-day="${day}"]`).click();
+}

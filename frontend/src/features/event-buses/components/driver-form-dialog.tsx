@@ -6,6 +6,7 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { TextField } from "@/components/ui/input";
+import { DateField } from "@/components/ui/date-field";
 import { Tone } from "@/components/ui/tone";
 import { useSubmit } from "@/lib/hooks/use-submit";
 import { addDriver, updateDriver } from "../api";
@@ -137,13 +138,12 @@ export function DriverFormDialog({
             error={errorOf("license_number")}
             onChange={(event) => update("license_number", event.target.value)}
           />
-          <TextField
-            type="date"
+          <DateField
             label={t("licenseExpiresOn")}
             required
             value={values.license_expires_on}
             error={errorOf("license_expires_on")}
-            onChange={(event) => update("license_expires_on", event.target.value)}
+            onChange={(value) => update("license_expires_on", value)}
           />
         </div>
         {serverError ? <Alert tone={Tone.Danger} title={t(`errors.${serverError}`)} /> : null}

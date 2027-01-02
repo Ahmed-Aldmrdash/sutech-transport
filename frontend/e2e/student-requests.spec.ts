@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { expectNoSidewaysScroll, isPhone, signIn, watchForErrors } from "./helpers";
+import { expectNoSidewaysScroll, isPhone, pickDate, signIn, watchForErrors } from "./helpers";
 
 const MARIAM = "240100102"; // Seif, active on line 7
 const AHMED = "240100101"; // no booking
@@ -17,7 +17,7 @@ test.describe("student requests, notifications and settings", () => {
     await page.getByLabel("New line").selectOption("ln_12");
     await page.getByLabel("Pickup or drop-off stop").selectOption("ln_12_s3");
     await page.getByLabel("Temporary").check();
-    await page.getByLabel("Until").fill("2027-01-10");
+    await pickDate(page, "Until", "2027-01-10");
     await page.getByLabel("Why do you need to change?").fill("Staying with my aunt for a while.");
     await page.getByLabel("Your mobile").fill("01000006684");
     await page.getByLabel("Guardian's mobile").fill("0109 876 0684");

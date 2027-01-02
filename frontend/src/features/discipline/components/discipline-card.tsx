@@ -8,7 +8,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Dialog } from "@/components/ui/dialog";
-import { TextAreaField, TextField } from "@/components/ui/input";
+import { DateField } from "@/components/ui/date-field";
+import { TextAreaField } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
 import { Tone } from "@/components/ui/tone";
@@ -282,15 +283,14 @@ function CreateDialog({
           onChange={(event) => setReason(event.target.value)}
         />
         {isSuspension ? (
-          <TextField
-            type="date"
+          <DateField
             label={t("dialog.endsOn")}
             hint={t("dialog.endsOnHint", { days: MAX_SUSPENSION_DAYS })}
             required
             min={addCalendarDays(today, 1)}
             max={addCalendarDays(today, MAX_SUSPENSION_DAYS)}
             value={endsOn}
-            onChange={(event) => setEndsOn(event.target.value)}
+            onChange={(value) => setEndsOn(value)}
           />
         ) : null}
         {serverError ? <Alert tone={Tone.Danger} title={t(`errors.${serverError}`)} /> : null}

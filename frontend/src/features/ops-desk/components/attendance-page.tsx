@@ -6,7 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { EmptyState } from "@/components/ui/empty-state";
 import { FilterChips } from "@/components/ui/filter-chips";
-import { TextField } from "@/components/ui/input";
+import { DateField } from "@/components/ui/date-field";
 import { PageHeader } from "@/components/ui/page-header";
 import { SelectField } from "@/components/ui/select-field";
 import { StatTile } from "@/components/ui/stat-tile";
@@ -93,15 +93,13 @@ export function AttendancePage() {
               : [{ value: lineId, label: t("loadingLines") }]
           }
         />
-        <TextField
-          type="date"
+        <DateField
           label={t("day")}
           min={addCalendarDays(today, -SG_DAYS_BACK_MAX)}
           max={lastDay}
           value={date}
           containerClassName="w-full max-w-xs"
-          onChange={(event) => {
-            const value = event.target.value;
+          onChange={(value) => {
             if (value) choose({ date: value > lastDay ? lastDay : value });
           }}
         />

@@ -37,6 +37,16 @@
       "actualSize": "العرض بالحجم الفعلي"
     }
   },
+  "datePicker": {
+    "choose": "اختر التاريخ",
+    "previousMonth": "الشهر السابق",
+    "nextMonth": "الشهر التالي",
+    "month": "الشهر",
+    "year": "السنة",
+    "today": "اليوم",
+    "clear": "مسح",
+    "weekendsOff": "الجمعة والسبت إجازة"
+  },
   "theme": {
     "label": "المظهر",
     "light": "فاتح",

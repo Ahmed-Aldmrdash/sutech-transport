@@ -2,6 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { TextField } from "@/components/ui/input";
+import { DateField } from "@/components/ui/date-field";
 import { type FieldsProps, Section } from "./model-permit-fields";
 
 /** When the model comes in and goes out, within the term. */
@@ -16,15 +17,15 @@ export function TimesFields({
   return (
     <Section title={tPermit("timesTitle")}>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <TextField
-          type="date"
+        <DateField
+          noWeekends
           label={tPermit("entryDate")}
           required
           min={today}
           max={lastDay}
           error={fieldError("entryDate")}
           value={values.entryDate}
-          onChange={(event) => update("entryDate", event.target.value)}
+          onChange={(value) => update("entryDate", value)}
         />
         <TextField
           type="time"
@@ -34,15 +35,15 @@ export function TimesFields({
           value={values.entryTime}
           onChange={(event) => update("entryTime", event.target.value)}
         />
-        <TextField
-          type="date"
+        <DateField
+          noWeekends
           label={tPermit("exitDate")}
           required
           min={values.entryDate || today}
           max={lastDay}
           error={fieldError("exitDate")}
           value={values.exitDate}
-          onChange={(event) => update("exitDate", event.target.value)}
+          onChange={(value) => update("exitDate", value)}
         />
         <TextField
           type="time"

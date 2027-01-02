@@ -2,7 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { Radio } from "@/components/ui/choice";
-import { TextField } from "@/components/ui/input";
+import { DateField } from "@/components/ui/date-field";
 import { SelectField } from "@/components/ui/select-field";
 import { getLine } from "@/features/lines/api";
 import type { Line } from "@/features/lines/schema";
@@ -111,26 +111,26 @@ export function WhenFields({
       </fieldset>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <TextField
-          type="date"
+        <DateField
+          noWeekends
           label={tForm("lineChange.startsOn")}
           required
           min={today}
           max={lastDay}
           error={fieldError("startsOn")}
           value={values.startsOn}
-          onChange={(event) => update("startsOn", event.target.value)}
+          onChange={(value) => update("startsOn", value)}
         />
         {values.duration === LineChangeDuration.Temporary ? (
-          <TextField
-            type="date"
+          <DateField
+            noWeekends
             label={tForm("lineChange.endsOn")}
             required
             min={values.startsOn || today}
             max={lastDay}
             error={fieldError("endsOn")}
             value={values.endsOn}
-            onChange={(event) => update("endsOn", event.target.value)}
+            onChange={(value) => update("endsOn", value)}
           />
         ) : null}
       </div>
