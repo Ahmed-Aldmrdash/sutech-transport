@@ -34,7 +34,6 @@ export function LineDetailPage({ lineId }: { lineId: string }) {
 
 function LineDetail({ line, onChanged }: { line: OpsLineDetail; onChanged: () => void }) {
   const t = useTranslations("desk.ops.lines");
-  const tAll = useTranslations();
   const locale = useLocale() as Locale;
   const number = (value: number) => formatNumber(value, locale);
   const time = (value: string | null) => (value ? formatClockTime(value, locale) : "—");
