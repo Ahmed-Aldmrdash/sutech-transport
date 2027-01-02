@@ -13,3 +13,5 @@ python-bidi>=0.6,<1
 PyJWT
 tzdata
 cryptography>=49,<51
+pywebpush>=2.0,<3
+sentry-sdk[fastapi]>=2.0,<3

@@ -57,7 +57,17 @@ async def ingest_gps_fix(
     raw_body: bytes,
     payload: GPSIngestIn,
 ) -> dict[str, Any]:
+    from app.modules.platform import keys as platform_keys
+    from app.modules.platform.models import GpsDevice
+
     secret = get_gps_device_secret(device_id)
+    # Devices in SUTECH_GPS_DEVICE_SECRETS (the older setup) skip the registry.
+    device = None if secret else await session.scalar(select(GpsDevice).where(GpsDevice.device_id == device_id))
+    if device is not None and not device.is_active:
+        raise ops_service.err(401, "GPS_DEVICE_UNKNOWN", "Unknown GPS device")
+    if not secret and device is not None:
+        # Registered from the Transportation office's GPS page: the secret is derived, not stored.
+        secret = platform_keys.derive_gps_secret(await platform_keys.gps_master_key(session), device_id, device.key_version)
     if not secret:
         raise ops_service.err(401, "GPS_DEVICE_UNKNOWN", "Unknown GPS device")
 
@@ -112,6 +122,9 @@ async def ingest_gps_fix(
         pos.heading = payload.heading
         pos.speed_kmh = payload.speed_kmh
         pos.recorded_at = recorded_at
+    if device is not None:
+        device.last_seen_at = utcnow()
+        device.last_lat, device.last_lng = payload.lat, payload.lng
 
     await session.commit()
     if active_trip:

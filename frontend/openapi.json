@@ -48,6 +48,1441 @@
     }
   },
   "paths": {
+    "/api/v1/admin/imports/students": {
+      "post": {
+        "operationId": "imports.students",
+        "summary": "Registration uploads the students sheet: university ID (9 digits), English and Arabic name, email, phone, faculty, level, guardian name and phone. A new ID makes a student account (a phone is needed to sign in); a known ID updates only the filled cells. A guardian phone makes the guardian account if there is none and links it. Row codes: ID_INVALID, NAME_MISSING, PHONE_MISSING, PHONE_INVALID, PHONE_TAKEN, EMAIL_INVALID, LEVEL_INVALID, GUARDIAN_PHONE_INVALID, GUARDIAN_SAME_PHONE, GUARDIAN_PHONE_TAKEN, DUPLICATE_IN_SHEET, DUPLICATE_PHONE_IN_SHEET, ID_TAKEN_OTHER_ROLE. Send with `dry_run: true` first: every row is checked and the answer says what would happen (create / update / unchanged / error, with error codes and the changed fields), and nothing is written. Send again with `dry_run: false` to write the good rows; rows with errors are skipped. Reads .xlsx or .csv (UTF-8 or Windows Arabic), up to 5 MB and 5,000 rows; the header row may sit under a title, within the first 10 rows, in Arabic or English. File errors (422): FILE_UNREADABLE, FILE_EMPTY, FILE_TOO_LARGE, FILE_TYPE (old .xls), HEADER_NOT_FOUND, NO_ROWS, TOO_MANY_ROWS. Written to the audit log.",
+        "tags": [
+          "imports"
+        ],
+        "x-roles": [
+          "registration",
+          "super_admin"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "dry_run": {
+                      "type": "boolean"
+                    },
+                    "summary": {
+                      "type": "object",
+                      "properties": {
+                        "total": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "create": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "update": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "unchanged": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "error": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "total",
+                        "create",
+                        "update",
+                        "unchanged",
+                        "error"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "rows": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "row": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "key": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "action": {
+                            "type": "string",
+                            "enum": [
+                              "create",
+                              "update",
+                              "unchanged",
+                              "error"
+                            ]
+                          },
+                          "errors": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "changes": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "required": [
+                          "row",
+                          "key",
+                          "name",
+                          "action",
+                          "errors",
+                          "changes"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "guardians_created": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "dry_run",
+                    "summary",
+                    "rows",
+                    "guardians_created"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "file_name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 255
+                  },
+                  "content_type": {
+                    "type": "string",
+                    "maxLength": 120
+                  },
+                  "data_base64": {
+                    "type": "string",
+                    "minLength": 4
+                  },
+                  "dry_run": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "file_name",
+                  "content_type",
+                  "data_base64",
+                  "dry_run"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/imports/students/template": {
+      "get": {
+        "operationId": "imports.studentsTemplate",
+        "summary": "The students sheet to fill in (.xlsx, \"SUWay-students-template.xlsx\"): the headers in English and Arabic, one example row, cells as text so leading zeros stay, and a notes sheet.",
+        "tags": [
+          "imports"
+        ],
+        "x-roles": [
+          "registration",
+          "super_admin"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "string",
+                  "description": "The .xlsx template file"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ]
+      }
+    },
+    "/api/v1/bus-company/imports/drivers": {
+      "post": {
+        "operationId": "imports.drivers",
+        "summary": "Abu El Hol uploads its drivers sheet: Arabic and English name, phone, national ID (14 digits), licence number and licence end date. A driver is matched by licence number, national ID or phone; a new one joins the company's drivers. Row codes: NAME_MISSING, PHONE_INVALID, NATIONAL_ID_INVALID, LICENSE_MISSING, DATE_INVALID, DATE_MISSING, LICENSE_EXPIRED, DUPLICATE_IN_SHEET, MATCHES_SEVERAL_DRIVERS, DRIVER_OF_ANOTHER_COMPANY. Send with `dry_run: true` first: every row is checked and the answer says what would happen (create / update / unchanged / error, with error codes and the changed fields), and nothing is written. Send again with `dry_run: false` to write the good rows; rows with errors are skipped. Reads .xlsx or .csv (UTF-8 or Windows Arabic), up to 5 MB and 5,000 rows; the header row may sit under a title, within the first 10 rows, in Arabic or English. File errors (422): FILE_UNREADABLE, FILE_EMPTY, FILE_TOO_LARGE, FILE_TYPE (old .xls), HEADER_NOT_FOUND, NO_ROWS, TOO_MANY_ROWS. Written to the audit log.",
+        "tags": [
+          "imports"
+        ],
+        "x-roles": [
+          "bus_company"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "dry_run": {
+                      "type": "boolean"
+                    },
+                    "summary": {
+                      "type": "object",
+                      "properties": {
+                        "total": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "create": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "update": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "unchanged": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "error": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "total",
+                        "create",
+                        "update",
+                        "unchanged",
+                        "error"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "rows": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "row": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "key": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "action": {
+                            "type": "string",
+                            "enum": [
+                              "create",
+                              "update",
+                              "unchanged",
+                              "error"
+                            ]
+                          },
+                          "errors": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "changes": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "required": [
+                          "row",
+                          "key",
+                          "name",
+                          "action",
+                          "errors",
+                          "changes"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "guardians_created": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "dry_run",
+                    "summary",
+                    "rows",
+                    "guardians_created"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "file_name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 255
+                  },
+                  "content_type": {
+                    "type": "string",
+                    "maxLength": 120
+                  },
+                  "data_base64": {
+                    "type": "string",
+                    "minLength": 4
+                  },
+                  "dry_run": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "file_name",
+                  "content_type",
+                  "data_base64",
+                  "dry_run"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/bus-company/imports/drivers/template": {
+      "get": {
+        "operationId": "imports.driversTemplate",
+        "summary": "The drivers sheet to fill in (.xlsx, \"SUWay-drivers-template.xlsx\"), as above.",
+        "tags": [
+          "imports"
+        ],
+        "x-roles": [
+          "bus_company"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "string",
+                  "description": "The .xlsx template file"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/gps-devices": {
+      "get": {
+        "operationId": "gps.list",
+        "summary": "The GPS units, newest first: their bus, whether each is online (a position in the last 2 minutes), stale, has never sent, or is switched off, and its last position.",
+        "tags": [
+          "gps-devices"
+        ],
+        "x-roles": [
+          "transport_admin",
+          "super_admin"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "gps_device_id": {
+                            "type": "string"
+                          },
+                          "device_id": {
+                            "type": "string"
+                          },
+                          "label": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "active": {
+                            "type": "boolean"
+                          },
+                          "state": {
+                            "type": "string",
+                            "enum": [
+                              "online",
+                              "stale",
+                              "never",
+                              "off"
+                            ]
+                          },
+                          "bus": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "bus_id": {
+                                    "type": "string"
+                                  },
+                                  "plate": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "bus_id",
+                                  "plate"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "last_seen_at": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "last_location": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "lat": {
+                                    "type": "number"
+                                  },
+                                  "lng": {
+                                    "type": "number"
+                                  }
+                                },
+                                "required": [
+                                  "lat",
+                                  "lng"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "created_at": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                          },
+                          "key_version": {
+                            "type": "integer",
+                            "exclusiveMinimum": 0,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "gps_device_id",
+                          "device_id",
+                          "label",
+                          "active",
+                          "state",
+                          "bus",
+                          "last_seen_at",
+                          "last_location",
+                          "created_at",
+                          "key_version"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "online": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "ingest_path": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "online",
+                    "ingest_path"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ]
+      },
+      "post": {
+        "operationId": "gps.add",
+        "summary": "Registers a unit on a bus (the Transportation office) and answers with its secret, shown this once. The unit POSTs each position to `ingest_path` with X-Device-Id, X-Timestamp, X-Nonce and X-Signature: base64url HMAC-SHA256(secret, device_id, method, path, timestamp, nonce, sha256 of the body, one per line). One active unit per bus. Errors: DEVICE_ID_INVALID (422), DEVICE_EXISTS, BUS_HAS_DEVICE (409), BUS_NOT_FOUND (404). Written to the audit log.",
+        "tags": [
+          "gps-devices"
+        ],
+        "x-roles": [
+          "transport_admin"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "gps_device_id": {
+                      "type": "string"
+                    },
+                    "device_id": {
+                      "type": "string"
+                    },
+                    "label": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "active": {
+                      "type": "boolean"
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "online",
+                        "stale",
+                        "never",
+                        "off"
+                      ]
+                    },
+                    "bus": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "bus_id": {
+                              "type": "string"
+                            },
+                            "plate": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "bus_id",
+                            "plate"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "last_seen_at": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "last_location": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "lat": {
+                              "type": "number"
+                            },
+                            "lng": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "lat",
+                            "lng"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "created_at": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                    },
+                    "key_version": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "credentials": {
+                      "type": "object",
+                      "properties": {
+                        "device_id": {
+                          "type": "string"
+                        },
+                        "secret": {
+                          "type": "string"
+                        },
+                        "ingest_path": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "device_id",
+                        "secret",
+                        "ingest_path"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "gps_device_id",
+                    "device_id",
+                    "label",
+                    "active",
+                    "state",
+                    "bus",
+                    "last_seen_at",
+                    "last_location",
+                    "created_at",
+                    "key_version",
+                    "credentials"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "device_id": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{3,64}$"
+                  },
+                  "bus_id": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "label": {
+                    "type": "string",
+                    "maxLength": 120
+                  }
+                },
+                "required": [
+                  "device_id",
+                  "bus_id"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/gps-devices/{gps_device_id}": {
+      "patch": {
+        "operationId": "gps.update",
+        "summary": "Moves a unit to another bus, renames it, or switches it off and on (a switched-off unit's positions are refused). Errors: BUS_HAS_DEVICE (409), BUS_NOT_FOUND, DEVICE_NOT_FOUND (404).",
+        "tags": [
+          "gps-devices"
+        ],
+        "x-roles": [
+          "transport_admin"
+        ],
+        "parameters": [
+          {
+            "name": "gps_device_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "gps_device_id": {
+                      "type": "string"
+                    },
+                    "device_id": {
+                      "type": "string"
+                    },
+                    "label": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "active": {
+                      "type": "boolean"
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "online",
+                        "stale",
+                        "never",
+                        "off"
+                      ]
+                    },
+                    "bus": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "bus_id": {
+                              "type": "string"
+                            },
+                            "plate": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "bus_id",
+                            "plate"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "last_seen_at": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "last_location": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "lat": {
+                              "type": "number"
+                            },
+                            "lng": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "lat",
+                            "lng"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "created_at": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                    },
+                    "key_version": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "gps_device_id",
+                    "device_id",
+                    "label",
+                    "active",
+                    "state",
+                    "bus",
+                    "last_seen_at",
+                    "last_location",
+                    "created_at",
+                    "key_version"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "bus_id": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "label": {
+                    "type": "string",
+                    "maxLength": 120
+                  },
+                  "is_active": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/gps-devices/{gps_device_id}/new-secret": {
+      "post": {
+        "operationId": "gps.newSecret",
+        "summary": "A new secret for a unit (lost or leaked): the old one stops working at once. Shown this once. Errors: DEVICE_NOT_FOUND (404).",
+        "tags": [
+          "gps-devices"
+        ],
+        "x-roles": [
+          "transport_admin"
+        ],
+        "parameters": [
+          {
+            "name": "gps_device_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "device_id": {
+                      "type": "string"
+                    },
+                    "secret": {
+                      "type": "string"
+                    },
+                    "ingest_path": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "device_id",
+                    "secret",
+                    "ingest_path"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ]
+      }
+    },
+    "/api/v1/live/ticket": {
+      "post": {
+        "operationId": "live.ticket",
+        "summary": "A one-time ticket (valid 60 seconds, used once) to open the WebSocket `wss://<api host>/api/v1/ws?ticket=...` straight to the API host, since the site's proxy can't carry a WebSocket. The socket then sends {\"event\": \"notification.new\", \"data\": {kind, title, body, target, target_id}} the moment a notification is made for the person.",
+        "tags": [
+          "live"
+        ],
+        "x-roles": [
+          "super_admin",
+          "transport_admin",
+          "finance",
+          "clinic",
+          "student_affairs",
+          "secretary_general",
+          "bus_company",
+          "hse",
+          "registration",
+          "driver",
+          "supervisor",
+          "student",
+          "employee",
+          "parent"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "ticket": {
+                      "type": "string",
+                      "minLength": 16
+                    },
+                    "expires_in": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "ticket",
+                    "expires_in"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ]
+      }
+    },
+    "/api/v1/push/public-key": {
+      "get": {
+        "operationId": "push.publicKey",
+        "summary": "The server's VAPID public key for Web Push (made once by the server and kept).",
+        "tags": [
+          "live"
+        ],
+        "x-roles": [
+          "super_admin",
+          "transport_admin",
+          "finance",
+          "clinic",
+          "student_affairs",
+          "secretary_general",
+          "bus_company",
+          "hse",
+          "registration",
+          "driver",
+          "supervisor",
+          "student",
+          "employee",
+          "parent"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "public_key": {
+                      "type": "string",
+                      "minLength": 20
+                    }
+                  },
+                  "required": [
+                    "public_key"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ]
+      }
+    },
+    "/api/v1/push/subscriptions": {
+      "post": {
+        "operationId": "push.subscribe",
+        "summary": "Saves this browser's push subscription: every notification for the person then also arrives as a phone notification, even with the app closed. A browser that signed in as someone else before now belongs to this person.",
+        "tags": [
+          "live"
+        ],
+        "x-roles": [
+          "super_admin",
+          "transport_admin",
+          "finance",
+          "clinic",
+          "student_affairs",
+          "secretary_general",
+          "bus_company",
+          "hse",
+          "registration",
+          "driver",
+          "supervisor",
+          "student",
+          "employee",
+          "parent"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "subscribed": {
+                      "type": "boolean"
+                    },
+                    "devices": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "subscribed",
+                    "devices"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "endpoint": {
+                    "type": "string",
+                    "format": "starts_with",
+                    "pattern": "^https:\\/\\/.*"
+                  },
+                  "keys": {
+                    "type": "object",
+                    "properties": {
+                      "p256dh": {
+                        "type": "string",
+                        "minLength": 10
+                      },
+                      "auth": {
+                        "type": "string",
+                        "minLength": 4
+                      }
+                    },
+                    "required": [
+                      "p256dh",
+                      "auth"
+                    ]
+                  },
+                  "user_agent": {
+                    "type": "string",
+                    "maxLength": 255
+                  }
+                },
+                "required": [
+                  "endpoint",
+                  "keys"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/push/subscriptions/remove": {
+      "post": {
+        "operationId": "push.unsubscribe",
+        "summary": "Stops phone notifications on this browser.",
+        "tags": [
+          "live"
+        ],
+        "x-roles": [
+          "super_admin",
+          "transport_admin",
+          "finance",
+          "clinic",
+          "student_affairs",
+          "secretary_general",
+          "bus_company",
+          "hse",
+          "registration",
+          "driver",
+          "supervisor",
+          "student",
+          "employee",
+          "parent"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "subscribed": {
+                      "type": "boolean",
+                      "const": false
+                    }
+                  },
+                  "required": [
+                    "subscribed"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "endpoint": {
+                    "type": "string",
+                    "minLength": 10
+                  }
+                },
+                "required": [
+                  "endpoint"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/push/test": {
+      "post": {
+        "operationId": "push.test",
+        "summary": "Sends the person a \"notifications work\" notification, to try it from the settings.",
+        "tags": [
+          "live"
+        ],
+        "x-roles": [
+          "super_admin",
+          "transport_admin",
+          "finance",
+          "clinic",
+          "student_affairs",
+          "secretary_general",
+          "bus_company",
+          "hse",
+          "registration",
+          "driver",
+          "supervisor",
+          "student",
+          "employee",
+          "parent"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "sent": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "sent"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ]
+      }
+    },
+    "/api/v1/client-errors": {
+      "post": {
+        "operationId": "system.clientError",
+        "summary": "A page that crashed reports it here (message, page, digest, stack), so the team sees it in the server log and in Sentry when SENTRY_DSN is set. No personal data. At most 200 a minute are kept.",
+        "tags": [
+          "live"
+        ],
+        "x-roles": "public",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "accepted": {
+                      "type": "boolean"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "message": {
+                    "type": "string",
+                    "maxLength": 500
+                  },
+                  "path": {
+                    "type": "string",
+                    "maxLength": 300
+                  },
+                  "digest": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "stack": {
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  "user_agent": {
+                    "type": "string",
+                    "maxLength": 300
+                  }
+                },
+                "required": [
+                  "message",
+                  "path"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auth/otp": {
       "post": {
         "operationId": "auth.requestOtp",
@@ -1021,7 +2456,7 @@
     "/api/v1/subscriptions/me": {
       "get": {
         "operationId": "subscriptions.getMine",
-        "summary": "The student's subscription for the current term, or null if they have none. The server moves an unpaid reservation to expired (and frees the seat) once hold_expires_at passes.",
+        "summary": "The student's subscription for the current term, or null if they have none, and `renewal`: last term's line and stop when they rode then and have not booked yet. The server moves an unpaid reservation to expired (and frees the seat) once hold_expires_at passes.",
         "tags": [
           "subscriptions"
         ],
@@ -1220,6 +2655,45 @@
                             "hold_expires_at",
                             "activated_at",
                             "latest_payment"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "renewal": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "line_id": {
+                              "type": "string"
+                            },
+                            "line_code": {
+                              "type": "string"
+                            },
+                            "line_name": {
+                              "type": "string"
+                            },
+                            "stop_id": {
+                              "type": "string"
+                            },
+                            "stop_name": {
+                              "type": "string"
+                            },
+                            "previous_term": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "line_id",
+                            "line_code",
+                            "line_name",
+                            "stop_id",
+                            "stop_name",
+                            "previous_term"
                           ],
                           "additionalProperties": false
                         },
@@ -27619,7 +29093,8 @@
                       "enum": [
                         "ok",
                         "expiring",
-                        "expired"
+                        "expired",
+                        "missing"
                       ]
                     },
                     "updated_by_company_at": {
@@ -27774,7 +29249,8 @@
                       "enum": [
                         "ok",
                         "expiring",
-                        "expired"
+                        "expired",
+                        "missing"
                       ]
                     },
                     "updated_by_company_at": {
@@ -27974,7 +29450,8 @@
                                     "enum": [
                                       "ok",
                                       "expiring",
-                                      "expired"
+                                      "expired",
+                                      "missing"
                                     ]
                                   },
                                   "updated_by_company_at": {
@@ -28153,7 +29630,8 @@
                             "enum": [
                               "ok",
                               "expiring",
-                              "expired"
+                              "expired",
+                              "missing"
                             ]
                           },
                           "updated_by_company_at": {
@@ -30748,7 +32226,8 @@
                                     "enum": [
                                       "ok",
                                       "expiring",
-                                      "expired"
+                                      "expired",
+                                      "missing"
                                     ]
                                   },
                                   "updated_by_company_at": {
@@ -30927,7 +32406,8 @@
                             "enum": [
                               "ok",
                               "expiring",
-                              "expired"
+                              "expired",
+                              "missing"
                             ]
                           },
                           "updated_by_company_at": {
@@ -33089,6 +34569,112 @@
         ]
       }
     },
+    "/api/v1/admin/lines/{line_id}/stops/{stop_id}/location": {
+      "put": {
+        "operationId": "ops.setStopLocation",
+        "summary": "Pins a stop on the map (the Transportation office). The point must be inside Egypt (lat 22 to 31.8, lng 24.7 to 36.9), so a swapped or mistyped pair is refused (422). Students then see the stop on their map. Written to the audit log. Errors: LINE_NOT_FOUND, STOP_NOT_FOUND (404).",
+        "tags": [
+          "operations"
+        ],
+        "x-roles": [
+          "transport_admin"
+        ],
+        "parameters": [
+          {
+            "name": "line_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "stop_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "stop_id": {
+                      "type": "string"
+                    },
+                    "location": {
+                      "type": "object",
+                      "properties": {
+                        "lat": {
+                          "type": "number"
+                        },
+                        "lng": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "lat",
+                        "lng"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "stop_id",
+                    "location"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "lat": {
+                    "type": "number",
+                    "minimum": 22,
+                    "maximum": 31.8
+                  },
+                  "lng": {
+                    "type": "number",
+                    "minimum": 24.7,
+                    "maximum": 36.9
+                  }
+                },
+                "required": [
+                  "lat",
+                  "lng"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/overview": {
       "get": {
         "operationId": "ops.overview",
@@ -34114,6 +35700,32 @@
                             "type": "integer",
                             "minimum": 0,
                             "maximum": 9007199254740991
+                          },
+                          "stop_id": {
+                            "type": "string"
+                          },
+                          "location": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "lat": {
+                                    "type": "number"
+                                  },
+                                  "lng": {
+                                    "type": "number"
+                                  }
+                                },
+                                "required": [
+                                  "lat",
+                                  "lng"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
                         },
                         "required": [
@@ -34473,6 +36085,32 @@
                             "type": "integer",
                             "minimum": 0,
                             "maximum": 9007199254740991
+                          },
+                          "stop_id": {
+                            "type": "string"
+                          },
+                          "location": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "lat": {
+                                    "type": "number"
+                                  },
+                                  "lng": {
+                                    "type": "number"
+                                  }
+                                },
+                                "required": [
+                                  "lat",
+                                  "lng"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
                         },
                         "required": [
@@ -35217,6 +36855,32 @@
                                 "type": "integer",
                                 "minimum": 0,
                                 "maximum": 9007199254740991
+                              },
+                              "stop_id": {
+                                "type": "string"
+                              },
+                              "location": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "lat": {
+                                        "type": "number"
+                                      },
+                                      "lng": {
+                                        "type": "number"
+                                      }
+                                    },
+                                    "required": [
+                                      "lat",
+                                      "lng"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
                               }
                             },
                             "required": [
@@ -36250,7 +37914,8 @@
                                     "enum": [
                                       "ok",
                                       "expiring",
-                                      "expired"
+                                      "expired",
+                                      "missing"
                                     ]
                                   },
                                   "updated_by_company_at": {
@@ -36429,7 +38094,8 @@
                             "enum": [
                               "ok",
                               "expiring",
-                              "expired"
+                              "expired",
+                              "missing"
                             ]
                           },
                           "updated_by_company_at": {
@@ -36531,6 +38197,252 @@
             "sessionCookie": []
           }
         ]
+      }
+    },
+    "/api/v1/admin/terms": {
+      "get": {
+        "operationId": "planning.terms",
+        "summary": "Every term, newest first: dates, whether it is the current one, its fee, how many bookings it had and how many are still active, and its booking window. `label` is the name in the page language.",
+        "tags": [
+          "bus-planning"
+        ],
+        "x-roles": [
+          "transport_admin",
+          "super_admin"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "term_id": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "starts_on": {
+                            "type": "string",
+                            "format": "date",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                          },
+                          "ends_on": {
+                            "type": "string",
+                            "format": "date",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                          },
+                          "is_current": {
+                            "type": "boolean"
+                          },
+                          "fee_piasters": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "riders": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "active_riders": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "booking_opened_at": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "booking_closes_at": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "term_id",
+                          "name",
+                          "label",
+                          "starts_on",
+                          "ends_on",
+                          "is_current",
+                          "fee_piasters",
+                          "riders",
+                          "active_riders",
+                          "booking_opened_at",
+                          "booking_closes_at"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ]
+      },
+      "post": {
+        "operationId": "planning.startTerm",
+        "summary": "Starts the next term (the Transportation office): it must start after the current one. The current term's live bookings end (expired) and its booking window closes; the new term becomes the current one and its fee (or the old fee) applies to every active line. Students who rode last term get a notification that they can renew on the same line and stop, and so do their guardians. Students then renew from their booking page once the new booking window opens. Errors: TERM_DATES_INVALID (422), TERM_EXISTS (409).",
+        "tags": [
+          "bus-planning"
+        ],
+        "x-roles": [
+          "transport_admin"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "term_id": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "label": {
+                      "type": "string"
+                    },
+                    "closed_bookings": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "riders_notified": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "term_id",
+                    "name",
+                    "label",
+                    "closed_bookings",
+                    "riders_notified"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "season": {
+                    "type": "string",
+                    "enum": [
+                      "fall",
+                      "spring",
+                      "summer"
+                    ]
+                  },
+                  "year": {
+                    "type": "integer",
+                    "minimum": 2024,
+                    "maximum": 2100
+                  },
+                  "starts_on": {
+                    "type": "string",
+                    "format": "date",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                  },
+                  "ends_on": {
+                    "type": "string",
+                    "format": "date",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                  },
+                  "fee_piasters": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "bus_details_from": {
+                    "type": "string",
+                    "format": "date",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                  }
+                },
+                "required": [
+                  "season",
+                  "year",
+                  "starts_on",
+                  "ends_on"
+                ]
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/admin/term-settings": {
@@ -43207,7 +45119,13 @@
                               "lines_merged",
                               "driver_updated",
                               "driver_added",
-                              "bus_driver_changed"
+                              "bus_driver_changed",
+                              "students_imported",
+                              "drivers_imported",
+                              "term_started",
+                              "stop_location_set",
+                              "gps_device_added",
+                              "gps_device_updated"
                             ]
                           },
                           "area": {

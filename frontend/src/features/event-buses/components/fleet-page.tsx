@@ -1,6 +1,15 @@
 "use client";
 
-import { Armchair, Bus, Pencil, Repeat, Route, UserPlus, Warehouse } from "lucide-react";
+import {
+  Armchair,
+  Bus,
+  FileSpreadsheet,
+  Pencil,
+  Repeat,
+  Route,
+  UserPlus,
+  Warehouse,
+} from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useState, type ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
@@ -8,6 +17,7 @@ import { BackLink } from "@/components/ui/back-link";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
+import { SheetImport } from "@/features/imports/components/sheet-import";
 import { StatTile } from "@/components/ui/stat-tile";
 import { DataTable } from "@/components/ui/table";
 import { useToast } from "@/components/ui/toast";
@@ -53,6 +63,7 @@ export function FleetPage() {
   const state = useAsync((signal) => getFleet({ signal }), []);
   const isCompany = useIsCompany();
   const [dialog, setDialog] = useState<DriverDialog>(null);
+  const [importing, setImporting] = useState(false);
   const number = (value: number) => formatNumber(value, locale);
 
   function done(title: string) {
@@ -69,12 +80,25 @@ export function FleetPage() {
         description={t("lead")}
         actions={
           isCompany ? (
-            <Button iconStart={<UserPlus />} onClick={() => setDialog({ kind: "add" })}>
-              {tDrivers("addButton")}
-            </Button>
+            <span className="flex flex-wrap gap-2">
+              <Button
+                variant="secondary"
+                iconStart={<FileSpreadsheet />}
+                aria-expanded={importing}
+                onClick={() => setImporting((open) => !open)}
+              >
+                {tDrivers("importButton")}
+              </Button>
+              <Button iconStart={<UserPlus />} onClick={() => setDialog({ kind: "add" })}>
+                {tDrivers("addButton")}
+              </Button>
+            </span>
           ) : null
         }
       />
+      {isCompany && importing ? (
+        <SheetImport kind="drivers" onImported={() => state.refresh()} />
+      ) : null}
       <DeskListState state={state}>
         {(fleet: Fleet) => (
           <>

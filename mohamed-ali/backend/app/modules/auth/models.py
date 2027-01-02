@@ -26,6 +26,8 @@ class Account(BaseModel):
     guardian_name: Mapped[str | None] = mapped_column(String(200))
     guardian_name_ar: Mapped[str | None] = mapped_column(String(200))
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    # University e-mail from the Registration office's sheet.
+    email: Mapped[str | None] = mapped_column(String(254), index=True)
 
 
 class OTP(BaseModel):

@@ -22,7 +22,9 @@ import { BookingWindowNotice } from "@/features/booking-window/components/bookin
 import { useBookingWindow } from "@/features/booking-window/components/use-booking-window";
 import { listLines } from "../api";
 import type { Line } from "../schema";
+import { BookingWindowStatus } from "@/features/booking-window/schema";
 import { LineCard, lineHref } from "./line-card";
+import { RenewalNotice } from "./renewal-notice";
 import { matchesLineSearch } from "./line-search";
 
 const SKELETON_CARDS = 6;
@@ -48,6 +50,10 @@ export function LinesPage() {
   );
 
   const booking = mine.status === AsyncStatus.Success ? mine.data.subscription : null;
+  const renewal = mine.status === AsyncStatus.Success ? (mine.data.renewal ?? null) : null;
+  const windowOpen =
+    bookingWindow.status === AsyncStatus.Success &&
+    bookingWindow.data.status === BookingWindowStatus.Open;
   const hasOpenBooking = booking !== null && !BOOKABLE_STATUSES.includes(booking.status);
   // The lead, the "already booked" note and the list arrive from two requests: show them
   // together, so nothing on the page jumps down while the rest loads (layout shift).
@@ -82,9 +88,16 @@ export function LinesPage() {
             </ButtonLink>
           }
         />
-      ) : bookingWindow.status === AsyncStatus.Success ? (
-        <BookingWindowNotice window={bookingWindow.data} />
-      ) : null}
+      ) : (
+        <>
+          {renewal && booking === null ? (
+            <RenewalNotice renewal={renewal} canBook={windowOpen} />
+          ) : null}
+          {bookingWindow.status === AsyncStatus.Success ? (
+            <BookingWindowNotice window={bookingWindow.data} />
+          ) : null}
+        </>
+      )}
       <div className="flex flex-col gap-3 desktop:flex-row desktop:items-end">
         <TextField
           label={t("student.lines.searchLabel")}

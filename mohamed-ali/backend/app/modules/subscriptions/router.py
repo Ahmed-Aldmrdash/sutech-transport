@@ -976,7 +976,19 @@ async def my_subscription(session: AsyncSession, user_id: uuid.UUID) -> dict:
         .limit(1)
     )
     s = await session.scalar(q)
-    return {"subscription": await subscription_out(session, s) if s else None}
+    term = await session.scalar(select(Term).where(Term.is_current.is_(True)).limit(1))
+    renewal = None
+    if s and term and s.term_id != term.id:
+        # Last term's booking: the page offers to book the same line and stop again (renewal).
+        if s.status in (SubscriptionStatus.active, SubscriptionStatus.expired):
+            line = await route_info(session, s.line_id)
+            stop = await stop_info(session, s.stop_id, s.line_id) if s.stop_id else None
+            if line and line.is_active and stop:
+                renewal = {"line_id": str(s.line_id), "line_code": line.code, "line_name": line.name,
+                           "stop_id": str(s.stop_id), "stop_name": stop.name,
+                           "previous_term": term_label(s.term.name) if s.term else ""}
+        s = None
+    return {"subscription": await subscription_out(session, s) if s else None, "renewal": renewal}
 
 
 async def create_subscription(session: AsyncSession, user_id: uuid.UUID, body: SubscribeIn) -> dict:

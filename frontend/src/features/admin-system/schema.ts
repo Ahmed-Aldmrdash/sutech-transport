@@ -161,6 +161,12 @@ export const AuditAction = {
   DriverUpdated: "driver_updated",
   DriverAdded: "driver_added",
   BusDriverChanged: "bus_driver_changed",
+  StudentsImported: "students_imported",
+  DriversImported: "drivers_imported",
+  TermStarted: "term_started",
+  StopLocationSet: "stop_location_set",
+  GpsDeviceAdded: "gps_device_added",
+  GpsDeviceUpdated: "gps_device_updated",
 } as const;
 export type AuditAction = (typeof AuditAction)[keyof typeof AuditAction];
 const AUDIT_ACTIONS = Object.values(AuditAction) as [AuditAction, ...AuditAction[]];
@@ -204,6 +210,12 @@ export const AUDIT_AREA_OF: Record<AuditAction, AuditArea> = {
   [AuditAction.DriverUpdated]: AuditArea.Fleet,
   [AuditAction.DriverAdded]: AuditArea.Fleet,
   [AuditAction.BusDriverChanged]: AuditArea.Fleet,
+  [AuditAction.StudentsImported]: AuditArea.Users,
+  [AuditAction.DriversImported]: AuditArea.Fleet,
+  [AuditAction.TermStarted]: AuditArea.Booking,
+  [AuditAction.StopLocationSet]: AuditArea.Lines,
+  [AuditAction.GpsDeviceAdded]: AuditArea.Lines,
+  [AuditAction.GpsDeviceUpdated]: AuditArea.Lines,
 };
 
 export const auditQuerySchema = z.object({

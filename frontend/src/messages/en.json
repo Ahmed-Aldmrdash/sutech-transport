@@ -123,7 +123,9 @@
       "modelPermits": "Model permits",
       "forwardedComplaints": "Forwarded complaints",
       "busPlanning": "Bus planning",
-      "fleetRequests": "Bus requests"
+      "fleetRequests": "Bus requests",
+      "studentImport": "Upload students",
+      "gpsDevices": "GPS devices"
     },
     "short": {
       "notifications": "Inbox",
@@ -1067,6 +1069,14 @@
       "checkedOutAt": "Left the bus {time}",
       "reason": "Reason: {reason}",
       "returnNote": "Return trips will show here once the Transportation office publishes return times."
+    },
+    "renewal": {
+      "title": "Renew your seat from {term}",
+      "body": "Book line {code} · {line} at {stop} again in one step.",
+      "waiting": "You rode line {code} · {line} at {stop}. You can renew in one step once booking opens.",
+      "button": "Renew",
+      "confirmTitle": "Renew your booking?",
+      "confirmBody": "A seat on {line} at {stop} will be held for you for 24 hours until you pay."
     }
   },
   "notifications": {
@@ -1116,7 +1126,19 @@
     "appearanceHint": "\"Device\" follows your phone or laptop's light or dark setting.",
     "signOutTitle": "Sign out",
     "signOutHint": "You'll need a new code by email to sign in again.",
-    "signOut": "Sign out"
+    "signOut": "Sign out",
+    "push": {
+      "title": "Phone notifications",
+      "hint": "Get your notifications on this phone even when the app is closed.",
+      "turnOn": "Turn on",
+      "turnOff": "Turn off",
+      "test": "Send a test",
+      "turnedOn": "Notifications are on for this phone.",
+      "testSent": "A test notification was sent.",
+      "failed": "That did not work. Try again.",
+      "unsupported": "This browser does not support notifications. On iPhone, add the app to the home screen first.",
+      "blocked": "Notifications are blocked for this site. Allow them in the browser settings."
+    }
   },
   "bus": {
     "title": "Bus and driver",
@@ -2493,7 +2515,8 @@
           "generic": "Something went wrong. Try again."
         },
         "licenseUnknown": "not recorded",
-        "licenseMissing": "No licence recorded"
+        "licenseMissing": "No licence recorded",
+        "importButton": "Upload Excel"
       }
     },
     "sg": {
@@ -2704,7 +2727,32 @@
         "moreBuses": "+{count}",
         "noBusYet": "No bus yet",
         "seatsOpened": "Seats opened",
-        "buses": "Buses"
+        "buses": "Buses",
+        "location": {
+          "column": "Location",
+          "open": "Open on the map",
+          "none": "Not set",
+          "set": "Set",
+          "change": "Change",
+          "setFor": "Set the location of {stop}",
+          "title": "Location of {stop}",
+          "lead": "Paste a Google Maps link for the stop, or its coordinates as \"latitude, longitude\". Students will see it on their map.",
+          "input": "Google Maps link or coordinates",
+          "hint": "For example 30.0444, 31.2357",
+          "invalid": "No point inside Egypt was found. Paste the link again or type the coordinates.",
+          "found": "Point found:",
+          "check": "Check it on the map",
+          "save": "Save the location",
+          "cancel": "Cancel",
+          "saved": "The location of {stop} was saved.",
+          "errors": {
+            "LINE_NOT_FOUND": "This line no longer exists.",
+            "STOP_NOT_FOUND": "This stop is no longer on the line.",
+            "network": "No connection. Check the internet and try again.",
+            "invalid": "Check the form and try again.",
+            "generic": "Something went wrong. Try again."
+          }
+        }
       },
       "attendance": {
         "title": "Attendance",
@@ -3050,7 +3098,13 @@
           "lines_merged": "merged lines",
           "driver_updated": "Edited a driver",
           "driver_added": "Added a driver",
-          "bus_driver_changed": "Changed a bus's driver"
+          "bus_driver_changed": "Changed a bus's driver",
+          "students_imported": "Imported a students sheet",
+          "drivers_imported": "Imported a drivers sheet",
+          "term_started": "Started a new term",
+          "stop_location_set": "Set a stop's location",
+          "gps_device_added": "Registered a GPS device",
+          "gps_device_updated": "Changed a GPS device"
         }
       }
     },
@@ -3244,7 +3298,50 @@
         "save": "Save settings",
         "saved": "Term settings saved."
       },
-      "lineHeader": "Line"
+      "lineHeader": "Line",
+      "terms": {
+        "title": "Terms",
+        "lead": "Each term has its own bookings. Starting a new term ends last term's bookings and lets students renew on the same line and stop.",
+        "start": "Start the next term",
+        "empty": "No terms yet.",
+        "name": "Term",
+        "current": "Current",
+        "dates": "Dates",
+        "range": "{from} to {to}",
+        "fee": "Fee",
+        "riders": "Bookings",
+        "ridersValue": "{active} active of {total}",
+        "startTitle": "Start the next term",
+        "startLead": "Choose the season and dates. The new term becomes the current one at once.",
+        "warningTitle": "This cannot be undone",
+        "warning": "Every booking of {name} ends now and its booking window closes. Students who rode are told they can renew once you open booking for the new term.",
+        "season": "Season",
+        "seasons": {
+          "fall": "Fall",
+          "spring": "Spring",
+          "summer": "Summer"
+        },
+        "year": "Year",
+        "startsOn": "Starts on",
+        "endsOn": "Ends on",
+        "feeLabel": "Fee for the term (EGP)",
+        "feeHint": "Leave empty to keep the current fee.",
+        "startConfirm": "Start the term",
+        "cancel": "Cancel",
+        "required": "Required.",
+        "yearInvalid": "Enter a year such as 2027.",
+        "endBeforeStart": "The term must end after it starts.",
+        "startBeforeCurrent": "The new term must start after the current one.",
+        "feeInvalid": "Enter the fee in pounds, for example 15000.",
+        "started": "{name} started. {closed} bookings of the last term ended.",
+        "errors": {
+          "TERM_DATES_INVALID": "Check the dates: the term must end after it starts, and start after the current one.",
+          "TERM_EXISTS": "A term with this name already exists.",
+          "network": "No connection. Check the internet and try again.",
+          "invalid": "Check the form and try again.",
+          "generic": "Something went wrong. Try again."
+        }
+      }
     },
     "fleet": {
       "title": "Bus requests",
@@ -3346,6 +3443,75 @@
         "nationalIdInvalid": "The national ID is 14 digits.",
         "fileType": "An image (JPG, PNG or WEBP) or a PDF.",
         "fileSize": "5 MB at most."
+      }
+    },
+    "gps": {
+      "title": "GPS devices",
+      "lead": "The tracking units fitted in the buses: which bus each one is in, and whether it is sending its position.",
+      "add": "Add a device",
+      "total": "Devices",
+      "online": "Sending now",
+      "off": "Switched off",
+      "empty": "No GPS devices yet.",
+      "device": "Device",
+      "bus": "Bus",
+      "state": "Status",
+      "lastSeen": "Last position",
+      "onMap": "On the map",
+      "neverSeen": "Nothing yet",
+      "actions": "Actions",
+      "states": {
+        "online": "Sending",
+        "stale": "Stopped sending",
+        "never": "Not sent yet",
+        "off": "Switched off"
+      },
+      "edit": "Edit",
+      "newSecret": "New secret",
+      "switchOff": "Switch off",
+      "switchOn": "Switch on",
+      "howTitle": "How a device sends its position",
+      "how": "Each device sends a signed request to {path} every few seconds with its ID and the secret shown when it was added. Give the ID and the secret to the company that installs the device.",
+      "addTitle": "Add a GPS device",
+      "addLead": "Its secret is shown once after you add it.",
+      "editTitle": "Edit {id}",
+      "deviceId": "Device ID",
+      "deviceIdHint": "The IMEI or serial number the device sends: letters, digits, - and _.",
+      "deviceIdInvalid": "3 to 64 letters, digits, - or _.",
+      "required": "Required.",
+      "chooseBus": "Choose a bus",
+      "label": "Note",
+      "labelHint": "Optional, e.g. the model or where it is fitted.",
+      "save": "Save",
+      "addConfirm": "Add the device",
+      "cancel": "Cancel",
+      "saved": "Saved.",
+      "secretTitle": "New secret for {id}?",
+      "secretBody": "The current secret stops working at once. The device sends nothing until the new secret is set in it.",
+      "offTitle": "Switch off {id}?",
+      "offBody": "Its positions will be refused and the bus disappears from the live map until it is switched on again.",
+      "onTitle": "Switch on {id}?",
+      "onBody": "Its positions will be accepted again.",
+      "switchedOff": "The device was switched off.",
+      "switchedOn": "The device was switched on.",
+      "secretShownTitle": "Secret for {id}",
+      "secretShownLead": "Set this ID and secret in the device.",
+      "secretOnce": "Copy the secret now: it will not be shown again. If it is lost, make a new one.",
+      "secret": "Secret",
+      "endpoint": "Address",
+      "copy": "Copy",
+      "copied": "Copied.",
+      "copyFailed": "Could not copy. Select the text and copy it.",
+      "secretDone": "Done",
+      "errors": {
+        "DEVICE_ID_INVALID": "The device ID may only have letters, digits, - and _.",
+        "DEVICE_EXISTS": "This device is already registered.",
+        "BUS_HAS_DEVICE": "This bus already has a working GPS device.",
+        "BUS_NOT_FOUND": "This bus was not found.",
+        "DEVICE_NOT_FOUND": "This device was not found.",
+        "network": "No connection. Check the internet and try again.",
+        "invalid": "Check the form and try again.",
+        "generic": "Something went wrong. Try again."
       }
     }
   },
@@ -3621,6 +3787,178 @@
       },
       "done": "You're registered.",
       "cancelled": "Your place was given back."
+    }
+  },
+  "imports": {
+    "template": "Download the template",
+    "templateFailed": "The template could not be downloaded. Try again.",
+    "choose": "Choose the Excel file",
+    "another": "Choose another file",
+    "accepts": "Excel (.xlsx) or CSV, up to 5 MB",
+    "fileErrors": {
+      "size": "The file is over 5 MB.",
+      "type": "Choose an Excel (.xlsx) or CSV file."
+    },
+    "serverErrors": {
+      "FILE_UNREADABLE": "The file could not be read. Save it again as .xlsx and try once more.",
+      "FILE_EMPTY": "The file is empty.",
+      "FILE_TOO_LARGE": "The file is over 5 MB.",
+      "FILE_TYPE": "Old Excel files (.xls) are not supported. Save it as .xlsx first.",
+      "HEADER_NOT_FOUND": "The header row was not found. Use the template's column names.",
+      "NO_ROWS": "The sheet has no data rows.",
+      "TOO_MANY_ROWS": "The sheet has over 5,000 rows. Split it into smaller files.",
+      "network": "No connection. Check the internet and try again.",
+      "invalid": "The file could not be sent. Try again.",
+      "generic": "Something went wrong. Try again."
+    },
+    "summary": {
+      "total": "Rows",
+      "create": "New",
+      "update": "Updated",
+      "unchanged": "No change",
+      "error": "With errors"
+    },
+    "errorsNote": "{count, plural, one {# row has an error and will be skipped} other {# rows have errors and will be skipped}}",
+    "errorsHint": "Fix them in the file and upload it again, or import the good rows now and fix the rest later.",
+    "allGood": "Every row is ready to import.",
+    "filter": {
+      "label": "Show",
+      "all": "All rows",
+      "error": "Errors only",
+      "ok": "Good rows"
+    },
+    "import": "{count, plural, =0 {Nothing to import} one {Import # row} other {Import # rows}}",
+    "cancel": "Start over",
+    "confirm": {
+      "title": "Import the sheet?",
+      "yes": "Import"
+    },
+    "done": {
+      "toast": "The sheet was imported.",
+      "title": "Imported"
+    },
+    "preview": "What will happen to each row",
+    "noRows": "No rows to show.",
+    "columns": {
+      "row": "Row",
+      "name": "Name",
+      "action": "Result",
+      "details": "Details"
+    },
+    "actions": {
+      "create": "New",
+      "update": "Update",
+      "unchanged": "No change",
+      "error": "Error"
+    },
+    "rowErrors": {
+      "ID_INVALID": "The university ID must be 9 digits.",
+      "NAME_MISSING": "The name is missing.",
+      "PHONE_MISSING": "A new student needs a phone number to sign in.",
+      "PHONE_INVALID": "The phone number is not a valid Egyptian mobile (01xxxxxxxxx).",
+      "PHONE_TAKEN": "This phone number belongs to another account.",
+      "EMAIL_INVALID": "The email address is not valid.",
+      "LEVEL_INVALID": "The level must be a number from 1 to 7.",
+      "GUARDIAN_PHONE_INVALID": "The guardian's phone number is not valid.",
+      "GUARDIAN_SAME_PHONE": "The guardian's phone is the same as the student's.",
+      "GUARDIAN_PHONE_TAKEN": "The guardian's phone belongs to an account that is not a guardian.",
+      "DUPLICATE_IN_SHEET": "This record appears more than once in the sheet.",
+      "DUPLICATE_PHONE_IN_SHEET": "This phone number appears more than once in the sheet.",
+      "ID_TAKEN_OTHER_ROLE": "This ID belongs to a staff account, not a student.",
+      "NATIONAL_ID_INVALID": "The national ID must be 14 digits.",
+      "LICENSE_MISSING": "The licence number is missing.",
+      "DATE_INVALID": "The licence end date is not a valid date.",
+      "DATE_MISSING": "A new driver needs the licence end date.",
+      "LICENSE_EXPIRED": "The licence has already expired.",
+      "MATCHES_SEVERAL_DRIVERS": "This row matches more than one existing driver.",
+      "DRIVER_OF_ANOTHER_COMPANY": "This driver belongs to another company."
+    },
+    "changes": {
+      "name": "English name",
+      "name_ar": "Arabic name",
+      "name_en": "English name",
+      "email": "email",
+      "phone": "phone",
+      "phone_number": "phone",
+      "faculty": "faculty",
+      "faculty_ar": "faculty (Arabic)",
+      "level": "level",
+      "guardian_name": "guardian's name",
+      "guardian_name_ar": "guardian's Arabic name",
+      "national_id": "national ID",
+      "license_number": "licence number",
+      "license_expires_on": "licence end date",
+      "guardian_created": "guardian account created",
+      "guardian_linked": "linked to the guardian"
+    },
+    "nothingChanges": "Already up to date",
+    "students": {
+      "title": "Upload the students sheet",
+      "lead": "Add new students and update existing ones in one go from an Excel sheet.",
+      "pageTitle": "Upload students",
+      "pageLead": "Registration keeps the students' data current: university ID, names, email, phone, faculty, level and guardian.",
+      "steps": {
+        "one": "Download the template and fill in one student per row (or use your own sheet with the same column names).",
+        "two": "Upload the file: every row is checked first and nothing is saved yet.",
+        "three": "Review the result, then import. Rows with errors are skipped."
+      },
+      "key": "University ID",
+      "newRecord": "New student account",
+      "confirm": "New: {create} · updated: {update} · {error} rows with errors will be skipped.",
+      "doneText": "New: {create} · updated: {update} · new guardian accounts: {guardians} · skipped: {error}.",
+      "columnsTitle": "The sheet's columns",
+      "columnsLead": "Column names may be in Arabic or English. Only the university ID and English name are required (and the phone for a new student).",
+      "columns": {
+        "student_id": {
+          "name": "University ID (student_id)",
+          "rule": "Required. 9 digits. An existing ID updates that student; a new ID creates an account."
+        },
+        "name_en": {
+          "name": "English name (name_en)",
+          "rule": "Required."
+        },
+        "name_ar": {
+          "name": "Arabic name (name_ar)",
+          "rule": "Optional. Shown on Arabic pages."
+        },
+        "email": {
+          "name": "Email (email)",
+          "rule": "Optional. Kept on the account."
+        },
+        "phone": {
+          "name": "Phone (phone)",
+          "rule": "Required for a new student: the sign-in code goes to this number. 01xxxxxxxxx."
+        },
+        "faculty": {
+          "name": "Faculty (faculty, faculty_ar)",
+          "rule": "Optional, in English and Arabic."
+        },
+        "level": {
+          "name": "Level (level)",
+          "rule": "Optional. A number from 1 to 7."
+        },
+        "guardian_name": {
+          "name": "Guardian's name (guardian_name, guardian_name_ar)",
+          "rule": "Optional."
+        },
+        "guardian_phone": {
+          "name": "Guardian's phone (guardian_phone)",
+          "rule": "Optional. Creates the guardian's account if needed (they sign in with this number) and links it to the student."
+        }
+      }
+    },
+    "drivers": {
+      "title": "Upload the drivers sheet",
+      "lead": "Add new drivers and update existing ones from an Excel sheet. Photos are added afterwards from this page.",
+      "steps": {
+        "one": "Download the template and fill in one driver per row.",
+        "two": "Upload the file: every row is checked first and nothing is saved yet.",
+        "three": "Review the result, then import. Rows with errors are skipped."
+      },
+      "key": "Licence number",
+      "newRecord": "New driver",
+      "confirm": "New: {create} · updated: {update} · {error} rows with errors will be skipped.",
+      "doneText": "New: {create} · updated: {update} · skipped: {error}."
     }
   }
 }

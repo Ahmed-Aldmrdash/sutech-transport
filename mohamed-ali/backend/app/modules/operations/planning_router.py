@@ -21,7 +21,10 @@ from app.modules.operations.schemas import (
     StudentBusIn,
     SupervisorIn,
     TermSettingsIn,
+    TermStartIn,
+    StopLocationIn,
 )
+from app.modules.operations import terms
 
 router = APIRouter()
 csrf = Depends(require_same_origin)
@@ -41,6 +44,34 @@ async def get_term_settings(session: AsyncSession = Depends(get_db_session), use
 async def put_term_settings(body: TermSettingsIn, session: AsyncSession = Depends(get_db_session),
                             user: Account = Depends(transport_only)):
     return await planning.update_term_settings(session, user, body.model_dump(exclude_unset=True))
+
+
+@router.put("/admin/lines/{line_id}/stops/{stop_id}/location", dependencies=[csrf])
+async def put_stop_location(line_id: uuid.UUID, stop_id: uuid.UUID, body: StopLocationIn,
+                            session: AsyncSession = Depends(get_db_session), user: Account = Depends(transport_only)):
+    from app.common.audit import write_audit
+    from app.modules.operations.models import Stop
+    from app.modules.operations.service import err
+
+    stop = await session.get(Stop, stop_id)
+    if not stop or stop.line_id != line_id:
+        raise err(404, "STOP_NOT_FOUND")
+    stop.lat, stop.lng = round(body.lat, 6), round(body.lng, 6)
+    await write_audit(session, actor_id=user.id, action="stop_location_set", area="lines", target=str(line_id),
+                      detail=f"{stop.ar_name}: {stop.lat}, {stop.lng}")
+    await session.commit()
+    return {"stop_id": str(stop.id), "location": {"lat": stop.lat, "lng": stop.lng}}
+
+
+@router.get("/admin/terms")
+async def get_terms(session: AsyncSession = Depends(get_db_session), user: Account = Depends(office_view)):
+    return await terms.list_terms(session)
+
+
+@router.post("/admin/terms", status_code=201, dependencies=[csrf])
+async def post_term(body: TermStartIn, session: AsyncSession = Depends(get_db_session),
+                    user: Account = Depends(transport_only)):
+    return await terms.start_next_term(session, user, body.model_dump())
 
 
 @router.get("/admin/lines/{line_id}/buses")

@@ -37,6 +37,8 @@ except AttributeError:
 
 TOP = 6  # how many chunks we give the model (enough for multi-route + policy questions without crowding)
 GEN_MODEL = os.getenv("GEN_MODEL", "").strip() or "gemini-3.5-flash-lite"
+# Tried in order when GEN_MODEL's daily free quota is spent (comma-separated model names).
+GEN_FALLBACK_MODELS = [m.strip() for m in os.getenv("GEN_FALLBACK_MODELS", "").split(",") if m.strip()]
 CAIRO = ZoneInfo("Africa/Cairo")  # the server (Render) runs in UTC; refund percentages change at midnight Cairo time
 
 DOC_LABELS = {
@@ -259,9 +261,37 @@ def _cached_query_embed(query_text: str, deadline: float | None = None) -> np.nd
     return vec
 
 
+_WORD_RE = re.compile(r"[\w\u0600-\u06FF]+")
+
+
+def _words(text: str) -> set[str]:
+    return {w for w in _WORD_RE.findall(_norm_cache_key(text)) if len(w) > 1}
+
+
+def lexical_scores(query: str, rows, ids) -> np.ndarray:
+    """Word-overlap scores, used when the embedding quota is spent: slower to be right, never down."""
+    q = _words(query)
+    out = np.zeros(len(ids), dtype=np.float32)
+    if not q:
+        return out
+    for i, key in enumerate(ids):
+        r = rows[key]
+        words = _words(f"{r.get('title', '')} {r['text']}")
+        if words:
+            out[i] = len(q & words) / (len(q) ** 0.5 * len(words) ** 0.5)
+    return out
+
+
 def retrieve(question, rows, vectors, ids, history=None, deadline: float | None = None):
     """Top chunks for the question, in the question's language (ar/en versions count once)."""
-    scores = vectors @ _cached_query_embed(search_text(question, history), deadline=deadline)
+    query = search_text(question, history)
+    try:
+        scores = vectors @ _cached_query_embed(query, deadline=deadline)
+    except Exception as e:
+        if not is_transient_error(e):
+            raise
+        print(f"  embedding unavailable ({type(e).__name__}); using word search")
+        scores = lexical_scores(query, rows, ids)
     lang = "ar" if is_arabic(question) else "en"
     picked, seen, route_count = [], set(), 0
     for i in np.argsort(-scores):
@@ -324,11 +354,13 @@ def generate_answer(question, picked, history=None, student_context=None, deadli
     )
     client = get_client()  # fail fast if GEMINI_API_KEY is missing
     last_error = None
-    max_attempts = len(RETRY_WAITS_429) + 1
+    models = [GEN_MODEL, *GEN_FALLBACK_MODELS]
+    model_i = 0
+    max_attempts = len(RETRY_WAITS_429) + 1 + len(GEN_FALLBACK_MODELS)
     for attempt in range(max_attempts):
         try:
             resp = client.models.generate_content(
-                model=GEN_MODEL,
+                model=models[min(model_i, len(models) - 1)],
                 contents=user_msg,
                 config=types.GenerateContentConfig(system_instruction=SYSTEM, temperature=0.2),
             )
@@ -337,6 +369,11 @@ def generate_answer(question, picked, history=None, student_context=None, deadli
             last_error = e
             msg = str(e)
             is_429 = "429" in msg or "RESOURCE_EXHAUSTED" in msg
+            if is_429 and model_i + 1 < len(models):
+                # This model's free quota is spent: the next one has its own.
+                model_i += 1
+                print(f"  {models[model_i - 1]} quota spent; trying {models[model_i]}")
+                continue
             if attempt < max_attempts - 1 and is_transient_error(e):
                 wait = float((RETRY_WAITS_429 if is_429 else RETRY_WAITS_OTHER)[attempt])
                 if deadline is not None:
@@ -476,7 +513,13 @@ def ask(question, rows, vectors, ids, history=None, student_context=None):
 
     deadline = time.monotonic() + REQUEST_BUDGET_SECONDS
     picked = retrieve(question, rows, vectors, ids, history, deadline=deadline)
-    gen = generate_answer(question, picked, history, student_context, deadline=deadline)
+    try:
+        gen = generate_answer(question, picked, history, student_context, deadline=deadline)
+    except Exception as e:
+        if not is_transient_error(e) or not picked:
+            raise
+        # Gemini is out of quota or down: answer with the closest official text instead of nothing.
+        return offline_answer(question, picked, rows)
     answer, used, needs_office = gen[0], gen[1], gen[2]
     hallucinated_contacts = gen[3] if len(gen) > 3 else []
     result = {
@@ -494,6 +537,19 @@ def ask(question, rows, vectors, ids, history=None, student_context=None):
                 _ANSWER_CACHE.popitem(last=False)
 
     return result
+
+
+def offline_answer(question, picked, rows):
+    arabic = is_arabic(question)
+    best = [c for score, c in picked[:2] if score > 0] or [picked[0][1]]
+    intro = ("المساعد الذكي غير متاح حاليًا (انتهى الحد اليومي)، وهذه أقرب معلومة رسمية لسؤالك:"
+             if arabic else "The smart assistant is unavailable right now (daily limit reached). "
+                            "This is the closest official information I found:")
+    body = "\n\n".join(c["text"].strip()[:700] for c in best)
+    outro = ("للمزيد من التفاصيل، تواصل مع مكتب النقل." if arabic else "For more details, contact the Transportation office.")
+    return {"answer": f"{intro}\n\n{body}\n\n{outro}",
+            "sources": source_labels([c["chunk_id"] for c in best], rows, arabic),
+            "needs_office": True, "hallucinated_contacts": [], "offline": True}
 
 
 def list_models():

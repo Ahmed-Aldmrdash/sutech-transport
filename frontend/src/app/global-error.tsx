@@ -1,10 +1,20 @@
 "use client";
 
+import { useEffect } from "react";
+import { reportPageError } from "@/features/live/report-error";
+
 /**
  * Last-resort screen when the root layout itself fails. It can't use translations or the
  * theme, so it shows both languages in plain markup.
  */
-export default function GlobalError({ reset }: { error: Error; reset: () => void }) {
+export default function GlobalError({
+  error,
+  reset,
+}: {
+  error: Error & { digest?: string };
+  reset: () => void;
+}) {
+  useEffect(() => reportPageError(error), [error]);
   return (
     <html lang="ar" dir="rtl">
       <body

@@ -1,6 +1,6 @@
 "use client";
 
-import { Languages, LogOut, Palette, UserRound } from "lucide-react";
+import { Bell, Languages, LogOut, Palette, UserRound } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import { LanguageSegmented } from "@/components/layout/locale-switcher";
@@ -10,6 +10,7 @@ import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import type { User } from "@/features/auth/schema";
 import { userText } from "@/features/auth/user-text";
+import { PushSetting } from "@/features/live/components/push-setting";
 import { Role } from "@/lib/auth/roles";
 import type { Locale } from "@/i18n/routing";
 import { SessionStatus } from "@/features/auth/session/session-store";
@@ -33,6 +34,9 @@ export function SettingsPage() {
           </SettingCard>
           <SettingCard icon={<Palette />} title={t("appearance")} description={t("appearanceHint")}>
             <ThemeSegmented />
+          </SettingCard>
+          <SettingCard icon={<Bell />} title={t("push.title")} description={t("push.hint")}>
+            <PushSetting />
           </SettingCard>
           <SettingCard icon={<LogOut />} title={t("signOutTitle")} description={t("signOutHint")}>
             {/* Same as the menu's sign out: one tap, no confirm (signing in again is quick). */}

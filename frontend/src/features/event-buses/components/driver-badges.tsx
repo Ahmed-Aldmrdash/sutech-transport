@@ -16,7 +16,9 @@ export function DriverBadges({ driver }: { driver: FleetDriver }) {
     : t("licenseUnknown");
   return (
     <span className="flex flex-wrap gap-1">
-      {driver.license_state === LicenseState.Expired ? (
+      {driver.license_state === LicenseState.Missing ? (
+        <Badge tone={Tone.Warning}>{t("licenseMissing")}</Badge>
+      ) : driver.license_state === LicenseState.Expired ? (
         <Badge tone={Tone.Danger}>{t("licenseExpired", { date: expires })}</Badge>
       ) : driver.license_state === LicenseState.Expiring ? (
         <Badge tone={Tone.Warning}>{t("licenseExpiring", { date: expires })}</Badge>

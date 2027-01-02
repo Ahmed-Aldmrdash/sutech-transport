@@ -161,6 +161,9 @@ export const opsLineDetailSchema = opsLineSchema.extend({
       name: z.string(),
       pickup_time: clockTimeSchema.nullable(),
       subscribers: count,
+      stop_id: z.string().optional(),
+      /** Where the stop is on the map; null until the office sets it. */
+      location: geoPointSchema.nullable().optional(),
     }),
   ),
   /** The line's subscribers, by stop. */
@@ -178,6 +181,21 @@ export const opsLineDetailSchema = opsLineSchema.extend({
   today_trip_id: z.string().nullable(),
 });
 export type OpsLineDetail = z.infer<typeof opsLineDetailSchema>;
+
+/** A point inside Egypt: anything outside is a typo (swapped or missing digits). */
+export const EGYPT_BOUNDS = { lat: [22, 31.8], lng: [24.7, 36.9] } as const;
+
+export const stopLocationParamsSchema = z.object({
+  line_id: z.string().min(1),
+  stop_id: z.string().min(1),
+});
+export const stopLocationBodySchema = z.object({
+  lat: z.number().min(EGYPT_BOUNDS.lat[0]).max(EGYPT_BOUNDS.lat[1]),
+  lng: z.number().min(EGYPT_BOUNDS.lng[0]).max(EGYPT_BOUNDS.lng[1]),
+});
+export type StopLocationBody = z.infer<typeof stopLocationBodySchema>;
+export const stopLocationSchema = z.object({ stop_id: z.string(), location: geoPointSchema });
+export type StopLocation = z.infer<typeof stopLocationSchema>;
 
 // ---------------------------------------------------------------------------------------------
 // Adding, deleting and merging lines

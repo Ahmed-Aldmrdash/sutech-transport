@@ -1,4 +1,4 @@
-import { requireMockOffice } from "@/features/auth/mock-token";
+import { requireMockActor, requireMockOffice } from "@/features/auth/mock-token";
 import { mockGuardianAccountOf } from "@/features/children/mock-links";
 import { countsOf, toRider } from "@/features/crew/mock";
 import {
@@ -45,13 +45,20 @@ import {
   getLiveBusesEndpoint,
   getOpsFleetEndpoint,
   getOpsLineEndpoint,
+  setStopLocationEndpoint,
   getOpsOverviewEndpoint,
   getOpsStudentEndpoint,
   listOpsLinesEndpoint,
   listOpsStudentsEndpoint,
 } from "./api";
 import "./mock-lines-admin";
-import { opsLineDetail, opsLines, requireLine, todayTripId } from "./mock-line-views";
+import {
+  mockStopLocations,
+  opsLineDetail,
+  opsLines,
+  requireLine,
+  todayTripId,
+} from "./mock-line-views";
 import {
   LiveBusStatus,
   OpsErrorCode,
@@ -183,6 +190,17 @@ registerMock(listOpsLinesEndpoint, (_input, { token, language }) => {
 registerMock(getOpsLineEndpoint, ({ params }, { token, language }) => {
   requireMockOffice(token, TRANSPORT);
   return opsLineDetail(requireLine(params.line_id), language, Date.now());
+});
+
+registerMock(setStopLocationEndpoint, ({ params, body }, { token }) => {
+  requireMockActor(token, [Role.Transport]);
+  const line = requireLine(params.line_id);
+  const order = Number(params.stop_id.split(":").pop());
+  if (!Number.isInteger(order) || order < 1 || order > line.stops.length) {
+    throw new MockHttpError(HTTP_NOT_FOUND, "STOP_NOT_FOUND", "No such stop on this line.");
+  }
+  mockStopLocations.set(params.stop_id, { lat: body.lat, lng: body.lng });
+  return { stop_id: params.stop_id, location: { lat: body.lat, lng: body.lng } };
 });
 
 // ---------------------------------------------------------------------------------------------

@@ -29,6 +29,12 @@ const configSchema = z
     /** The developer pages (/ui, /preview). Off unless asked for, and never in live mode. */
     devPages: z.boolean(),
     mapTileUrl: z.url().optional(),
+    /**
+     * The API's WebSocket (wss://<api host>/api/v1/ws) for live updates. Optional: without it
+     * the pages keep checking every minute. It goes straight to the API host, since the
+     * site's /api proxy can't carry a WebSocket; a one-minute ticket signs it in.
+     */
+    wsUrl: z.url().optional(),
     mapAttribution: z.string().optional(),
     /**
      * A shared test deployment with no SMS yet: show the one-time code the server returns on
@@ -93,6 +99,7 @@ export const appConfig: AppConfig = configSchema.parse({
   mockLatencyMs: process.env.NEXT_PUBLIC_MOCK_LATENCY_MS || undefined,
   devPages: devPagesFromEnv(),
   mapTileUrl: process.env.NEXT_PUBLIC_MAP_TILE_URL || undefined,
+  wsUrl: process.env.NEXT_PUBLIC_WS_URL || undefined,
   mapAttribution: process.env.NEXT_PUBLIC_MAP_ATTRIBUTION || undefined,
   demoLogin: process.env.NEXT_PUBLIC_DEMO_LOGIN === "true",
 });

@@ -2,7 +2,7 @@
 
 import uuid
 from datetime import date, datetime, time
-from typing import Optional
+from typing import Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -146,6 +146,21 @@ class LineUpdate(BaseModel):
 
 # ---- Bookings decide buses ----
 class TermSettingsIn(BaseModel):
+    fee_piasters: Optional[int] = Field(default=None, ge=0, le=100_000_000)
+    bus_details_from: Optional[date] = None
+
+
+class StopLocationIn(BaseModel):
+    # Egypt's bounding box: a point outside it is a typo (swapped lat/lng, a missing digit).
+    lat: float = Field(ge=22.0, le=31.8)
+    lng: float = Field(ge=24.7, le=36.9)
+
+
+class TermStartIn(BaseModel):
+    season: Literal["fall", "spring", "summer"]
+    year: int = Field(ge=2024, le=2100)
+    starts_on: date
+    ends_on: date
     fee_piasters: Optional[int] = Field(default=None, ge=0, le=100_000_000)
     bus_details_from: Optional[date] = None
 

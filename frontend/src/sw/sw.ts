@@ -61,4 +61,55 @@ self.addEventListener("message", (event) => {
   }
 });
 
+interface PushPayload {
+  title?: string;
+  body?: string;
+  url?: string;
+  tag?: string;
+}
+
+/** A notification for the person, sent by the server (Web Push) even with the app closed. */
+self.addEventListener("push", (event) => {
+  let payload: PushPayload = {};
+  try {
+    payload = (event.data?.json() as PushPayload | undefined) ?? {};
+  } catch {
+    payload = { body: event.data?.text() };
+  }
+  event.waitUntil(
+    self.registration.showNotification(payload.title || "SUWay", {
+      body: payload.body,
+      tag: payload.tag,
+      icon: "/icons/icon-192.png",
+      badge: "/icons/icon-192.png",
+      lang: "ar",
+      dir: "auto",
+      data: { url: payload.url || "/ar" },
+    }),
+  );
+});
+
+/** A tap opens the page the notification is about, in an open tab if there is one. */
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const raw = (event.notification.data as { url?: string } | null)?.url || "/ar";
+  // Only this site's own pages: a link in a push can never send the person elsewhere.
+  const safe = raw.startsWith("/") && !raw.startsWith("//") && !raw.startsWith("/\\");
+  let target = new URL(safe ? raw : "/ar", self.location.origin);
+  if (target.origin !== self.location.origin) target = new URL("/ar", self.location.origin);
+  event.waitUntil(
+    (async () => {
+      const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+      for (const client of windows) {
+        if (new URL(client.url).origin === target.origin && "focus" in client) {
+          await client.focus();
+          if ("navigate" in client) await (client as WindowClient).navigate(target.href);
+          return;
+        }
+      }
+      await self.clients.openWindow(target.href);
+    })(),
+  );
+});
+
 serwist.addEventListeners();

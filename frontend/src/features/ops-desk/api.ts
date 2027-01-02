@@ -34,6 +34,11 @@ import {
   type OpsStudentDetail,
   type OpsStudents,
   type StudentsQuery,
+  stopLocationBodySchema,
+  stopLocationParamsSchema,
+  stopLocationSchema,
+  type StopLocation,
+  type StopLocationBody,
 } from "./schema";
 
 const TAG = "operations";
@@ -243,6 +248,19 @@ export function listOpsLines(options?: RequestOptions): Promise<OpsLines> {
   return callEndpoint(listOpsLinesEndpoint, {}, options);
 }
 
+export function setStopLocation(
+  lineId: string,
+  stopId: string,
+  body: StopLocationBody,
+  options?: RequestOptions,
+): Promise<StopLocation> {
+  return callEndpoint(
+    setStopLocationEndpoint,
+    { params: { line_id: lineId, stop_id: stopId }, body },
+    options,
+  );
+}
+
 export function getOpsLine(lineId: string, options?: RequestOptions): Promise<OpsLineDetail> {
   return callEndpoint(getOpsLineEndpoint, { params: { line_id: lineId } }, options);
 }
@@ -291,7 +309,24 @@ export function getOpsFleet(options?: RequestOptions): Promise<OpsFleet> {
   return callEndpoint(getOpsFleetEndpoint, {}, options);
 }
 
+export const setStopLocationEndpoint = defineEndpoint({
+  id: "ops.setStopLocation",
+  method: HttpMethod.Put,
+  path: "/admin/lines/{line_id}/stops/{stop_id}/location",
+  summary:
+    "Pins a stop on the map (the Transportation office). The point must be inside Egypt " +
+    "(lat 22 to 31.8, lng 24.7 to 36.9), so a swapped or mistyped pair is refused (422). " +
+    "Students then see the stop on their map. Written to the audit log. Errors: " +
+    "LINE_NOT_FOUND, STOP_NOT_FOUND (404).",
+  tag: TAG,
+  access: TRANSPORT_ONLY,
+  params: stopLocationParamsSchema,
+  body: stopLocationBodySchema,
+  response: stopLocationSchema,
+});
+
 export const opsDeskEndpoints = [
+  setStopLocationEndpoint,
   getOpsOverviewEndpoint,
   getLiveBusesEndpoint,
   listOpsLinesEndpoint,

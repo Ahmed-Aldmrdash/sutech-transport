@@ -15,7 +15,10 @@ import { formatClockTime, formatNumber, todayInCairo } from "@/lib/format";
 import { useAsync } from "@/lib/hooks/use-async";
 import { getOpsLine } from "../api";
 import type { OpsLineDetail } from "../schema";
+import { Role } from "@/lib/auth/roles";
+import { useViewerRole } from "@/features/bus-planning/components/shared";
 import { ChangeCrewButton } from "./change-crew-button";
+import { StopLocationCell } from "./stop-location-button";
 import { DeleteLineButton } from "./delete-line-button";
 
 /** One line: its seats, stops, buses with the stops each serves, and every booked student. */
@@ -38,6 +41,7 @@ function LineDetail({ line, onChanged }: { line: OpsLineDetail; onChanged: () =>
   const number = (value: number) => formatNumber(value, locale);
   const time = (value: string | null) => (value ? formatClockTime(value, locale) : "—");
   const seats = line.seats ?? line.bus?.seats ?? 0;
+  const role = useViewerRole();
   return (
     <>
       <PageHeader
@@ -102,6 +106,18 @@ function LineDetail({ line, onChanged }: { line: OpsLineDetail; onChanged: () =>
             header: t("ridersAtStop"),
             align: "end",
             cell: (stop) => number(stop.subscribers),
+          },
+          {
+            key: "location",
+            header: t("location.column"),
+            cell: (stop) => (
+              <StopLocationCell
+                lineId={line.line.line_id}
+                stop={stop}
+                canEdit={role === Role.Transport}
+                onSaved={onChanged}
+              />
+            ),
           },
         ]}
       />

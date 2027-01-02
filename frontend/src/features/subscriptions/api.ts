@@ -17,7 +17,8 @@ export const getMySubscriptionEndpoint = defineEndpoint({
   method: HttpMethod.Get,
   path: "/subscriptions/me",
   summary:
-    "The student's subscription for the current term, or null if they have none. The server " +
+    "The student's subscription for the current term, or null if they have none, and " +
+    "`renewal`: last term's line and stop when they rode then and have not booked yet. The server " +
     "moves an unpaid reservation to expired (and frees the seat) once hold_expires_at passes.",
   tag: TAG,
   access: [Role.Student, Role.Employee],

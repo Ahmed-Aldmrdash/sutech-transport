@@ -1,4 +1,7 @@
 import { absencesEndpoints } from "@/features/absences/api";
+import { gpsDevicesEndpoints } from "@/features/gps-devices/api";
+import { importsEndpoints } from "@/features/imports/api";
+import { liveEndpoints } from "@/features/live/api";
 import { adminSystemEndpoints } from "@/features/admin-system/api";
 import { announcementsEndpoints } from "@/features/announcements/api";
 import { assistantEndpoints } from "@/features/assistant/api";
@@ -37,6 +40,9 @@ import type { Endpoint } from "./endpoint";
  * A test fails if two endpoints share an id or a method + path.
  */
 export const allEndpoints: readonly Endpoint[] = [
+  ...importsEndpoints,
+  ...gpsDevicesEndpoints,
+  ...liveEndpoints,
   ...authEndpoints,
   ...systemEndpoints,
   ...linesEndpoints,

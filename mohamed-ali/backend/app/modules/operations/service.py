@@ -1357,7 +1357,7 @@ async def admin_buses(session: AsyncSession) -> dict[str, Any]:
             "name_ar": driver.name_ar or driver.full_name, "name_en": driver.name_en or driver.full_name,
             "phone": driver.phone_number, "license_number": driver.license_number,
             "license_expires_on": driver.license_expires_on,
-            "license_state": "expired" if not driver.license_expires_on or driver.license_expires_on < today else
+            "license_state": "missing" if not driver.license_expires_on else "expired" if driver.license_expires_on < today else
                 "expiring" if (driver.license_expires_on - today).days <= 30 else "ok",
             "updated_by_company_at": driver.updated_by_company_at} if driver else None)
         items.append({"bus_id":str(bus.id),"plate":bus.plate_number,"bus_type":bus.bus_type.value,"seats":bus.capacity,
@@ -1368,7 +1368,7 @@ async def admin_buses(session: AsyncSession) -> dict[str, Any]:
         if trip:
             trips_out.append({"line_id":str(trip.line_id),"trip_id":str(trip.id)})
     def spare_out(driver: Driver) -> dict[str, Any]:
-        state = "expired" if not driver.license_expires_on or driver.license_expires_on < today else "expiring" if (driver.license_expires_on-today).days <= 30 else "ok"
+        state = "missing" if not driver.license_expires_on else "expired" if driver.license_expires_on < today else "expiring" if (driver.license_expires_on-today).days <= 30 else "ok"
         return {"driver_id":str(driver.id),"name": person_name(driver.name_en or driver.full_name, getattr(driver, "name_ar", None)),"name_ar":driver.name_ar or driver.full_name,
             "name_en":driver.name_en or driver.full_name,"phone":driver.phone_number,"license_number":driver.license_number,
             "license_expires_on":driver.license_expires_on,"license_state":state,"updated_by_company_at":driver.updated_by_company_at}
@@ -1415,7 +1415,8 @@ async def admin_line_detail(session: AsyncSession, line_id: uuid.UUID) -> dict[s
         "stops":len(line.stops),"first_pickup":hhmm(first_pickup_time(line)),"subscribers":active_subscribers,
         "reserved":reserved,"seats_free":max(line.total_seats-used,0),"seats":line.total_seats,
         "stops_list":[{"order":s.stop_order,"name":place_name(s.ar_name, s.en_name),"pickup_time":hhmm(s.pickup_time),
-            "subscribers":stop_counts.get(s.id,0)} for s in line.stops],
+            "subscribers":stop_counts.get(s.id,0),"stop_id":str(s.id),
+            "location":{"lat":s.lat,"lng":s.lng} if s.lat is not None and s.lng is not None else None} for s in line.stops],
         "students":students,"today_trip_id":str(trip.id) if trip else None,
     }
 
@@ -1792,11 +1793,11 @@ async def timetable(session: AsyncSession, lang: str = "ar") -> dict[str, Any]:
 
 def fleet_driver_out(driver: Driver, today: date) -> dict[str, Any]:
     expiry = driver.license_expires_on
-    state = "expired" if not expiry or expiry < today else "expiring" if (expiry - today).days <= 30 else "ok"
+    state = "missing" if not expiry else "expired" if expiry < today else "expiring" if (expiry - today).days <= 30 else "ok"
     return {"driver_id": str(driver.id), "name": person_name(driver.name_en or driver.full_name, getattr(driver, "name_ar", None)),
         "name_ar": driver.name_ar or driver.full_name, "name_en": driver.name_en or driver.full_name,
-        "phone": driver.phone_number, "license_number": driver.license_number or "",
-        "license_expires_on": expiry or today, "license_state": state,
+        "phone": driver.phone_number, "license_number": driver.license_number,
+        "license_expires_on": expiry, "license_state": state,
         "updated_by_company_at": driver.updated_by_company_at}
 
 
@@ -1939,7 +1940,7 @@ async def bus_company_fleet(session: AsyncSession, company_account_id: uuid.UUID
     today = cairo_today()
     def driver_out(driver: Driver) -> dict[str, Any]:
         expiry = driver.license_expires_on
-        state = "expired" if not expiry or expiry < today else "expiring" if (expiry - today).days <= 30 else "ok"
+        state = "missing" if not expiry else "expired" if expiry < today else "expiring" if (expiry - today).days <= 30 else "ok"
         return {"driver_id":str(driver.id),"name": person_name(driver.name_en or driver.full_name, getattr(driver, "name_ar", None)),
             "name_ar":driver.name_ar or driver.full_name,"name_en":driver.name_en or driver.full_name,
             "phone":driver.phone_number,"license_number":driver.license_number,"license_expires_on":expiry,

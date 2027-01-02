@@ -1,13 +1,14 @@
 from __future__ import annotations
 
 import base64
+import re
 from dataclasses import dataclass
 from datetime import date, timedelta
 from pathlib import Path
 from typing import Any, Literal
 from uuid import UUID
 
-from app.common.i18n import person_name
+from app.common.i18n import person_name, request_lang
 from app.modules.reports.generators import (
     MAX_PDF_ROWS,
     build_export_filename,
@@ -52,10 +53,14 @@ FRONTEND_AUDIT_ACTIONS = {
     "return_time_changed", "booking_opened", "booking_extended", "booking_closed", "student_warned",
     "student_suspended", "student_banned", "discipline_lifted", "line_created", "line_deleted",
     "lines_merged", "driver_updated", "driver_added", "bus_driver_changed",
+    "students_imported", "drivers_imported", "term_started", "stop_location_set", "gps_device_added",
+    "gps_device_updated",
 }
 AUDIT_ACTION_AREA = {"user_added": "users", "user_stopped": "users", "user_activated": "users",
                      "user_role_changed": "users", "event_requested": "events", "announcement_posted": "announcements",
-                     "student_warned": "discipline", "student_suspended": "discipline", "student_banned": "discipline"}
+                     "student_warned": "discipline", "student_suspended": "discipline", "student_banned": "discipline",
+                     "students_imported": "users", "drivers_imported": "fleet", "term_started": "booking",
+                     "stop_location_set": "lines", "gps_device_added": "lines", "gps_device_updated": "lines"}
 
 
 def frontend_audit_action(action: str, detail: object = None) -> str | None:
@@ -67,6 +72,48 @@ def frontend_audit_action(action: str, detail: object = None) -> str | None:
     return action if action in FRONTEND_AUDIT_ACTIONS else None
 
 AUDIT_SCAN_LIMIT = 20_000
+
+_ROLE_LABELS = {
+    "super_admin": ("مدير النظام", "Super admin"), "transport_admin": ("إدارة النقل", "Transportation"),
+    "finance": ("المالية", "Finance"), "clinic": ("العيادة", "Clinic"),
+    "student_affairs": ("شؤون الطلاب", "Student Affairs"), "secretary_general": ("الأمين العام", "Secretary General"),
+    "bus_company": ("أبو الهول", "Abu El Hol"), "hse": ("السلامة والصحة المهنية", "HSE"),
+    "registration": ("إدارة التسجيل", "Registration"), "employee": ("موظف", "Employee"),
+}
+_KIND_LABELS = {
+    "official": ("إعلان رسمي", "Official"), "delay": ("تأخير", "Delay"), "service_change": ("تغيير في الخدمة", "Service change"),
+    "warning": ("إنذار", "Warning"), "suspension": ("إيقاف مؤقت", "Suspension"), "ban": ("حظر", "Ban"),
+}
+_IMPORT_RE = re.compile(r"^(\d+) new, (\d+) updated, (\d+) skipped$")
+
+
+def audit_detail_text(action: str, detail: str | None, lang: str) -> str | None:
+    """The note in the page's language instead of the stored machine text ("role=finance; active=False")."""
+    if not detail:
+        return detail
+    ar = lang == "ar"
+    pick = lambda pair: pair[0] if ar else pair[1]  # noqa: E731
+    if action in {"user_updated", "user_stopped", "user_role_changed", "user_activated"} and detail.startswith("role="):
+        parts = dict(p.split("=", 1) for p in detail.split("; ") if "=" in p)
+        role = pick(_ROLE_LABELS.get(parts.get("role", ""), (parts.get("role", ""),) * 2))
+        active = parts.get("active") == "True"
+        state = ("نشط" if active else "موقوف") if ar else ("active" if active else "stopped")
+        return f"{role} · {state}"
+    if action in {"user_added", "user_created"} and detail in _ROLE_LABELS:
+        return pick(_ROLE_LABELS[detail])
+    if detail in _KIND_LABELS:
+        return pick(_KIND_LABELS[detail])
+    if action == "term_started" and "; " in detail:
+        from app.common.i18n import term_label
+
+        name, closed = detail.split("; ", 1)
+        n = closed.split(" ", 1)[0]
+        return f"{term_label(name, lang)} · " + (f"أُغلق {n} حجز من الفصل السابق" if ar else f"{n} bookings of the last term closed")
+    m = _IMPORT_RE.match(detail)
+    if m:
+        new, upd, skip = m.groups()
+        return (f"{new} جديد، {upd} تحديث، {skip} تم تخطيه" if ar else f"{new} new, {upd} updated, {skip} skipped")
+    return detail
 
 
 class ReportsDomainError(Exception):
@@ -459,7 +506,7 @@ class ReportsService:
                     if row.get("target_identifier") else "")
                 or (f'#{str(row["entity_id"])[:8]}' if row.get("entity_id") else "")
             )
-            detail = changes.get("detail") or changes.get("note")
+            detail = audit_detail_text(row["action"], changes.get("detail") or changes.get("note"), request_lang())
 
             # ضمان أن area تنتمي للقيم المعتمدة
             area_val: AuditArea = (

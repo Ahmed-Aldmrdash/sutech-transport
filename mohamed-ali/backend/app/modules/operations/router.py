@@ -557,7 +557,7 @@ def _bus_company_driver_out(driver: Driver) -> dict:
         "phone": driver.phone_number,
         "license_number": driver.license_number,
         "license_expires_on": driver.license_expires_on,
-        "license_state": _license_state(driver.license_expires_on) if driver.license_expires_on else "expired",
+        "license_state": _license_state(driver.license_expires_on) if driver.license_expires_on else "missing",
         "updated_by_company_at": driver.updated_by_company_at,
     }
 

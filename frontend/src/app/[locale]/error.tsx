@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { TeamCredit } from "@/components/brand/team-credit";
 import { ErrorState } from "@/components/ui/error-state";
+import { reportPageError } from "@/features/live/report-error";
 
 export default function RouteError({
   error,
@@ -12,8 +13,8 @@ export default function RouteError({
   reset: () => void;
 }) {
   useEffect(() => {
-    // Phase 8 sends this to error monitoring; for now it stays in the console.
     console.error(error);
+    reportPageError(error);
   }, [error]);
 
   return (
