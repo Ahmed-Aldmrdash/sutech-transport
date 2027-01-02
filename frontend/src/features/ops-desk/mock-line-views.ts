@@ -26,18 +26,22 @@ export function todayTripId(line: MockLineSource, now: number): string | null {
 }
 
 function toOpsLine(line: MockLineSource, language: string): OpsLine {
-  const seats = MOCK_SEATS_BY_BUS[line.busType];
+  const seats = line.totalSeats ?? MOCK_SEATS_BY_BUS[line.busType];
   const reserved = seatsHeldOn(line.lineId);
   const subscribers = mockRidersOf(line).length;
   return {
     line: toLineSummary(line, language),
-    bus: {
-      plate: line.plate,
-      bus_type: line.busType,
-      seats,
-      driver_name: localized(language, line.driver.nameAr, line.driver.nameEn),
-      driver_phone: line.driver.phone,
-    },
+    bus: line.plate
+      ? {
+          plate: line.plate,
+          bus_type: line.busType,
+          seats,
+          driver_name: localized(language, line.driver.nameAr, line.driver.nameEn),
+          driver_phone: line.driver.phone,
+        }
+      : null,
+    seats,
+    buses_count: line.plate ? 1 : 0,
     stops: line.stops.length,
     first_pickup: line.stops[0]?.[0] ?? null,
     subscribers,
@@ -53,7 +57,7 @@ export function opsLines(language: string): OpsLines {
     items,
     totals: {
       lines: items.length,
-      seats: sum((line) => line.bus.seats),
+      seats: sum((line) => line.seats ?? line.bus?.seats ?? 0),
       subscribers: sum((line) => line.subscribers),
       seats_free: sum((line) => line.seats_free),
     },

@@ -130,19 +130,16 @@ class DraftOverviewTests(unittest.TestCase):
                 out = await OverviewService(full, now).ops_overview(None)
                 self.assertEqual((out.totals.lines, out.totals.lines_running, out.totals.lines_delayed,
                                   out.totals.subscribers, out.totals.rode), (2, 1, 1, 5, 2))
-                # two outbound trips on one line: the contract has one bus per line, so a named error
+                # two outbound trips on one line (two buses): still one row for the line
+                before = len(await prov.lines(DAY))
                 await session.execute(text(trip("t2", "l5", "bus2", "NULL", "not_started", DAY)))
-                with self.assertRaises(HTTPException) as cm:
-                    await prov.lines(DAY)
-                self.assertEqual(cm.exception.detail["code"], "OVERVIEW_TRIP_AMBIGUOUS")
+                self.assertEqual(len(await prov.lines(DAY)), before)
                 await session.rollback()
-                # a no_service line with two active assignments: named error
+                # a no_service line with two active assignments: one row, its first bus
                 await session.execute(text(
                     f"INSERT INTO line_assignments (id, line_id, bus_id, starts_on, is_active, created_at)"
                     f" VALUES ('{_id()}', '{i['l6']}', '{i['bus3']}', '2026-01-01', true, now())"))
-                with self.assertRaises(HTTPException) as cm:
-                    await prov.lines(DAY)
-                self.assertEqual(cm.exception.detail["code"], "OVERVIEW_LINE_BUS_AMBIGUOUS")
+                self.assertEqual(len(await prov.lines(DAY)), before)
                 await session.rollback()
         finally:
             policy.configure(None)

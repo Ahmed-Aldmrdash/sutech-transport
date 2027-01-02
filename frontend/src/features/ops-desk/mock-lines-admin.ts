@@ -3,6 +3,7 @@ import { AuditAction } from "@/features/admin-system/schema";
 import { requireMockActor } from "@/features/auth/mock-token";
 import { mockRidersOf } from "@/features/crew/mock-state";
 import { MOCK_SEATS_BY_BUS, localized } from "@/features/lines/mock-builders";
+import { BusType } from "@/features/lines/schema";
 import { type MockLineSource } from "@/features/lines/mock-lines";
 import {
   addMockLine,
@@ -75,15 +76,17 @@ registerMock(createLineEndpoint, ({ body }, { token, language }) => {
     code: body.code,
     nameAr: body.name_ar,
     nameEn: body.name_en,
-    busType: body.bus_type,
-    plate: body.plate,
+    // A line needs no bus to open for booking: the office picks buses from the bookings.
+    busType: body.bus_type ?? BusType.LargeBus,
+    plate: body.plate ?? "",
     driver: {
-      nameAr: body.driver.name_ar,
-      nameEn: body.driver.name_en,
-      phone: body.driver.phone,
+      nameAr: body.driver?.name_ar ?? "",
+      nameEn: body.driver?.name_en ?? "",
+      phone: body.driver?.phone ?? "",
     },
     // A new line has no subscribers yet: every seat is free.
-    seatsAvailable: MOCK_SEATS_BY_BUS[body.bus_type],
+    seatsAvailable: body.total_seats ?? MOCK_SEATS_BY_BUS[body.bus_type ?? BusType.LargeBus],
+    ...(body.total_seats !== undefined ? { totalSeats: body.total_seats } : {}),
     stops: body.stops.map((stop) => [stop.pickup_time, stop.name_ar, stop.name_en] as const),
   };
   addMockLine(line);

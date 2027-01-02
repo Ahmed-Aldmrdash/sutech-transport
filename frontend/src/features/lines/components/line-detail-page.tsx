@@ -110,7 +110,7 @@ export function LineDetailPage({ lineId }: { lineId: string }) {
           </CardBody>
         </Card>
         <div className="flex flex-col gap-5 desktop:sticky desktop:top-24">
-          <BusDriverCard bus={line.data.bus} />
+          <BusDriverCard bus={line.data.bus} revealOn={line.data.bus_details_from} />
           <BookingPanel
             line={line.data}
             selectedStopId={selectedStopId}

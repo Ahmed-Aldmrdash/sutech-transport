@@ -4,6 +4,7 @@ export const MockFeature = {
   AdminSystem: "admin-system",
   Assistant: "assistant",
   BookingWindow: "booking-window",
+  BusPlanning: "bus-planning",
   Discipline: "discipline",
   Announcements: "announcements",
   Attendance: "attendance",

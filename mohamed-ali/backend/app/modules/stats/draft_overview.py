@@ -9,9 +9,8 @@ BUILT (from lines, trips, trip_riders, buses, drivers, trip_replacements, trip_d
   trip_replacements row. delay_minutes = the latest trip_delays row, null when absent or not > 0.
   day_info: a service day is a day with at least one trip; previous_service_day = latest earlier day with a trip.
 ASSUMED, labelled: trips.bus_id is the CURRENT bus after a replacement; the latest delay report is the current delay.
-Named errors (409): OVERVIEW_TRIP_AMBIGUOUS (a line has 2 outbound trips that day, but the contract carries one
-`bus` per line, so lines with two buses need a contract answer), OVERVIEW_LINE_BUS_AMBIGUOUS / OVERVIEW_LINE_BUS_MISSING
-(no_service line with 2 / 0 active assignments), OVERVIEW_DRIVER_MISSING (no driver on trip or bus).
+A line can run several buses (bookings decide buses, Jan 2027): its row adds up the riders of all its
+outbound trips and shows the first bus. A line with no trip and no bus yet is left out; a missing driver shows "—".
 
 NOT BUILT, each raises 503 OVERVIEW_SOURCE_MISSING naming the source until an owner passes a callable:
   emergencies (SOS owner), events (events owner), violations_new (violations owner), queues (SOS/requests/events/GPS;
@@ -125,27 +124,32 @@ class DraftOverviewProvider:
             first = rs[0]
             ref = LineRef(line_id=str(line_id), code=first["code"], name=first["ar_name"])
             trips = [r for r in rs if r["trip_id"] is not None]
-            if len(trips) > 1:
-                raise _err("OVERVIEW_TRIP_AMBIGUOUS",
-                           f"Line {first['code']} has {len(trips)} outbound trips on {day}; the contract has one bus per line.")
             if trips:
+                # A line can run several buses (bookings decide buses): one row per line, the
+                # riders added up over its trips, the first bus shown.
                 t = trips[0]
                 plate, btype, driver = t["plate_number"], t["bus_type"], t["driver_name"]
-                c = counts.get(t["trip_id"])
-                nums = dict(subscribers=c["subscribers"], rode=c["rode"], not_going=c["not_going"],
-                            absent=c["absent"]) if c else dict(subscribers=0, rode=0, not_going=0, absent=0)
-                status, replaced = t["status"], bool(t["replaced"])
-                delay = t["delay"] if t["delay"] and t["delay"] > 0 else None
+                nums = dict(subscribers=0, rode=0, not_going=0, absent=0)
+                for trip in trips:
+                    c = counts.get(trip["trip_id"])
+                    if c:
+                        for key in nums:
+                            nums[key] += c[key]
+                statuses = [trip["status"] for trip in trips]
+                status = "in_progress" if "in_progress" in statuses else t["status"]
+                replaced = any(bool(trip["replaced"]) for trip in trips)
+                delays = [trip["delay"] for trip in trips if trip["delay"] and trip["delay"] > 0]
+                delay = max(delays) if delays else None
             else:
                 a = assign.get(line_id, [])
-                if len(a) != 1:
-                    code = "OVERVIEW_LINE_BUS_AMBIGUOUS" if a else "OVERVIEW_LINE_BUS_MISSING"
-                    raise _err(code, f"Line {first['code']} has {len(a)} active bus assignments and no trip on {day}.")
+                if not a:
+                    # A line still waiting for its buses: nothing runs on it yet.
+                    continue
                 plate, btype, driver = a[0]["plate_number"], a[0]["bus_type"], a[0]["driver_name"]
                 nums = dict(subscribers=0, rode=0, not_going=0, absent=0)
                 status, replaced, delay = "no_service", False, None
             if not driver:
-                raise _err("OVERVIEW_DRIVER_MISSING", f"Line {first['code']} has no driver on trip or bus.")
+                driver = "—"
             out.append(OverviewLine(line=ref, bus=BusInfo(plate=plate, bus_type=btype, driver_name=driver),
                                     replaced=replaced, status=status, delay_minutes=delay, **nums))
         return out

@@ -3,6 +3,7 @@ import { adminSystemEndpoints } from "@/features/admin-system/api";
 import { announcementsEndpoints } from "@/features/announcements/api";
 import { assistantEndpoints } from "@/features/assistant/api";
 import { bookingWindowEndpoints } from "@/features/booking-window/api";
+import { busPlanningEndpoints } from "@/features/bus-planning/api";
 import { disciplineEndpoints } from "@/features/discipline/api";
 import { attendanceEndpoints } from "@/features/attendance/api";
 import { authEndpoints } from "@/features/auth/api";
@@ -62,6 +63,7 @@ export const allEndpoints: readonly Endpoint[] = [
   ...eventRegistrationEndpoints,
   ...sgOfficeEndpoints,
   ...opsDeskEndpoints,
+  ...busPlanningEndpoints,
   ...timetableEndpoints,
   ...adminSystemEndpoints,
   ...assistantEndpoints,

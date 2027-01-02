@@ -59,10 +59,12 @@ export function LineCard({ line }: { line: Line }) {
             <MapPin aria-hidden="true" className="size-4 text-teal" />
             {t("lines.stops", { count: line.stop_count })}
           </li>
-          <li className="flex items-center gap-1.5">
-            <Bus aria-hidden="true" className="size-4 text-teal" />
-            {t(`busType.${line.bus_type}`)}
-          </li>
+          {line.bus_type ? (
+            <li className="flex items-center gap-1.5">
+              <Bus aria-hidden="true" className="size-4 text-teal" />
+              {t(`busType.${line.bus_type}`)}
+            </li>
+          ) : null}
         </ul>
         <div className="mt-auto">
           <SeatsBadge available={line.seats_available} />

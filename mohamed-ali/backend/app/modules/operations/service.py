@@ -1280,6 +1280,9 @@ async def admin_lines(session: AsyncSession) -> dict[str, Any]:
                     "driver_phone": drv.phone_number if drv else ""} if bus else None,
             "stops": len(l.stops), "first_pickup": hhmm(first_pickup_time(l)),
             "subscribers": subscribers, "reserved": reserved, "seats_free": free,
+            "seats": l.total_seats,
+            "buses_count": int(await session.scalar(select(func.count()).select_from(LineAssignment).where(
+                LineAssignment.line_id == l.id, LineAssignment.is_active.is_(True))) or 0),
         })
     return {
         "items": items,
@@ -1388,7 +1391,7 @@ async def admin_line_detail(session: AsyncSession, line_id: uuid.UUID) -> dict[s
         "bus":{"plate":bus.plate_number,"bus_type":bus.bus_type.value,"seats":bus.capacity,
             "driver_name":driver.full_name if driver else "","driver_phone":driver.phone_number if driver else ""} if bus else None,
         "stops":len(line.stops),"first_pickup":hhmm(first_pickup_time(line)),"subscribers":active_subscribers,
-        "reserved":reserved,"seats_free":max(line.total_seats-used,0),
+        "reserved":reserved,"seats_free":max(line.total_seats-used,0),"seats":line.total_seats,
         "stops_list":[{"order":s.stop_order,"name":s.ar_name,"pickup_time":hhmm(s.pickup_time),
             "subscribers":stop_counts.get(s.id,0)} for s in line.stops],
         "students":students,"today_trip_id":str(trip.id) if trip else None,

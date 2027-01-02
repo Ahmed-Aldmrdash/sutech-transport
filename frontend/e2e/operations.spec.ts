@@ -81,13 +81,9 @@ test("the office adds a line and moves a stop into it", async ({ page }) => {
     [/^Line code/, "99"],
     [/^Line name \(Arabic\)/, "خط تجريبي"],
     [/^Line name \(English\)/, "Trial line"],
-    [/^Plate/, "ت ج ر 1099"],
-    [/^Driver's mobile/, "01000009901"],
-    [/^Driver's name \(Arabic\)/, "سواق تجريبي"],
-    [/^Driver's name \(English\)/, "Trial Driver"],
+    [/^Line seats/, "60"],
   ];
   for (const [label, value] of fields) await page.getByLabel(label).fill(value);
-  await page.getByLabel(/^Bus type/).selectOption("large_bus");
   for (const [number, time] of [
     [1, "06:40"],
     [2, "07:05"],
@@ -100,6 +96,8 @@ test("the office adds a line and moves a stop into it", async ({ page }) => {
   await expectNoSidewaysScroll(page);
   await page.getByRole("button", { name: "Save line" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Line 99 · Trial line" })).toBeVisible();
+  // Its buses are picked later, from the bookings.
+  await expect(page.getByRole("heading", { name: "Line buses (0)" })).toBeVisible();
 
   // A line with subscribers isn't deleted: the dialog offers to merge it instead.
   await page.goto("/en/admin/lines/ln_07");
@@ -123,6 +121,34 @@ test("the office adds a line and moves a stop into it", async ({ page }) => {
   await page.getByRole("button", { name: "Merge", exact: true }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Merge", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Line 99 · Trial line" })).toBeVisible();
+  await expectNoSidewaysScroll(page);
+  expect(errors).toEqual([]);
+});
+
+test("bookings decide the buses: the plan, a line's buses and a request to Abu El Hol", async ({
+  page,
+}) => {
+  const errors = watchForErrors(page);
+  await page.goto("/en/admin/planning");
+  await expect(page.getByRole("heading", { level: 1, name: "Bus planning" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /settings$/ })).toBeVisible();
+  await expectNoSidewaysScroll(page);
+
+  await page.goto("/en/admin/lines/ln_07");
+  await expect(page.getByRole("heading", { name: "Line seats and times" })).toBeVisible();
+  await page.getByLabel(/^Line seats/).fill("1");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText(/Seats can't go below/)).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^Line buses/ })).toBeVisible();
+  await expectNoSidewaysScroll(page);
+
+  await page.goto("/en/admin/fleet-requests");
+  await page.getByRole("button", { name: "New request" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel(/^Large bus/).fill("2");
+  await dialog.getByRole("button", { name: "Send" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: /^Request FLT-/ })).toBeVisible();
+  await expect(page.getByText("Waiting for Abu El Hol").first()).toBeVisible();
   await expectNoSidewaysScroll(page);
   expect(errors).toEqual([]);
 });

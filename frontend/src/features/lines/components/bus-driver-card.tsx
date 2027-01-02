@@ -1,21 +1,41 @@
 "use client";
 
-import { BusFront, Phone, UserRound } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { BusFront, Clock, Phone, UserRound } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { buttonStyles } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
-import { formatPhone } from "@/lib/format";
+import type { Locale } from "@/i18n/routing";
+import { formatCalendarDate, formatPhone } from "@/lib/format";
 import type { Bus } from "../schema";
 
-/** The bus (type and plate) and its driver, with a call button for the line's own riders. */
-export function BusDriverCard({ bus, className }: { bus: Bus; className?: string }) {
+/**
+ * The bus (type and plate) and its driver, with a call button for the line's own riders.
+ * Without a bus (the university hasn't shown buses yet) it says the details come soon.
+ */
+export function BusDriverCard({
+  bus,
+  revealOn,
+  className,
+}: {
+  bus: Bus | null;
+  revealOn?: string | null;
+  className?: string;
+}) {
   const t = useTranslations("bus");
+  const locale = useLocale() as Locale;
   return (
     <Card className={className}>
       <CardHeader title={t("title")} headingLevel={2} />
       <CardBody>
-        <BusDriverDetails bus={bus} />
+        {bus ? (
+          <BusDriverDetails bus={bus} />
+        ) : (
+          <p className="flex items-start gap-2 text-body-sm text-ink-muted">
+            <Clock aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-teal" />
+            {revealOn ? t("soonOn", { date: formatCalendarDate(revealOn, locale) }) : t("soon")}
+          </p>
+        )}
       </CardBody>
     </Card>
   );

@@ -37,6 +37,8 @@ export interface MockLineSource {
   driver: MockDriverSource;
   /** Free seats this term. Ahmed: count every bus as full, so most lines are 0. */
   seatsAvailable: number;
+  /** Seats the office opened on a line added without a bus (buses come from the bookings). */
+  totalSeats?: number;
   stops: readonly StopSource[];
 }
 

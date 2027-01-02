@@ -83,7 +83,7 @@ function MergeSteps({ lines }: { lines: OpsLines }) {
       "ridersOfSeats",
       {
         riders: formatNumber(item.subscribers, locale),
-        seats: formatNumber(item.bus.seats, locale),
+        seats: formatNumber(item.seats ?? item.bus?.seats ?? 0, locale),
       },
     )}`,
   }));

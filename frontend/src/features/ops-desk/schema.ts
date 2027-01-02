@@ -128,14 +128,21 @@ const opsBusSchema = z.object({
 
 export const opsLineSchema = z.object({
   line: lineSummarySchema,
-  /** The line's own bus and driver (today's, after any replacement, are on the live map). */
-  bus: opsBusSchema,
+  /**
+   * The line's first bus and its driver (today's, after any replacement, are on the live map).
+   * null for a line that has no bus yet: buses are picked from the bookings.
+   */
+  bus: opsBusSchema.nullable(),
   stops: count,
   first_pickup: clockTimeSchema.nullable(),
   subscribers: count,
   /** Bookings waiting for payment, holding a seat. */
   reserved: count,
   seats_free: count,
+  /** Seats the office opened on the whole line. */
+  seats: count.optional(),
+  /** How many buses serve the line. */
+  buses_count: count.optional(),
 });
 export type OpsLine = z.infer<typeof opsLineSchema>;
 
@@ -200,9 +207,14 @@ export const createLineBodySchema = z.object({
   code: z.string().trim().min(1),
   name_ar: z.string().trim().min(1),
   name_en: z.string().trim().min(1),
-  bus_type: busTypeSchema,
-  plate: z.string().trim().min(1),
-  driver: lineDriverInputSchema,
+  /** Seats the office opens on the whole line; buses are picked later, from the bookings. */
+  total_seats: z.number().int().positive().max(5000).optional(),
+  morning_departure_time: clockTimeSchema.optional(),
+  return_departure_time: clockTimeSchema.optional(),
+  /** Older form: one bus with its driver at once. */
+  bus_type: busTypeSchema.optional(),
+  plate: z.string().trim().min(1).optional(),
+  driver: lineDriverInputSchema.optional(),
   stops: z.array(lineStopInputSchema).min(MIN_LINE_STOPS),
 });
 export type CreateLineBody = z.infer<typeof createLineBodySchema>;
