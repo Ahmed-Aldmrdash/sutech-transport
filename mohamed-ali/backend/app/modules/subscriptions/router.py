@@ -2109,7 +2109,7 @@ async def admin_request_row(session: AsyncSession, r: Request, lang: str) -> dic
     return {
         "request_id": str(r.id),
         "reference": r.reference,
-        "kind": r.kind.value,
+        "kind": "line_change" if r.kind == RequestKind.change_line else r.kind.value,
         "status": r.status.value,
         "stage": _stage(r),
         "title": _row_title(r, lang),
@@ -2136,6 +2136,7 @@ async def admin_list_requests(
     if role_filter is not None:
         base = base.where(role_filter)
     if kinds:
+        kinds = ["change_line" if k == "line_change" else k for k in kinds]
         base = base.where(Request.kind.in_([RequestKind(k) for k in kinds if k in RequestKind._value2member_map_]))
     if stage in STAGE_STATUSES:
         base = base.where(Request.status.in_(STAGE_STATUSES[stage]))

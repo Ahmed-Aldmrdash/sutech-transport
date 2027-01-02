@@ -32,7 +32,14 @@ async function signIn(identifier: string) {
 
 function bodyOf(driver: FleetDriver, change: Partial<DriverBody> = {}): DriverBody {
   const { name_ar, name_en, phone, license_number, license_expires_on } = driver;
-  return { name_ar, name_en, phone, license_number, license_expires_on, ...change };
+  return {
+    name_ar,
+    name_en,
+    phone,
+    license_number: license_number ?? "",
+    license_expires_on: license_expires_on ?? "",
+    ...change,
+  };
 }
 
 const LINE_7_DRIVER = "drv_ln_07";

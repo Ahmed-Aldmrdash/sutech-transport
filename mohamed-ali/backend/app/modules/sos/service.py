@@ -299,7 +299,9 @@ async def _crews_trip(session: AsyncSession, *, trip_id: str, actor: Account) ->
     if trip is None:
         return False
     if actor.role == "supervisor":
-        return trip.supervisor_user_id == actor.id
+        from app.modules.operations.service import is_trip_supervisor
+
+        return is_trip_supervisor(trip, actor.id)
     driver_id = await session.scalar(select(Driver.id).where(Driver.user_id == actor.id).limit(1))
     return driver_id is not None and trip.driver_id == driver_id
 

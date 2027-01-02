@@ -421,12 +421,18 @@ async def _trip_or_404(session: AsyncSession, trip_id: uuid.UUID) -> Trip:
     return trip
 
 
+def is_trip_supervisor(trip: Trip, user_id: Any) -> bool:
+    """Any of the bus's supervisors (a bus can have several; the first is also in supervisor_user_id)."""
+    uid = str(user_id)
+    return str(trip.supervisor_user_id) == uid or uid in [str(x) for x in (trip.supervisor_user_ids or [])]
+
+
 async def _assert_crew_of_trip(session: AsyncSession, user: Account, trip: Trip) -> None:
     uid = as_uuid(user.id)
     me_driver = await session.scalar(select(Driver.id).where(Driver.user_id == uid))
     if user.role == "driver" and me_driver and me_driver == trip.driver_id:
         return
-    if user.role == "supervisor" and (trip.supervisor_user_id == uid or str(uid) in [str(x) for x in (trip.supervisor_user_ids or [])]):
+    if user.role == "supervisor" and is_trip_supervisor(trip, uid):
         return
     if user.role == "driver" and me_driver:
         relieved = await session.scalar(
@@ -645,12 +651,25 @@ async def start_trip(session: AsyncSession, user: Account, trip_id: uuid.UUID) -
         raise err(409, "TRIP_ALREADY_ENDED")
     if trip.status == TripStatus.in_progress:
         raise err(409, "TRIP_ALREADY_STARTED")
-    other = await session.scalar(
-        select(Trip.id).where(
-            Trip.service_date == trip.service_date,
-            Trip.status == TripStatus.in_progress,
-            or_(Trip.driver_id == trip.driver_id, Trip.supervisor_user_id == trip.supervisor_user_id),
+    # The same driver, or a supervisor of this bus, already on another running trip that day.
+    crew = [Trip.driver_id == trip.driver_id] if trip.driver_id else []
+    sups = {str(x) for x in (trip.supervisor_user_ids or [])}
+    if trip.supervisor_user_id:
+        sups.add(str(trip.supervisor_user_id))
+    for sup in sups:
+        crew.append(Trip.supervisor_user_ids.contains([sup]))
+        crew.append(Trip.supervisor_user_id == as_uuid(sup))
+    other = (
+        await session.scalar(
+            select(Trip.id).where(
+                Trip.id != trip.id,
+                Trip.service_date == trip.service_date,
+                Trip.status == TripStatus.in_progress,
+                or_(*crew),
+            )
         )
+        if crew
+        else None
     )
     if other:
         raise err(409, "OTHER_TRIP_IN_PROGRESS")

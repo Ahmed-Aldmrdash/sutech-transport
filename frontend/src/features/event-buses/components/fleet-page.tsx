@@ -191,10 +191,12 @@ function SpareDrivers({
               key: "license",
               header: t("license"),
               cell: (driver) =>
-                t("licenseValue", {
-                  number: driver.license_number,
-                  date: formatCalendarDate(driver.license_expires_on, locale),
-                }),
+                driver.license_number && driver.license_expires_on
+                  ? t("licenseValue", {
+                      number: driver.license_number,
+                      date: formatCalendarDate(driver.license_expires_on, locale),
+                    })
+                  : t("licenseMissing"),
             },
             ...(onEdit
               ? [

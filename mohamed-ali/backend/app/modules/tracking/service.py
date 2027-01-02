@@ -202,7 +202,7 @@ class OperationsSOSGateway:
         uid = ops_service.as_uuid(actor.id)
         me_driver = await session.scalar(select(Driver.id).where(Driver.user_id == uid))
         is_crew = (actor.role == "driver" and me_driver == trip.driver_id) or (
-            actor.role == "supervisor" and trip.supervisor_user_id == uid
+            actor.role == "supervisor" and ops_service.is_trip_supervisor(trip, uid)
         )
         if not is_crew:
             return None

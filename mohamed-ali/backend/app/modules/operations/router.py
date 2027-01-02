@@ -446,6 +446,7 @@ async def post_admin_assignment(
         bus_id=body.bus_id,
         driver_id=body.driver_id,
         supervisor_user_id=body.supervisor_user_id,
+        supervisor_user_ids=[str(body.supervisor_user_id)] if body.supervisor_user_id else [],
         starts_on=body.starts_on or cairo_today(),
     )
     session.add(a)

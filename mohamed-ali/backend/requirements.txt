@@ -12,4 +12,4 @@ arabic-reshaper>=3,<4
 python-bidi>=0.6,<1
 PyJWT
 tzdata
-cryptography>=42,<47
+cryptography>=49,<51
