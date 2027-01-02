@@ -41,3 +41,18 @@ def test_unknown_gps_device_has_no_fallback_key(monkeypatch, configured):
     monkeypatch.setenv("SUTECH_GPS_DEVICE_SECRETS", configured)
     monkeypatch.setenv("SUTECH_GPS_DEFAULT_SECRET", "shared-secret-that-must-be-ignored-000")
     assert tracking_service.get_gps_device_secret("bus-2") is None
+
+
+def test_production_sends_no_demo_code_without_sms(monkeypatch):
+    monkeypatch.setattr(auth_service.settings, "environment", "production")
+    monkeypatch.setattr(auth_service.settings, "demo_login", False)
+    monkeypatch.delenv("SUTECH_SMS_GATEWAY_URL", raising=False)
+    with pytest.raises(auth_service.HTTPException) as caught:
+        asyncio.run(auth_service.deliver_otp("01000000000", "123456"))
+    assert caught.value.detail["code"] == "SMS_NOT_CONFIGURED"
+
+
+def test_demo_login_test_deployment_returns_the_code(monkeypatch):
+    monkeypatch.setattr(auth_service.settings, "environment", "production")
+    monkeypatch.setattr(auth_service.settings, "demo_login", True)
+    assert asyncio.run(auth_service.deliver_otp("01000000000", "123456")) == "123456"

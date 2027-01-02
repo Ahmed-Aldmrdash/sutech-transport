@@ -73,6 +73,14 @@ function contentSecurityPolicy(): string {
     .join("; ");
 }
 
+/**
+ * A test deployment can serve the API from the page's own address: the browser then calls
+ * /api/v1/… on this site and Vercel forwards it to the FastAPI server named here. The session
+ * cookie (SameSite=Lax) then belongs to this site, even when the API is hosted elsewhere.
+ * Set NEXT_PUBLIC_API_BASE_URL to this site's own address with it.
+ */
+const apiProxyTarget = process.env.API_PROXY_TARGET?.replace(/\/$/, "");
+
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
@@ -83,6 +91,10 @@ const nextConfig: NextConfig = {
         as: "*.css",
       },
     },
+  },
+  async rewrites() {
+    if (!apiProxyTarget) return [];
+    return [{ source: "/api/v1/:path*", destination: `${apiProxyTarget}/api/v1/:path*` }];
   },
   async headers() {
     return [

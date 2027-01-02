@@ -1,0 +1,55 @@
+# SUWay shared TEST server (one Azure VM): PostgreSQL + backend & AI assistant + HTTPS.
+# The front end stays on Vercel and forwards /api/v1/* here (see docs/DEPLOY-TEST.md).
+# Secrets live in deploy/.env on the server only (made by setup-vm.sh). Never commit it.
+services:
+  db:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: sutech_transport
+      POSTGRES_USER: sutech
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set in deploy/.env}
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sutech -d sutech_transport"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  app:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file: .env
+    environment:
+      SUTECH_ENVIRONMENT: production
+      SUTECH_DATABASE_URL: postgresql+asyncpg://sutech:${POSTGRES_PASSWORD}@db:5432/sutech_transport
+      SUTECH_AI_SERVICE_URL: http://127.0.0.1:8001
+      PORT: "8000"
+    volumes:
+      - uploads:/app/backend/uploads
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on: [app]
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      API_DOMAIN: ${API_DOMAIN:?set in deploy/.env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  pgdata:
+  uploads:
+  caddy_data:
+  caddy_config:

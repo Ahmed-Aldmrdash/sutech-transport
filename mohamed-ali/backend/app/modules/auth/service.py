@@ -86,8 +86,8 @@ async def _post_sms(url: str, token: str, phone: str, message: str) -> None:
 
 
 async def deliver_otp(phone: str, code: str) -> str | None:
-    """Return a demo code only in development/test; production requires an SMS gateway."""
-    if settings.environment in {"development", "test"}:
+    """Return a demo code only in development/test or a demo-login test deployment; otherwise SMS."""
+    if settings.environment in {"development", "test"} or settings.demo_login:
         return code
     url = os.getenv("SUTECH_SMS_GATEWAY_URL", "")
     token = os.getenv("SUTECH_SMS_GATEWAY_TOKEN", "")

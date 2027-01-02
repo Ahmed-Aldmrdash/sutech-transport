@@ -18,6 +18,10 @@ class Settings(BaseSettings):
     api_v1_prefix: str = "/api/v1"
     ai_service_url: str = "http://127.0.0.1:8001"
     ai_internal_api_key: str = ""
+    # A shared test deployment with no SMS gateway yet: return the one-time code in the OTP
+    # response and allow the demo seed, while every other production rule stays on.
+    # Never for the real launch: anyone could sign in as anyone.
+    demo_login: bool = False
 
 
 @lru_cache

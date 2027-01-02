@@ -30,6 +30,11 @@ const configSchema = z
     devPages: z.boolean(),
     mapTileUrl: z.url().optional(),
     mapAttribution: z.string().optional(),
+    /**
+     * A shared test deployment with no SMS yet: show the one-time code the server returns on
+     * the sign-in page. Never for the real launch: anyone could then sign in as anyone.
+     */
+    demoLogin: z.boolean(),
   })
   .superRefine((config, ctx) => {
     if (config.apiMode === ApiMode.Live && IS_PRODUCTION_BUILD && !config.apiBaseUrl) {
@@ -89,7 +94,10 @@ export const appConfig: AppConfig = configSchema.parse({
   devPages: devPagesFromEnv(),
   mapTileUrl: process.env.NEXT_PUBLIC_MAP_TILE_URL || undefined,
   mapAttribution: process.env.NEXT_PUBLIC_MAP_ATTRIBUTION || undefined,
+  demoLogin: process.env.NEXT_PUBLIC_DEMO_LOGIN === "true",
 });
 
 export const isMockMode = appConfig.apiMode === ApiMode.Mock;
 export const areDevPagesOn = appConfig.devPages;
+/** The sign-in page shows the server's demo code: always in the mock, in live mode only when asked. */
+export const showsDemoCode = isMockMode || appConfig.demoLogin;
