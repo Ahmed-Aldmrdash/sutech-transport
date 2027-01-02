@@ -59,6 +59,8 @@ export const userSchema = z.object({
   level: z.number().int().nullable().optional(),
   guardian_name: z.string().nullable().optional(),
   guardian_name_ar: z.string().nullable().optional(),
+  /** A student's linked guardian account's phone, to fill the forms that ask for it. */
+  guardian_phone: z.string().nullable().optional(),
   masked_phone: z.string().nullable().optional(),
   /** The user's own registered mobile, to prefill their own forms. Never another person's. */
   phone: z.string().nullable().optional(),

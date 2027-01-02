@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.operations.models import Bus, BusEventRequest, EventRequestStatus, Line, BusLivePosition
+from app.modules.operations.models import Bus, BusEventRequest, EventRequestStatus, Line, BusLivePosition, Trip, TripStatus
 from app.modules.sos.models import SOSReport
 from app.modules.subscriptions.router import Request, RequestKind, RequestStatus, Violation
 from app.db.session import get_db_session
@@ -78,7 +78,9 @@ def get_overview_provider(session: AsyncSession = Depends(get_db_session)) -> Ov
             select(func.count(SOSReport.id)).where(SOSReport.status == "open")
         ) or 0)
         pending = Request.status.in_([RequestStatus.submitted, RequestStatus.in_review])
-        requests_new = int(await session.scalar(select(func.count(Request.id)).where(pending)) or 0)
+        requests_new = int(await session.scalar(select(func.count(Request.id)).where(
+            pending, Request.kind != RequestKind.complaint
+        )) or 0)
         complaints_new = int(await session.scalar(select(func.count(Request.id)).where(
             pending, Request.kind == RequestKind.complaint
         )) or 0)
@@ -86,9 +88,10 @@ def get_overview_provider(session: AsyncSession = Depends(get_db_session)) -> Ov
             BusEventRequest.status == EventRequestStatus.waiting_company
         )) or 0)
         gps_cutoff = datetime.now(timezone.utc) - timedelta(minutes=5)
-        gps_offline = int(await session.scalar(select(func.count(Bus.id)).outerjoin(
-            BusLivePosition, BusLivePosition.bus_id == Bus.id
-        ).where(Bus.is_active.is_(True), or_(
+        # Only buses out on a trip right now can be "offline": a parked bus sends nothing by design.
+        gps_offline = int(await session.scalar(select(func.count(func.distinct(Trip.bus_id))).outerjoin(
+            BusLivePosition, BusLivePosition.bus_id == Trip.bus_id
+        ).where(Trip.status == TripStatus.in_progress, or_(
             BusLivePosition.bus_id.is_(None), BusLivePosition.recorded_at < gps_cutoff
         ))) or 0)
         return OfficeQueues(

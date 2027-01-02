@@ -39,8 +39,11 @@ test.describe("student", () => {
 
     await page.getByLabel("Reference number").fill("NBE-55512345");
     // Paid today: a receipt can't be older than the seat it pays for.
-    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo" }).format(new Date());
-    await page.getByLabel("Payment date").fill(today);
+    await page.getByLabel("Payment date").click();
+    await page
+      .getByRole("dialog", { name: "Payment date" })
+      .getByRole("button", { name: "Today" })
+      .click();
     await page.getByLabel("Account holder or depositor").fill("Tamer Nour");
     await page.locator("input[type=file]").setInputFiles(RECEIPT);
     await page.getByRole("button", { name: "Send receipt" }).click();

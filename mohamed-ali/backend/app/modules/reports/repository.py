@@ -22,6 +22,12 @@ from app.modules.reports.schema_map import (
 from app.modules.reports.schemas import AuditArea, ReportFormat, ReportType
 
 
+FINANCE_INT_KEYS = (
+    "subscribers", "paid_count", "collected", "pending_review", "not_paid",
+    "refunds_requested", "refunds_approved", "refunds_rejected", "refunded",
+)
+
+
 class ReportsRepository:
     """
     طبقة الوصول لقاعدة البيانات لموديول التقارير وسجل الرقابة:
@@ -66,7 +72,7 @@ class ReportsRepository:
             LEFT JOIN stops st ON st.id = sub.stop_id
             WHERE sub.status = 'active'
               AND (CAST(:line AS text) IS NULL OR l.code = CAST(:line AS text))
-            ORDER BY l.code ASC, st.stop_order ASC NULLS LAST, u.{STUDENT_IDENTIFIER} ASC
+            ORDER BY (substring(l.code from '^[0-9]+'))::int NULLS LAST, l.code, st.stop_order ASC NULLS LAST, u.{STUDENT_IDENTIFIER} ASC
         """)
         result = await self.session.execute(stmt, {"line": line})
         return [dict(row) for row in result.mappings().all()]
@@ -153,7 +159,7 @@ class ReportsRepository:
             WHERE t.service_date BETWEEN :from_date AND :to_date
               AND (CAST(:line AS text) IS NULL OR l.code = CAST(:line AS text))
             GROUP BY t.service_date, l.code, {name_col}
-            ORDER BY t.service_date DESC, l.code ASC
+            ORDER BY t.service_date DESC, (substring(l.code from '^[0-9]+'))::int NULLS LAST, l.code
         """)
         result = await self.session.execute(
             stmt,
@@ -227,8 +233,9 @@ class ReportsRepository:
             LEFT JOIN bus_capacity bc ON bc.line_id = l.id
             LEFT JOIN active_subs s ON s.line_id = l.id
             LEFT JOIN avg_daily a ON a.line_id = l.id
-            WHERE (CAST(:line AS text) IS NULL OR l.code = CAST(:line AS text))
-            ORDER BY l.code ASC
+            WHERE l.is_active
+              AND (CAST(:line AS text) IS NULL OR l.code = CAST(:line AS text))
+            ORDER BY (substring(l.code from '^[0-9]+'))::int NULLS LAST, l.code
         """)
         result = await self.session.execute(
             stmt,
@@ -325,15 +332,19 @@ class ReportsRepository:
                     AND ({ts} AT TIME ZONE 'Africa/Cairo')::date BETWEEN :from_date AND :to_date)
                   AS refunded
             FROM lines l
-            WHERE (CAST(:line AS text) IS NULL OR l.code = CAST(:line AS text))
-            ORDER BY l.code ASC
+            WHERE (l.is_active OR EXISTS (SELECT 1 FROM subscriptions s WHERE s.line_id = l.id))
+              AND (CAST(:line AS text) IS NULL OR l.code = CAST(:line AS text))
+            ORDER BY (substring(l.code from '^[0-9]+'))::int NULLS LAST, l.code
         """)
         result = await self.session.execute(
             stmt, {"line": line, "from_date": from_date, "to_date": to_date, "staff_roles": list(pol.finance_staff_roles)}
         )
         rows = [dict(row) for row in result.mappings().all()]
         for row in rows:
-            row["net"] = int(row["collected"]) - int(row["refunded"])
+            # SUM() comes back as Decimal: send whole piasters, never "6.00E+6".
+            for key in FINANCE_INT_KEYS:
+                row[key] = int(row.get(key) or 0)
+            row["net"] = row["collected"] - row["refunded"]
         return rows
 
     async def create_report_export(

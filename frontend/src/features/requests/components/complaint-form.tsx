@@ -6,7 +6,8 @@ import { type FormEvent } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody } from "@/components/ui/card";
-import { TextAreaField, TextField } from "@/components/ui/input";
+import { DateField } from "@/components/ui/date-field";
+import { TextAreaField } from "@/components/ui/input";
 import { SelectField } from "@/components/ui/select-field";
 import { Tone } from "@/components/ui/tone";
 import { useToast } from "@/components/ui/toast";
@@ -128,14 +129,15 @@ export function ComplaintForm({
               value={values.lineId}
               onChange={(event) => update("lineId", event.target.value)}
             />
-            <TextField
-              type="date"
+            <DateField
+              noWeekends
               label={tForm("complaint.happenedOn")}
               required
+              min={subscription.term.starts_on}
               max={today}
               error={fieldError("happenedOn")}
               value={values.happenedOn}
-              onChange={(event) => update("happenedOn", event.target.value)}
+              onChange={(value) => update("happenedOn", value)}
             />
           </div>
           <TextAreaField

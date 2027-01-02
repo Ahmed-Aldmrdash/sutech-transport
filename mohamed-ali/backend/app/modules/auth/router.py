@@ -22,6 +22,7 @@ from app.modules.auth.schemas import (
     UserResponse,
 )
 from app.modules.auth.service import (
+    with_guardian,
     SESSION_COOKIE,
     account_user,
     login as authenticate,
@@ -82,5 +83,8 @@ async def logout(
 
 
 @profile_router.get("/me", response_model=UserResponse, operation_id="auth.getMe")
-async def get_me(account: Annotated[Account, Depends(get_current_account)]) -> dict[str, object]:
-    return account_user(account)
+async def get_me(
+    account: Annotated[Account, Depends(get_current_account)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+) -> dict[str, object]:
+    return await with_guardian(session, account_user(account))

@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Radio } from "@/components/ui/choice";
 import { TextField } from "@/components/ui/input";
+import { DateField } from "@/components/ui/date-field";
 import { Tone } from "@/components/ui/tone";
 import { useToast } from "@/components/ui/toast";
 import type { Subscription } from "@/features/subscriptions/schema";
@@ -129,15 +130,14 @@ export function ReceiptForm({ subscription, instructions, onSent }: ReceiptFormP
               value={values.amount}
               onChange={(event) => update("amount", event.target.value)}
             />
-            <TextField
+            <DateField
               label={t("paidOn")}
               error={fieldError("paidOn")}
               required
-              type="date"
               min={todayInCairo(new Date(subscription.reserved_at))}
               max={today}
               value={values.paidOn}
-              onChange={(event) => update("paidOn", event.target.value)}
+              onChange={(value) => update("paidOn", value)}
             />
             <TextField
               label={t("payer")}

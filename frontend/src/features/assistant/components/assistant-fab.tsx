@@ -9,6 +9,7 @@ import { EMERGENCY_CONTACTS } from "@/features/sos/contacts";
 import { cn } from "@/lib/cn";
 import { RobotAvatar } from "./robot-avatar";
 import { formatPhone } from "@/lib/format";
+import { ApiError } from "@/lib/api/errors";
 import { askAssistant } from "../api";
 import {
   ASSISTANT_HISTORY_TURNS,
@@ -16,6 +17,8 @@ import {
   AssistantRole,
   type AssistantAnswer,
 } from "../schema";
+
+const HTTP_STATUS_TOO_MANY = 429;
 
 interface Message {
   id: number;
@@ -71,10 +74,15 @@ export function AssistantFab() {
     setDraft("");
     setIsSending(true);
     let reply: AssistantAnswer | null = null;
+    let errorKey: "error" | "unavailable" | "rateLimited" = "error";
     try {
       reply = await askAssistant({ question: text, history });
-    } catch {
+    } catch (error) {
       reply = null;
+      // The server answered, so the connection is fine: say what it said instead.
+      if (error instanceof ApiError && !error.isNetworkError) {
+        errorKey = error.status === HTTP_STATUS_TOO_MANY ? "rateLimited" : "unavailable";
+      }
     }
     setIsSending(false);
     setMessages((list) => [
@@ -87,7 +95,7 @@ export function AssistantFab() {
             sources: reply.sources,
             needsOffice: reply.needs_office,
           }
-        : { id: nextId.current++, role: AssistantRole.Assistant, text: t("error"), failed: true },
+        : { id: nextId.current++, role: AssistantRole.Assistant, text: t(errorKey), failed: true },
     ]);
   }
 
@@ -115,7 +123,7 @@ export function AssistantFab() {
           <header className="flex items-center gap-3 bg-brand px-4 py-3 text-on-brand">
             <RobotAvatar className="size-7" />
             <div className="min-w-0 flex-1">
-              <h2 className="text-body font-bold">{t("title")}</h2>
+              <h2 className="text-body font-bold text-on-brand">{t("title")}</h2>
               <p className="text-caption opacity-90">{t("subtitle")}</p>
             </div>
             <IconButton
@@ -227,6 +235,7 @@ export function AssistantFab() {
         aria-label={open ? t("close") : t("open")}
         title={open ? t("close") : t("open")}
         onClick={() => (open ? close() : setOpen(true))}
+        id="assistant-fab"
         className={cn(
           "fixed end-4 z-sheet inline-flex size-14 items-center justify-center rounded-full bg-brand text-on-brand shadow-lg focus-ring transition-transform hover:scale-105 motion-reduce:transition-none",
           "bottom-[calc(var(--sut-nav-height)+env(safe-area-inset-bottom)+1rem)] desktop:end-6 desktop:bottom-6",

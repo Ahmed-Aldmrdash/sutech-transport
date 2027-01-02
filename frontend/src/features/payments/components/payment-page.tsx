@@ -74,9 +74,16 @@ export function PaymentPage() {
     );
   }
 
+  const paidHeader =
+    subscription.status === SubscriptionStatus.Active ? (
+      <PageHeader title={t("nav.items.payment")} description={t("student.payment.leadPaid")} />
+    ) : (
+      header
+    );
+
   return (
     <div className="flex flex-col gap-6">
-      {header}
+      {paidHeader}
       <AmountDue subscription={subscription} onHoldEnded={data.refresh} />
       <StatusAlert subscription={subscription} />
       {subscription.status === SubscriptionStatus.Reserved ? (

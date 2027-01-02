@@ -44,7 +44,12 @@ export function DigitalCard({ card, isRefreshing, onRefresh }: DigitalCardProps)
     >
       <header className="relative isolate flex items-center justify-between gap-3 overflow-hidden bg-brand px-5 py-4 text-white dark:bg-brand-soft">
         <BrandPattern className="-z-10" tone="onBrand" />
-        <Logo name={tApp("shortName")} tagline={t("card.university")} variant="white" />
+        <Logo
+          name={tApp("shortName")}
+          tagline={t("card.university")}
+          variant="white"
+          taglineClassName="whitespace-normal [overflow:visible] [text-overflow:clip] leading-snug"
+        />
         <span className="shrink-0 rounded-pill bg-white/15 px-3 py-1 text-caption font-bold">
           {t("card.pass")}
         </span>

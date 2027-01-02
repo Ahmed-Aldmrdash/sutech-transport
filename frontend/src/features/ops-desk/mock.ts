@@ -188,10 +188,18 @@ registerMock(getOpsLineEndpoint, ({ params }, { token, language }) => {
 // ---------------------------------------------------------------------------------------------
 // Attendance
 
+const ATTENDANCE_DAYS_AHEAD = 7;
+
 registerMock(getLineAttendanceEndpoint, ({ query }, { token, language }) => {
   requireMockOffice(token, TRANSPORT);
   const now = Date.now();
-  const date = dayOf(query.date, now);
+  // Like the server: the coming week too, so the office sees who already said they won't ride.
+  const date =
+    query.date &&
+    query.date > dateOf(now) &&
+    query.date <= addDays(dateOf(now), ATTENDANCE_DAYS_AHEAD)
+      ? query.date
+      : dayOf(query.date, now);
   const line = requireLine(query.line_id);
   const summary = toLineSummary(line, language);
   if (!isMockServiceDay(date, weekdayOf(date))) {

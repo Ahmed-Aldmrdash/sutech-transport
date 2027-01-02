@@ -5,11 +5,12 @@ from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo
 from fastapi import APIRouter, Depends, Header, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, or_, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.db.session import get_db_session
 from app.common.audit import write_audit
+from app.common.i18n import person_name, request_lang
 from app.modules.auth.dependencies import get_current_account, require_operation, require_roles, require_same_origin
 from app.modules.auth.models import Account
 from app.modules.auth.service import normalize_identifier
@@ -192,6 +193,11 @@ async def admin_event_cancel(event_id: UUID, body: EventCancel, session: AsyncSe
     if window:
         window.is_open = False
         window.closed_reason = "event_cancelled"
+    registered = (await session.scalars(select(EventStudentRegistration.student_id).where(
+        EventStudentRegistration.event_id == row.id))).all()
+    for student_id in registered:
+        await _notify(session, student_id, "event_registration", "أُلغيت فعالية",
+                      f"أُلغيت حافلات «{row.title}»: {body.reason}", "events")
     await write_audit(session,actor_id=actor.id,action="event_cancelled",area="events",target=str(row.id),detail=body.reason)
     await session.commit(); await session.refresh(row)
     return await _event_out(session, row)
@@ -211,10 +217,10 @@ async def _discipline(session: AsyncSession, student_id: UUID) -> dict:
     in_force = [r for r in rows if r.lifted_at is None and r.starts_on <= today and (r.ends_on is None or r.ends_on >= today)]
     standing = "banned" if any(r.action == "ban" for r in in_force) else "suspended" if any(r.action == "suspension" for r in in_force) else "warned" if any(r.action == "warning" for r in in_force) else "good"
     suspended_until = max((r.ends_on for r in in_force if r.action == "suspension" and r.ends_on), default=None)
-    return {"standing": standing, "warnings": sum(1 for r in rows if r.action == "warning"),
+    return {"standing": standing, "warnings": sum(1 for r in rows if r.action == "warning" and r.lifted_at is None),
         "suspended_until": suspended_until, "records": [{
             "record_id": str(r.id), "action": r.action, "reason": r.reason, "starts_on": r.starts_on,
-            "ends_on": r.ends_on, "in_force": r in in_force, "by_name": (await _account(session, r.created_by)).name,
+            "ends_on": r.ends_on, "in_force": r in in_force, "by_name": person_name(*(lambda a: (a.name, a.name_ar))(await _account(session, r.created_by))),
             "created_at": r.created_at, "lifted_at": r.lifted_at,
             "lifted_by_name": (await _account(session, r.lifted_by)).name if r.lifted_by else None,
             "lift_note": r.lift_note,
@@ -298,13 +304,13 @@ async def students_list(q: str | None = None, line_id: UUID | None = None,
             line=await session.get(Line,subscription.line_id)
             stop=await session.get(Stop,subscription.stop_id)
             if line:
-                line_out={"line_id":str(line.id),"code":line.code,"name":line.ar_name}
-            stop_name=stop.ar_name if stop else None
+                line_out={"line_id":str(line.id),"code":line.code,"name":line.en_name if request_lang()=="en" and line.en_name else line.ar_name}
+            stop_name=(stop.en_name if request_lang()=="en" and stop.en_name else stop.ar_name) if stop else None
         standing_value=(await _discipline(session,account.id))["standing"]
         if standing and standing != standing_value:
             continue
         items.append({"student_id":str(account.id),"rider_type":account.role,"identifier":account.identifier,
-            "name":account.name,"line":line_out,"stop_name":stop_name,
+            "name":person_name(account.name,account.name_ar),"line":line_out,"stop_name":stop_name,
             "subscription_status":subscription.status.value,"standing":standing_value})
     total=len(items)
     items=items[(page-1)*page_size:page*page_size]
@@ -371,18 +377,23 @@ async def announcement_create(body: AnnouncementCreate, session: AsyncSession=De
     row=Announcement(kind=body.kind,line_id=body.line_id,title_ar=body.title_ar,title_en=body.title_en,
         body_ar=body.body_ar,body_en=body.body_en,published_by=actor.id)
     session.add(row); await session.flush()
-    audience=list((await session.scalars(select(Account).where(Account.is_active.is_(True)))).all())
-    for a in audience:
-        if body.line_id:
-            from app.modules.operations.models import TripRider
-            has_line=await session.scalar(select(TripRider.id).where(TripRider.student_id==a.id).limit(1))
-            if a.role=="student" and not has_line: continue
-        await _notify(session,a.id,"announcement",body.title_ar if lang.startswith("ar") else body.title_en,
-            body.body_ar if lang.startswith("ar") else body.body_en,"announcements",str(row.id))
+    # Riders hear it (only the line's riders when it names a line), and so do their guardians.
+    riders_q = select(Subscription.user_id).join(Account, Account.id == Subscription.user_id).where(
+        Subscription.status == "active", Account.is_active.is_(True), Account.role.in_(["student", "employee"]))
+    if body.line_id:
+        riders_q = riders_q.where(Subscription.line_id == body.line_id)
+    riders = set((await session.scalars(riders_q.distinct())).all())
+    guardians = set()
+    for rider in riders:
+        guardians.update((await session.execute(
+            text("SELECT guardian_account_id FROM guardian_student_links WHERE student_account_id = :s"), {"s": str(rider)}
+        )).scalars().all())
+    for account_id in riders | guardians:
+        await _notify(session,account_id,"announcement",body.title_ar,body.body_ar,"announcements",str(row.id))
     await write_audit(session,actor_id=actor.id,action="announcement_published",area="announcements",target=str(row.id),detail=row.kind)
     await session.commit()
     return {"announcement_id":str(row.id),"kind":row.kind,"title":row.title_ar if lang.startswith("ar") else row.title_en,
-        "body":row.body_ar if lang.startswith("ar") else row.body_en,"line":None,"published_at":row.published_at}
+        "body":row.body_ar if lang.startswith("ar") else row.body_en,"line":await _announcement_line(session,row.line_id,lang),"published_at":row.published_at}
 
 @router.get("/announcements", operation_id="announcements.list")
 async def announcements_list(kind: str | None = None,page: int=Query(1,ge=1),page_size:int=Query(20,ge=1,le=100),
@@ -390,10 +401,24 @@ async def announcements_list(kind: str | None = None,page: int=Query(1,ge=1),pag
                             lang:str=Header(default="en",alias="Accept-Language")):
     stmt=select(Announcement).where(Announcement.is_active.is_(True))
     if kind: stmt=stmt.where(Announcement.kind==kind)
+    if actor.role in ("student","employee"):
+        # A rider sees the notices for everyone and the ones for their own line.
+        my_lines=select(Subscription.line_id).where(Subscription.user_id==actor.id,Subscription.status=="active")
+        stmt=stmt.where(or_(Announcement.line_id.is_(None),Announcement.line_id.in_(my_lines)))
+    total=await session.scalar(select(func.count()).select_from(stmt.subquery()))
     rows=list((await session.scalars(stmt.order_by(Announcement.published_at.desc()).offset((page-1)*page_size).limit(page_size))).all())
-    total=await session.scalar(select(func.count()).select_from(Announcement).where(Announcement.is_active.is_(True)))
     return {"items":[{"announcement_id":str(r.id),"kind":r.kind,"title":r.title_ar if lang.startswith("ar") else r.title_en,
-        "body":r.body_ar if lang.startswith("ar") else r.body_en,"line":None,"published_at":r.published_at} for r in rows],"total":total or 0}
+        "body":r.body_ar if lang.startswith("ar") else r.body_en,"line":await _announcement_line(session,r.line_id,lang),"published_at":r.published_at} for r in rows],"total":total or 0}
+
+
+async def _announcement_line(session: AsyncSession, line_id: UUID | None, lang: str) -> dict | None:
+    if not line_id:
+        return None
+    line = await session.get(Line, line_id)
+    if not line:
+        return None
+    return {"line_id": str(line.id), "code": line.code,
+            "name": line.en_name if lang.startswith("en") and line.en_name else line.ar_name}
 
 @router.get("/notifications", operation_id="notifications.list")
 async def notifications_list(page:int=Query(1,ge=1),page_size:int=Query(20,ge=1,le=100),
@@ -461,6 +486,13 @@ async def open_event_registration(event_id:UUID,body:EventRegistrationOpen,sessi
         fail(409,"REGISTRATION_ALREADY_OPEN","Registration is already open")
     if win: win.opens_at=now;win.closes_at=body.closes_at;win.places=body.places;win.is_open=True;win.closed_reason=None
     else: session.add(EventRegistrationWindow(event_id=event_id,opens_at=now,closes_at=body.closes_at,places=body.places,is_open=True))
+    # Every student with a seat this term hears that registration opened (the events page promises it).
+    riders = (await session.scalars(select(Subscription.user_id).join(Account, Account.id == Subscription.user_id).where(
+        Subscription.status == "active", Account.role == "student", Account.is_active.is_(True)).distinct())).all()
+    closes = body.closes_at.astimezone(ZoneInfo("Africa/Cairo")).strftime("%d/%m/%Y %H:%M")
+    for student_id in riders:
+        await _notify(session, student_id, "event_registration", "فُتح التسجيل في فعالية",
+                      f"فتح مكتب النقل التسجيل لحافلات «{event.title}». يُغلق التسجيل {closes}.", "events")
     await session.commit(); return await event_registration_view(session,event_id,actor)
 
 def _hhmm(value: time | None) -> str | None:

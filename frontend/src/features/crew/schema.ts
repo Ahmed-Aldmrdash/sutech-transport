@@ -110,6 +110,8 @@ export const CrewErrorCode = {
   /** Not an active subscriber of this line. */
   NotOnThisTrip: "NOT_ON_THIS_TRIP",
   AlreadyBoarded: "ALREADY_BOARDED",
+  /** Got off mid-trip already: can't board the same trip again. */
+  AlreadyCheckedOut: "ALREADY_CHECKED_OUT",
   /** A check-out for someone who isn't on board. */
   NotOnBoard: "NOT_ON_BOARD",
   /** A check-out needs a reason. */

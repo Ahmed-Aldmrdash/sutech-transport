@@ -65,6 +65,9 @@ def frontend_audit_action(action: str, detail: object = None) -> str | None:
     action = _AUDIT_ACTION_ALIASES.get(action, action)
     return action if action in FRONTEND_AUDIT_ACTIONS else None
 
+AUDIT_SCAN_LIMIT = 20_000
+
+
 class ReportsDomainError(Exception):
     """خطأ قياسي لموديول التقارير يطابق عقد {"code": "UPPER_SNAKE_CASE", "message": "..."}."""
 
@@ -94,9 +97,9 @@ ROLE_REPORT_PERMISSIONS: dict[str, set[ReportType]] = {
 
 # تسميات خلايا تقرير المدفوعات حسب لغة الطلب (frontend/src/features/reports/mock.ts).
 PAYMENT_STATUS_LABELS: dict[str, tuple[str, str]] = {
-    "pending_review": ("مستني المراجعة", "Waiting for review"),
-    "approved": ("اتقبل", "Approved"),
-    "rejected": ("اترفض", "Rejected"),
+    "pending_review": ("قيد المراجعة", "Waiting for review"),
+    "approved": ("مقبول", "Approved"),
+    "rejected": ("مرفوض", "Rejected"),
 }
 PAYMENT_METHOD_LABELS: dict[str, tuple[str, str]] = {
     "bank_deposit": ("إيداع بنكي", "Bank deposit"),
@@ -170,7 +173,7 @@ class ReportsService:
                 "finance_summary",
                 "الملخص المالي",
                 "Finance summary",
-                "لكل خط: اللي اتحصّل، اللي لسه مدفعش، والاستردادات في الفترة، مع الإجمالي والصافي.",
+                "لكل خط: المبالغ المحصلة، والحجوزات غير المدفوعة، والاستردادات في الفترة، مع الإجمالي والصافي.",
                 "Per line: collected, not paid yet and refunds in the period, with totals and net.",
                 True,
             ),
@@ -424,12 +427,21 @@ class ReportsService:
                 message="Only super_admin can access the audit log.",
             )
 
-        raw_items, total = await self.repo.list_audit_logs(
+        # Rows the page can't show (internal actions) are dropped before paging, so every page
+        # has page_size rows and `total` matches what the pages hold.
+        raw_items, _ = await self.repo.list_audit_logs(
             area=params.area,
             q=params.q,
-            page=params.page,
-            page_size=params.page_size,
+            page=1,
+            page_size=AUDIT_SCAN_LIMIT,
         )
+        shown = [
+            row for row in raw_items
+            if frontend_audit_action(row["action"], (row.get("changes") or {}).get("detail")) is not None
+        ]
+        total = len(shown)
+        start = (params.page - 1) * params.page_size
+        raw_items = shown[start:start + params.page_size]
 
         items: list[AuditLogItemResponse] = []
         for row in raw_items:
@@ -543,7 +555,7 @@ class ReportsService:
                 ReportColumnSchema(key="student_id", label="الرقم الجامعي" if is_ar else "Student ID", kind="text"),
                 ReportColumnSchema(key="student_name", label="الاسم" if is_ar else "Student Name", kind="text"),
                 ReportColumnSchema(key="stop_name", label="المحطة" if is_ar else "Stop", kind="text"),
-                ReportColumnSchema(key="pickup_time", label="ميعاد الركوب" if is_ar else "Pickup Time", kind="time"),
+                ReportColumnSchema(key="pickup_time", label="موعد الركوب" if is_ar else "Pickup Time", kind="time"),
             ]
         if report_type == "payments":
             return [
@@ -563,9 +575,9 @@ class ReportsService:
                 ReportColumnSchema(key="line_code", label="الخط" if is_ar else "Line", kind="text"),
                 ReportColumnSchema(key="line_name", label="اسم الخط" if is_ar else "Line Name", kind="text"),
                 ReportColumnSchema(key="subscribed_count", label="المشتركين" if is_ar else "Subscribed", kind="number"),
-                ReportColumnSchema(key="rode_count", label="ركبوا" if is_ar else "Rode", kind="number"),
-                ReportColumnSchema(key="not_going_count", label="مش رايحين" if is_ar else "Not Going", kind="number"),
-                ReportColumnSchema(key="absent_count", label="غابوا" if is_ar else "Absent", kind="number"),
+                ReportColumnSchema(key="rode_count", label="ركبوا الحافلة" if is_ar else "Rode", kind="number"),
+                ReportColumnSchema(key="not_going_count", label="لن يذهبوا" if is_ar else "Not Going", kind="number"),
+                ReportColumnSchema(key="absent_count", label="الغياب" if is_ar else "Absent", kind="number"),
                 ReportColumnSchema(key="attendance_rate", label="نسبة الحضور %" if is_ar else "Attendance %", kind="percent"),
             ]
         if report_type == "finance_summary":
@@ -574,21 +586,21 @@ class ReportsService:
                 ReportColumnSchema(key="line_name", label="اسم الخط" if is_ar else "Line name", kind="text"),
                 ReportColumnSchema(key="subscribers", label="المشتركين" if is_ar else "Subscribers", kind="number"),
                 ReportColumnSchema(key="paid_count", label="دفعوا" if is_ar else "Paid", kind="number"),
-                ReportColumnSchema(key="collected", label="اللي اتحصّل" if is_ar else "Collected", kind="money"),
-                ReportColumnSchema(key="pending_review", label="مستني المراجعة" if is_ar else "Waiting for review", kind="number"),
-                ReportColumnSchema(key="not_paid", label="حاجزين ومدفعوش" if is_ar else "Booked, not paid", kind="number"),
-                ReportColumnSchema(key="refunds_requested", label="استردادات اتطلبت" if is_ar else "Refunds asked", kind="number"),
-                ReportColumnSchema(key="refunds_approved", label="اتوافق عليها" if is_ar else "Refunds approved", kind="number"),
-                ReportColumnSchema(key="refunds_rejected", label="اترفضت" if is_ar else "Refunds rejected", kind="number"),
+                ReportColumnSchema(key="collected", label="المبالغ المحصلة" if is_ar else "Collected", kind="money"),
+                ReportColumnSchema(key="pending_review", label="قيد المراجعة" if is_ar else "Waiting for review", kind="number"),
+                ReportColumnSchema(key="not_paid", label="حجوزات غير مدفوعة" if is_ar else "Booked, not paid", kind="number"),
+                ReportColumnSchema(key="refunds_requested", label="طلبات الاسترداد" if is_ar else "Refunds asked", kind="number"),
+                ReportColumnSchema(key="refunds_approved", label="استردادات مقبولة" if is_ar else "Refunds approved", kind="number"),
+                ReportColumnSchema(key="refunds_rejected", label="استردادات مرفوضة" if is_ar else "Refunds rejected", kind="number"),
                 ReportColumnSchema(key="refunded", label="المسترد" if is_ar else "Refunded", kind="money"),
                 ReportColumnSchema(key="net", label="الصافي" if is_ar else "Net", kind="money"),
             ]
         return [
             ReportColumnSchema(key="line_code", label="الخط" if is_ar else "Line", kind="text"),
             ReportColumnSchema(key="line_name", label="اسم الخط" if is_ar else "Line Name", kind="text"),
-            ReportColumnSchema(key="seats_total", label="الكراسي" if is_ar else "Total Seats", kind="number"),
+            ReportColumnSchema(key="seats_total", label="المقاعد" if is_ar else "Total Seats", kind="number"),
             ReportColumnSchema(key="subscribed_count", label="المشتركين" if is_ar else "Subscribed", kind="number"),
-            ReportColumnSchema(key="empty_seats", label="الكراسي الفاضية" if is_ar else "Empty Seats", kind="number"),
+            ReportColumnSchema(key="empty_seats", label="المقاعد الفارغة" if is_ar else "Empty Seats", kind="number"),
             ReportColumnSchema(key="avg_daily_riders", label="متوسط الركاب/يوم" if is_ar else "Avg Daily Riders", kind="number"),
             ReportColumnSchema(key="occupancy_rate", label="نسبة الإشغال %" if is_ar else "Occupancy %", kind="percent"),
         ]
@@ -681,16 +693,16 @@ class ReportsService:
             return [
                 ReportSummaryItem(label="إجمالي الركاب" if is_ar else "Total Rode", value=count(total_rode)),
                 ReportSummaryItem(label="إجمالي الغياب" if is_ar else "Total Absent", value=count(total_absent)),
-                ReportSummaryItem(label="مش رايحين" if is_ar else "Not Going", value=count(total_not_going)),
+                ReportSummaryItem(label="لن يذهبوا" if is_ar else "Not Going", value=count(total_not_going)),
             ]
 
         if report_type == "finance_summary":
             total = rows[-1] if rows else {}
             return [
-                ReportSummaryItem(label="اللي اتحصّل" if is_ar else "Collected", value=money(int(total.get("collected") or 0))),
+                ReportSummaryItem(label="المبالغ المحصلة" if is_ar else "Collected", value=money(int(total.get("collected") or 0))),
                 ReportSummaryItem(label="المسترد" if is_ar else "Refunded", value=money(int(total.get("refunded") or 0))),
                 ReportSummaryItem(label="الصافي" if is_ar else "Net", value=money(int(total.get("net") or 0))),
-                ReportSummaryItem(label="حاجزين ومدفعوش" if is_ar else "Booked, not paid", value=count(int(total.get("not_paid") or 0))),
+                ReportSummaryItem(label="حجوزات غير مدفوعة" if is_ar else "Booked, not paid", value=count(int(total.get("not_paid") or 0))),
             ]
 
         total_seats = sum(int(r.get("seats_total") or 0) for r in rows)

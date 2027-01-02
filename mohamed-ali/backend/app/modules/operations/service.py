@@ -14,6 +14,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.common.i18n import person_name
 from app.modules.auth.models import Account
 from app.modules.operations.models import (
     Absence,
@@ -144,6 +145,28 @@ async def notify_guardians(session: AsyncSession, student_id: uuid.UUID, kind: s
         ))
 
 
+def add_notification(
+    session: AsyncSession, account_id: Any, kind: str, title: str, body: str,
+    target: Optional[str] = None, target_id: Optional[str] = None,
+) -> None:
+    """Queue one in-app notification (saved with the caller's commit)."""
+    if not account_id:
+        return
+    from app.modules.community.models import Notification
+
+    session.add(Notification(account_id=account_id, kind=kind, title=title[:200], body=body[:1000],
+                             link_target=target, link_id=target_id))
+
+
+async def guardians_of(session: AsyncSession, student_id: uuid.UUID) -> list[Any]:
+    return list((
+        await session.execute(
+            text("SELECT guardian_account_id FROM guardian_student_links WHERE student_account_id = :s"),
+            {"s": str(student_id)},
+        )
+    ).scalars().all())
+
+
 def record_audit(actor_id: uuid.UUID, action: str, area: str, target: str, detail: str = "") -> None:
     log.info("audit actor=%s action=%s area=%s target=%s detail=%s", actor_id, action, area, target, detail)
 
@@ -235,7 +258,7 @@ async def student_by_identifier(session: AsyncSession, identifier: str) -> Optio
 
 async def student_display(session: AsyncSession, student_id: uuid.UUID) -> tuple[str, str]:
     acc = await session.scalar(select(Account).where(Account.id == str(student_id)).limit(1))
-    return (acc.name, acc.identifier) if acc else ("", "")
+    return (person_name(acc.name, acc.name_ar), acc.identifier) if acc else ("", "")
 
 
 async def has_open_sos(session: AsyncSession, trip_id: uuid.UUID) -> bool:
@@ -290,9 +313,9 @@ async def _get_line(session: AsyncSession, line_id: uuid.UUID) -> Line:
 
 
 async def list_lines(session: AsyncSession, lang: str) -> list[dict[str, Any]]:
-    lines = (
-        await session.scalars(select(Line).options(selectinload(Line.stops)).where(Line.is_active.is_(True)).order_by(Line.code))
-    ).all()
+    lines = sorted((
+        await session.scalars(select(Line).options(selectinload(Line.stops)).where(Line.is_active.is_(True)))
+    ).all(), key=lambda l: line_code_key(l.code))
     used = await seats_used_by_line(session, [l.id for l in lines])
     return [line_to_out(l, lang, used.get(l.id, 0)) for l in lines]
 
@@ -500,8 +523,8 @@ async def _trip_out(session: AsyncSession, trip: Trip) -> dict[str, Any]:
         "departure_time": hhmm(trip.departure_time),
         "started_at": trip.started_at,
         "ended_at": trip.ended_at,
-        "started_by":{"name":starter.name,"role":starter.role} if starter else None,
-        "ended_by":{"name":ender.name,"role":ender.role} if ender else None,
+        "started_by":{"name":person_name(starter.name,starter.name_ar),"role":starter.role} if starter else None,
+        "ended_by":{"name":person_name(ender.name,ender.name_ar),"role":ender.role} if ender else None,
         "counts": await _counts(session, trip.id),
         "riders": await riders_of_trip(session, trip),
         "delays": [
@@ -555,7 +578,33 @@ async def crew_today(session: AsyncSession, user: Account, lang: str) -> dict[st
                     "trips": [],
                     "assigned": None,
                 }
-        raise err(404, "NO_ASSIGNMENT", "No line assigned to you today")
+        # No trips today (a weekend, a holiday): the crew still has a home line and bus, so the
+        # app shows "no trips today" with them instead of "you are not on any bus".
+        home = await session.scalar(select(LineAssignment).where(
+            LineAssignment.is_active.is_(True),
+            (LineAssignment.driver_id == me_driver) if (user.role == "driver" and me_driver)
+            else (LineAssignment.supervisor_user_id == uid),
+        ).order_by(LineAssignment.created_at.desc()).limit(1))
+        if not home:
+            raise err(404, "NO_ASSIGNMENT", "No line assigned to you today")
+        line = await _get_line(session, home.line_id)
+        bus = await session.get(Bus, home.bus_id)
+        line_ref = {"line_id": str(line.id), "code": line.code, "name": pick_lang(lang, line.ar_name, line.en_name)}
+        return {
+            "service_date": today,
+            "is_service_day": False,
+            "crew_role": user.role,
+            "line": line_ref,
+            "bus": {"bus_id": str(bus.id), "bus_type": bus.bus_type.value, "plate": bus.plate_number, "seats": bus.capacity},
+            "stops": [
+                {"name": pick_lang(lang, s.ar_name, s.en_name), "order": s.stop_order, "pickup_time": hhmm(s.pickup_time)}
+                for s in line.stops
+            ],
+            "campus_arrival": {"from": hhmm(line.arrival_campus_from), "to": hhmm(line.arrival_campus_to)},
+            "relieved": None,
+            "trips": [],
+            "assigned": None,
+        }
     line = await _get_line(session, trips[0].line_id)
     bus = await session.get(Bus, trips[0].bus_id)
     assignment_filter = (LineAssignment.driver_id == me_driver) if user.role == "driver" else (LineAssignment.supervisor_user_id == uid)
@@ -625,6 +674,11 @@ async def end_trip(session: AsyncSession, user: Account, trip_id: uuid.UUID) -> 
             r.state = RiderState.absent
             await notify_guardians(session, r.student_id, "child_absent")
             emit_event("attendance.event", {"student_id": str(r.student_id), "type": "absent", "notify_guardian": True})
+    else:
+        for r in (await session.scalars(
+            select(TripRider).where(TripRider.trip_id == trip.id, TripRider.state == RiderState.waiting)
+        )).all():
+            r.state = RiderState.absent
     boarded_riders = (
         await session.scalars(
             select(TripRider).where(TripRider.trip_id == trip.id, TripRider.state == RiderState.boarded)
@@ -639,6 +693,14 @@ async def end_trip(session: AsyncSession, user: Account, trip_id: uuid.UUID) -> 
     await session.commit()
     emit_event("trip.status", {"trip_id": str(trip.id), "status": "ended"})
     return await _trip_out(session, trip)
+
+
+DELAY_REASON_AR = {
+    "traffic": "الزحام",
+    "breakdown": "عطل",
+    "weather": "الطقس",
+    "closed_road": "طريق مغلق",
+}
 
 
 async def report_delay(session: AsyncSession, user: Account, trip_id: uuid.UUID, body: DelayIn) -> dict[str, Any]:
@@ -659,6 +721,16 @@ async def report_delay(session: AsyncSession, user: Account, trip_id: uuid.UUID,
         reported_by=as_uuid(user.id),
     )
     session.add(d)
+    line = await session.get(Line, trip.line_id)
+    reason_ar = DELAY_REASON_AR.get(body.reason.value, "")
+    text_ar = f"حافلة خط {line.code if line else ''} متأخرة نحو {body.minutes} دقيقة" + (f" بسبب {reason_ar}" if reason_ar else "") + "."
+    riders = (await session.scalars(
+        select(TripRider).where(TripRider.trip_id == trip.id, TripRider.state.in_([RiderState.waiting, RiderState.boarded]))
+    )).all()
+    for r in riders:
+        add_notification(session, r.student_id, "bus_delayed", "تأخير الحافلة", text_ar, "tracking")
+        for guardian_id in await guardians_of(session, r.student_id):
+            add_notification(session, guardian_id, "bus_delayed", "تأخير الحافلة", text_ar, "child_day", str(r.student_id))
     await session.commit()
     emit_event("announcement.delay", {"line_id": str(trip.line_id), "minutes": d.minutes, "reason": d.reason.value})
     return {
@@ -713,8 +785,10 @@ async def scan(session: AsyncSession, user: Account, trip_id: uuid.UUID, body: S
 
     now = utcnow()
     if body.action == "board":
-        if rider.state in (RiderState.boarded, RiderState.checked_out):
+        if rider.state == RiderState.boarded:
             raise err(409, "ALREADY_BOARDED")
+        if rider.state == RiderState.checked_out:
+            raise err(409, "ALREADY_CHECKED_OUT")
         # Enforce bus seat capacity before boarding
         bus = await session.get(Bus, trip.bus_id)
         counts = await _counts(session, trip.id)
@@ -862,6 +936,13 @@ async def cancel_absence(session: AsyncSession, student_id: uuid.UUID, absence_i
     ).all()
     for r in riders:
         r.state, r.going_not_reason = RiderState.waiting, None
+    name, _ = await student_display(session, student_id)
+    for guardian_id in await guardians_of(session, student_id):
+        add_notification(
+            session, guardian_id, "child_not_going", "سيركب الحافلة",
+            f"ألغى {name} إبلاغ «لن أذهب» ليوم {a.service_date.strftime('%d/%m/%Y')}، وسيركب الحافلة كالمعتاد.",
+            "child_day", str(student_id),
+        )
     await session.commit()
     return await my_absences(session, student_id)
 
@@ -1165,7 +1246,8 @@ async def live_overview(session: AsyncSession) -> dict[str, Any]:
 
 
 async def admin_lines(session: AsyncSession) -> dict[str, Any]:
-    lines = (await session.scalars(select(Line).options(selectinload(Line.stops)).where(Line.is_active.is_(True)).order_by(Line.code))).all()
+    lines = sorted((await session.scalars(select(Line).options(selectinload(Line.stops)).where(Line.is_active.is_(True)))).all(),
+                   key=lambda l: line_code_key(l.code))
     used = await seats_used_by_line(session, [l.id for l in lines])
     subscription_counts = (await session.execute(text(
         "SELECT line_id, "
@@ -1236,7 +1318,10 @@ async def admin_buses(session: AsyncSession) -> dict[str, Any]:
             if str(bus.id) in (candidate.company_reply_bus_ids or []):
                 event = {"event_id": str(candidate.id), "title": candidate.title}
                 break
-        status = "replacement" if replacement else "spare" if bus.is_spare and not trip else "on_line"
+        works_a_line = bool(trip) or (line is not None and line.is_active)
+        status = "replacement" if replacement else "on_line" if works_a_line else "spare"
+        if line is not None and not line.is_active:
+            line = None
         spare += status == "spare"
         on_line += status == "on_line"
         driver_out = ({"driver_id": str(driver.id), "name": driver.name_en or driver.full_name,
@@ -1363,6 +1448,14 @@ async def merge_lines(session: AsyncSession, user: Account, body: LineMergeIn) -
             session.add(mapped); await session.flush()
             target.stops.append(mapped)
         stop_map[old_stop.id]=mapped.id
+    # The merged stops join the route by their pickup time, not at its end.
+    ordered=sorted(target.stops,key=lambda st:(st.pickup_time or time(23,59),st.stop_order))
+    for i,st in enumerate(ordered):
+        st.stop_order=10_000+i
+    await session.flush()
+    for i,st in enumerate(ordered):
+        st.stop_order=i+1
+    await session.flush()
     for row in moving:
         old_id=as_uuid(row.stop_id) if row.stop_id else None
         new_id=stop_map.get(old_id) if old_id else None
@@ -1370,6 +1463,11 @@ async def merge_lines(session: AsyncSession, user: Account, body: LineMergeIn) -
             "UPDATE subscriptions SET line_id=:target, stop_id=:stop "
             "WHERE id=:subscription_id"
         ),{"target":target.id,"stop":new_id,"subscription_id":as_uuid(row.id)})
+        rider=as_uuid(row.student_id)
+        note=f"نُقل اشتراكك من خط {source.code} إلى خط {target.code} بعد دمج الخطين."
+        add_notification(session,rider,"line_changed","تغيّر خط حافلتك",note,"card")
+        for guardian_id in await guardians_of(session,rider):
+            add_notification(session,guardian_id,"line_changed","تغيّر خط حافلة ابنك",note,"child_day",str(rider))
     remaining=int((await session.scalar(text(
         "SELECT COUNT(*) FROM subscriptions WHERE line_id=:line_id AND status IN ('reserved','payment_review','active')"
     ),{"line_id":source.id})) or 0)
@@ -1567,6 +1665,8 @@ async def update_line(session: AsyncSession, user: Account, line_id: uuid.UUID, 
 
 async def set_return_time(session: AsyncSession, user: Account, body: ReturnTimeIn, lang: str = "ar") -> dict[str, Any]:
     h, m = (int(x) for x in body.return_departure_time.split(":"))
+    if not (0 <= h <= 23 and 0 <= m <= 59):
+        raise err(422, "RETURN_TIME_OUT_OF_RANGE", "Return time must be between 12:00 and 20:00")
     t = time(h, m)
     if not (RETURN_TIME_MIN <= t <= RETURN_TIME_MAX):
         raise err(422, "RETURN_TIME_OUT_OF_RANGE", "Return time must be between 12:00 and 20:00")
@@ -1586,7 +1686,8 @@ async def set_return_time(session: AsyncSession, user: Account, body: ReturnTime
 
 def line_code_key(code: str) -> tuple:
     """University line numbers sort as numbers: 1-1, 1-2, 2, ... 14-1, 14-2, ... 23."""
-    return tuple(int(part) if part.isdigit() else part for part in code.replace("-", " ").split())
+    # (0, n) for numbers and (1, text) for anything else, so a code like "QA1" never compares an int with a str.
+    return tuple((0, int(part), "") if part.isdigit() else (1, 0, part) for part in code.replace("-", " ").split())
 
 
 async def timetable(session: AsyncSession, lang: str = "ar") -> dict[str, Any]:
@@ -1716,6 +1817,16 @@ async def replace_on_trip(session: AsyncSession, user: Account, trip_id: uuid.UU
         by_user_id=as_uuid(user.id),
     )
     session.add(rep)
+    line = await session.get(Line, trip.line_id)
+    code = getattr(line, "code", "") or ""
+    if trip.driver_id and trip.driver_id != new_driver_id:
+        old = await session.get(Driver, trip.driver_id)
+        add_notification(session, getattr(old, "user_id", None), "crew_assignment", "تم إرسال بديل",
+                         f"أرسل مكتب النقل سائقًا بديلًا لرحلة خط {code} اليوم.", "home")
+    if new_driver_id and new_driver_id != trip.driver_id:
+        new = await session.get(Driver, new_driver_id)
+        add_notification(session, getattr(new, "user_id", None), "crew_assignment", "كُلّفت برحلة",
+                         f"كلفك مكتب النقل برحلة خط {code} اليوم بدلًا من السائق الأصلي.", "home")
     trip.bus_id, trip.driver_id = new_bus_id, new_driver_id
     record_audit(as_uuid(user.id), "replacement_sent", "emergencies", str(trip.id), body.reason.value)
     await session.commit()

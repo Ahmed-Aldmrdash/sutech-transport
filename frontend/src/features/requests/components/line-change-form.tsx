@@ -17,7 +17,12 @@ import { useRouter } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
 import { todayInCairo } from "@/lib/format";
 import { createLineChange } from "../api";
-import { normalizePhone, validateLineChange, type LineChangeValues } from "../request-validation";
+import {
+  nextWorkingDay,
+  normalizePhone,
+  validateLineChange,
+  type LineChangeValues,
+} from "../request-validation";
 import { LineChangeDuration } from "../schema";
 import { REQUEST_SERVER_ERRORS } from "./form-helpers";
 import { useRequestForm } from "./use-request-form";
@@ -52,14 +57,18 @@ export function LineChangeForm({
       toLineId: "",
       toStopId: "",
       duration: LineChangeDuration.Permanent,
-      startsOn: today,
+      startsOn: nextWorkingDay(today),
       endsOn: "",
       reason: "",
       // The student's own registered mobile, already known to the app.
       studentPhone:
         session.status === SessionStatus.SignedIn ? (session.session.user.phone ?? "") : "",
       guardianName,
-      guardianPhone: "",
+      // The linked guardian account's mobile, when the app knows it.
+      guardianPhone:
+        session.status === SessionStatus.SignedIn
+          ? (session.session.user.guardian_phone ?? "")
+          : "",
     },
   );
   const { submit, isSending, serverError } = useSubmit(REQUEST_SERVER_ERRORS);

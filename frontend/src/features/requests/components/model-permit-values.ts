@@ -1,7 +1,7 @@
-import type { ModelPermitValues } from "../request-validation";
+import { nextWorkingDay, type ModelPermitValues } from "../request-validation";
 import { ModelPurpose } from "../schema";
 
-/** A blank permit: the model comes in and goes out today until the student says otherwise. */
+/** A blank permit: the model comes in and goes out on the next working day until the student says otherwise. */
 export function emptyModelPermit(today: string): ModelPermitValues {
   return {
     material: "",
@@ -9,9 +9,9 @@ export function emptyModelPermit(today: string): ModelPermitValues {
     purpose: "",
     purposeOther: "",
     destination: "",
-    entryDate: today,
+    entryDate: nextWorkingDay(today),
     entryTime: "",
-    exitDate: today,
+    exitDate: nextWorkingDay(today),
     exitTime: "",
     supervisorName: "",
     declarationAccepted: false,

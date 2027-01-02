@@ -6,7 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { EmptyState } from "@/components/ui/empty-state";
 import { FilterChips } from "@/components/ui/filter-chips";
-import { TextField } from "@/components/ui/input";
+import { DateField } from "@/components/ui/date-field";
 import { PageHeader } from "@/components/ui/page-header";
 import { SelectField } from "@/components/ui/select-field";
 import { StatTile } from "@/components/ui/stat-tile";
@@ -27,6 +27,7 @@ import {
   todayInCairo,
 } from "@/lib/format";
 import { AsyncStatus, useAsync } from "@/lib/hooks/use-async";
+import { nextWorkingDay } from "@/features/requests/request-validation";
 import { getLineAttendance, listOpsLines } from "../api";
 import type { LineAttendance } from "../schema";
 
@@ -49,7 +50,8 @@ export function AttendancePage() {
   const askedDate = params.get("date") ?? "";
   const [chosenLine, setLineId] = useState(params.get("line") ?? "");
   const [date, setDate] = useState(
-    DATE_PATTERN.test(askedDate) && askedDate <= lastDay ? askedDate : today,
+    // Friday and Saturday have no trips: open on the next working day instead.
+    DATE_PATTERN.test(askedDate) && askedDate <= lastDay ? askedDate : nextWorkingDay(today),
   );
   const lines = useAsync((signal) => listOpsLines({ signal }), []);
   // With no line in the address, show the first line the server lists (never a guessed id).
@@ -93,15 +95,13 @@ export function AttendancePage() {
               : [{ value: lineId, label: t("loadingLines") }]
           }
         />
-        <TextField
-          type="date"
+        <DateField
           label={t("day")}
           min={addCalendarDays(today, -SG_DAYS_BACK_MAX)}
           max={lastDay}
           value={date}
           containerClassName="w-full max-w-xs"
-          onChange={(event) => {
-            const value = event.target.value;
+          onChange={(value) => {
             if (value) choose({ date: value > lastDay ? lastDay : value });
           }}
         />

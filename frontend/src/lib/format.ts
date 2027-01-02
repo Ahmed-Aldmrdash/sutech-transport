@@ -3,7 +3,7 @@ import type { Locale } from "@/i18n/routing";
 export const APP_TIME_ZONE = "Africa/Cairo";
 export const PIASTERS_PER_POUND = 100;
 
-const INTL_LOCALE: Record<Locale, string> = {
+export const INTL_LOCALE: Record<Locale, string> = {
   // Latin digits in Arabic too: IDs, times and amounts must match receipts and student cards.
   ar: "ar-EG-u-nu-latn",
   en: "en-EG",

@@ -11,11 +11,14 @@ import { EXCEPTIONAL_REFUND_REASONS, REFUND_REASONS, RefundReason } from "../sch
 export function ReasonChoice({
   value,
   windowOpen,
+  closedFrom,
   error,
   onChange,
 }: {
   value: RefundReason | "";
   windowOpen: boolean;
+  /** The first closed day, already formatted. */
+  closedFrom: string;
   error: string | undefined;
   onChange: (reason: RefundReason) => void;
 }) {
@@ -32,7 +35,11 @@ export function ReasonChoice({
             value={reason}
             disabled={isClosed}
             label={t(`refund.reasons.${reason}.label`)}
-            description={isClosed ? t("refund.standardClosed") : t(`refund.reasons.${reason}.hint`)}
+            description={
+              isClosed
+                ? t("refund.standardClosed", { date: closedFrom })
+                : t(`refund.reasons.${reason}.hint`)
+            }
             checked={value === reason}
             onChange={() => onChange(reason)}
           />

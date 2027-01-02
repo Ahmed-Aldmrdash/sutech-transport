@@ -37,8 +37,9 @@ export function NotificationsPage() {
   const [isMarkingAll, setIsMarkingAll] = useState(false);
   const session = useSession();
   const isEmployee = useIsEmployee();
-  const isParent =
-    session.status === SessionStatus.SignedIn && session.session.user.role === Role.Parent;
+  const role = session.status === SessionStatus.SignedIn ? session.session.user.role : null;
+  const isParent = role === Role.Parent;
+  const isCrew = role === Role.Driver || role === Role.Supervisor;
   // Every page shown so far, re-read together so a refresh keeps the list in step.
   const state = useAsync(
     async (signal) => {
@@ -82,7 +83,9 @@ export function NotificationsPage() {
   const header = (
     <PageHeader
       title={t("title")}
-      description={isParent ? t("leadParent") : t(isEmployee ? "leadStaff" : "lead")}
+      description={
+        isParent ? t("leadParent") : t(isCrew ? "leadCrew" : isEmployee ? "leadStaff" : "lead")
+      }
       actions={
         <Button
           variant="secondary"
@@ -125,7 +128,15 @@ export function NotificationsPage() {
         <EmptyState
           icon={<Bell />}
           title={filter === Filter.Unread ? t("emptyUnreadTitle") : t("emptyTitle")}
-          description={t(isEmployee ? "emptyBodyStaff" : "emptyBody")}
+          description={t(
+            isParent
+              ? "emptyBodyParent"
+              : isCrew
+                ? "emptyBodyCrew"
+                : isEmployee
+                  ? "emptyBodyStaff"
+                  : "emptyBody",
+          )}
         />
       ) : null}
       {state.status === AsyncStatus.Success && state.data.items.length > 0 ? (

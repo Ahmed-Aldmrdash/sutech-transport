@@ -17,9 +17,9 @@ import { userText } from "@/features/auth/user-text";
 import { RECEIPT_MAX_BYTES } from "@/features/payments/schema";
 import { useRouter } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
-import { formatFileSize } from "@/lib/format";
+import { formatCalendarDate, formatFileSize } from "@/lib/format";
 import { createRefund, listMyRequests } from "../api";
-import { isRefundWindowOpen } from "../refund-policy";
+import { isRefundWindowOpen, refundClosedFrom } from "../refund-policy";
 import { normalizePhone, validateRefund, type RefundValues } from "../request-validation";
 import {
   EXCEPTIONAL_REFUND_REASONS,
@@ -46,6 +46,8 @@ export function RefundForm({ policy }: { policy: RefundPolicy }) {
       ? (userText(session.session.user, locale).guardianName ?? "")
       : "";
   const windowOpen = isRefundWindowOpen(policy.today_deduction_percent);
+  const closedFromIso = refundClosedFrom(policy.windows);
+  const closedFrom = closedFromIso ? formatCalendarDate(closedFromIso, locale) : "";
   const paid = policy.paid_piasters ?? 0;
 
   const { values, setErrors, update, fieldError, clearDraft } = useRequestForm<RefundValues>(
@@ -54,7 +56,11 @@ export function RefundForm({ policy }: { policy: RefundPolicy }) {
       reason: windowOpen ? RefundReason.Standard : "",
       explanation: "",
       guardianName,
-      guardianPhone: "",
+      // The linked guardian account's mobile, when the app knows it.
+      guardianPhone:
+        session.status === SessionStatus.SignedIn
+          ? (session.session.user.guardian_phone ?? "")
+          : "",
       guardianConsent: false,
       documents: [],
     },
@@ -111,13 +117,14 @@ export function RefundForm({ policy }: { policy: RefundPolicy }) {
         <form noValidate onSubmit={(event) => void onSubmit(event)} className="flex flex-col gap-5">
           {!windowOpen ? (
             <Alert tone={Tone.Warning} title={t("refund.closedTitle")}>
-              {t("refund.closedBody")}
+              {t("refund.closedBody", { date: closedFrom })}
             </Alert>
           ) : null}
 
           <ReasonChoice
             value={values.reason}
             windowOpen={windowOpen}
+            closedFrom={closedFrom}
             error={fieldError("reason")}
             onChange={(reason) => update("reason", reason)}
           />

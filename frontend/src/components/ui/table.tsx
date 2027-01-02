@@ -54,7 +54,7 @@ export function DataTable<TRow>({
                   key={column.key}
                   scope="col"
                   className={cn(
-                    "relative h-11 border-b border-line px-4 text-label whitespace-nowrap text-ink-muted",
+                    "relative h-11 border-b border-line px-3 text-label text-ink-muted desktop:px-4",
                     column.align === "end" ? "text-end" : "text-start",
                     column.className,
                   )}
@@ -81,8 +81,9 @@ export function DataTable<TRow>({
                       <td
                         key={column.key}
                         className={cn(
-                          "h-14 px-4 whitespace-nowrap text-ink",
-                          column.align === "end" ? "text-end num" : "text-start",
+                          // Text wraps so wide tables fit a laptop; numbers stay on one line.
+                          "h-14 px-3 py-2 text-ink desktop:px-4",
+                          column.align === "end" ? "text-end whitespace-nowrap num" : "text-start",
                           column.className,
                         )}
                       >
