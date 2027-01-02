@@ -85,8 +85,78 @@ async def _post_sms(url: str, token: str, phone: str, message: str) -> None:
     await asyncio.to_thread(send)
 
 
-async def deliver_otp(phone: str, code: str) -> str | None:
-    """Return a demo code only in development/test or a demo-login test deployment; otherwise SMS."""
+def _otp_email_map() -> dict[str, str]:
+    """Test deployments: SUTECH_OTP_EMAILS maps an account identifier to a team member's email."""
+    raw = os.getenv("SUTECH_OTP_EMAILS", "").strip()
+    if not raw:
+        return {}
+    try:
+        data = json.loads(raw)
+    except ValueError:
+        return {}
+    if not isinstance(data, dict):
+        return {}
+    return {
+        normalize_identifier(str(key)): str(value).strip()
+        for key, value in data.items()
+        if isinstance(value, str) and "@" in value
+    }
+
+
+def mask_email(email: str) -> str:
+    local, _, domain = email.partition("@")
+    return f"{local[:2]}\u2022\u2022\u2022@{domain}"
+
+
+async def _post_brevo_email(api_key: str, sender: str, to: str, code: str) -> None:
+    """Send the code through Brevo's HTTPS email API (SMTP ports are blocked on many hosts)."""
+    body = json.dumps({
+        "sender": {"name": os.getenv("SUTECH_OTP_EMAIL_SENDER_NAME", "SUWay Transport"), "email": sender},
+        "to": [{"email": to}],
+        "subject": f"SUWay sign-in code: {code}",
+        "textContent": (
+            f"Your SUTech Transport sign-in code is {code}. It expires in 5 minutes.\n"
+            f"\u0643\u0648\u062f \u0627\u0644\u062f\u062e\u0648\u0644: {code}"
+        ),
+        "htmlContent": (
+            "<div style='font-family:Arial,sans-serif'>"
+            "<p>Your SUTech Transport sign-in code:</p>"
+            f"<p style='font-size:28px;font-weight:bold;letter-spacing:6px'>{code}</p>"
+            "<p>It expires in 5 minutes. If you did not ask for it, ignore this email.</p>"
+            "</div>"
+        ),
+    }).encode("utf-8")
+    request = Request(
+        "https://api.brevo.com/v3/smtp/email",
+        data=body,
+        headers={"api-key": api_key, "Content-Type": "application/json", "Accept": "application/json"},
+        method="POST",
+    )
+
+    def send() -> None:
+        with build_opener().open(request, timeout=10) as response:
+            if not 200 <= response.status < 300:
+                raise RuntimeError("Email API rejected the message")
+
+    await asyncio.to_thread(send)
+
+
+def otp_email_for(identifier_key: str) -> str | None:
+    """The email an account's code goes to, when email delivery is configured for it."""
+    if not (os.getenv("BREVO_API_KEY") and os.getenv("SUTECH_OTP_EMAIL_FROM")):
+        return None
+    return _otp_email_map().get(identifier_key)
+
+
+async def deliver_otp(phone: str, code: str, email: str | None = None) -> str | None:
+    """Email when configured for this account; else a demo code in dev/test or a demo-login
+    test deployment; otherwise SMS."""
+    if email:
+        try:
+            await _post_brevo_email(os.environ["BREVO_API_KEY"], os.environ["SUTECH_OTP_EMAIL_FROM"], email, code)
+        except Exception as exc:
+            raise HTTPException(status_code=502, detail={"code": "EMAIL_DELIVERY_FAILED", "message": "Could not email the verification code"}) from exc
+        return None
     if settings.environment in {"development", "test"} or settings.demo_login:
         return code
     url = os.getenv("SUTECH_SMS_GATEWAY_URL", "")
@@ -158,11 +228,12 @@ async def request_otp(session: AsyncSession, identifier: str, language: str = "e
         challenge.locked_until = None
 
     attempts_left = challenge.attempts_left
-    demo_code = await deliver_otp(account.phone, code)
+    email = otp_email_for(key)
+    demo_code = await deliver_otp(account.phone, code, email)
     await session.commit()
     display_name = account.name_ar if language.lower().startswith("ar") and account.name_ar else account.name
     return {
-        "masked_destination": mask_phone(account.phone),
+        "masked_destination": mask_email(email) if email else mask_phone(account.phone),
         "name_hint": display_name.split()[0] if display_name else "",
         "expires_in_seconds": int(OTP_TTL.total_seconds()),
         "attempts_left": attempts_left,

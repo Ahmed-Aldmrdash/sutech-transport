@@ -67,3 +67,31 @@ def test_card_key_accepts_base64_or_any_secret():
     assert _card_seed(b64.b64encode(raw).decode()) == raw
     assert len(_card_seed("host-generated-random-value")) == 32
     assert _card_seed("same") == _card_seed("same")
+
+
+def test_otp_goes_to_mapped_email_through_brevo(monkeypatch):
+    sent = {}
+
+    async def fake_post(api_key, sender, to, code):
+        sent.update(api_key=api_key, sender=sender, to=to, code=code)
+
+    monkeypatch.setenv("BREVO_API_KEY", "test-key")
+    monkeypatch.setenv("SUTECH_OTP_EMAIL_FROM", "team@example.com")
+    monkeypatch.setenv("SUTECH_OTP_EMAILS", '{"ADM-1001": "ahmed@example.edu"}')
+    monkeypatch.setattr(auth_service, "_post_brevo_email", fake_post)
+    email = auth_service.otp_email_for(auth_service.normalize_identifier("ADM-1001"))
+    assert email == "ahmed@example.edu"
+    assert auth_service.otp_email_for("240100101") is None
+    assert asyncio.run(auth_service.deliver_otp("01000000000", "1234", email)) is None
+    assert sent == {"api_key": "test-key", "sender": "team@example.com", "to": "ahmed@example.edu", "code": "1234"}
+    assert auth_service.mask_email("ahmed@example.edu") == "ah\u2022\u2022\u2022@example.edu"
+
+
+def test_otp_email_off_without_brevo_settings(monkeypatch):
+    monkeypatch.delenv("BREVO_API_KEY", raising=False)
+    monkeypatch.setenv("SUTECH_OTP_EMAILS", '{"ADM-1001": "ahmed@example.edu"}')
+    assert auth_service.otp_email_for("adm-1001") is None
+    monkeypatch.setenv("BREVO_API_KEY", "k")
+    monkeypatch.setenv("SUTECH_OTP_EMAIL_FROM", "team@example.com")
+    monkeypatch.setenv("SUTECH_OTP_EMAILS", "not json")
+    assert auth_service.otp_email_for("adm-1001") is None
