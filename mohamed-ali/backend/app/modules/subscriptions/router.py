@@ -2160,10 +2160,22 @@ async def admin_act_on_request(
         return await admin_get_request(session, user, request_id, lang)
     if body.action in ("reject", "resolve") and (not note or len(note) < 5):
         raise err(422, "NOTE_REQUIRED")
-    if body.action == "resolve" and r.kind == RequestKind.complaint and body.action_taken is not True:
-        raise err(422, "ACTION_TAKEN_REQUIRED")
+    # "We took action" is optional: an office can answer a complaint and close it without acting.
+    # When it is ticked, the guardian is told that action was taken (the office note, not the student's words).
     if body.action == "resolve" and r.kind == RequestKind.complaint:
-        r.action_taken = True
+        r.action_taken = body.action_taken is True
+        guardian_id = await guardian_user_for(session, r.student_id) if r.action_taken else None
+        if guardian_id:
+            from app.modules.community.models import Notification
+
+            session.add(Notification(
+                account_id=guardian_id,
+                kind="complaint_action",
+                title="تم اتخاذ إجراء بشأن شكوى",
+                body=note or "",
+                link_target="complaint",
+                link_id=str(r.id),
+            ))
 
     if body.action == "open":
         new_status = RequestStatus.in_review
