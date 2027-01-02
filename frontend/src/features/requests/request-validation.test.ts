@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   isEgyptianMobile,
+  isWeekend,
+  lastWorkingDay,
   normalizePhone,
   validateComplaint,
   validateLineChange,
@@ -132,5 +134,29 @@ describe("request forms", () => {
         { ...RULES, maxBytes: MAX },
       ),
     ).toEqual({ happenedOn: "dateBeforeTerm" });
+  });
+
+  it("refuses Friday and Saturday in every student date", () => {
+    expect(isWeekend("2027-01-01")).toBe(true); // Friday
+    expect(isWeekend("2027-01-02")).toBe(true); // Saturday
+    expect(isWeekend("2027-01-03")).toBe(false); // Sunday
+    expect(lastWorkingDay("2027-01-02")).toBe("2026-12-31");
+    expect(lastWorkingDay("2027-01-03")).toBe("2027-01-03");
+    const complaint = {
+      category: "delay" as const,
+      lineId: "",
+      happenedOn: "2026-10-31",
+      description: "The bus skipped my stop.",
+      attachments: [],
+    };
+    expect(validateComplaint(complaint, { ...RULES, maxBytes: MAX })).toEqual({
+      happenedOn: "dateOnWeekend",
+    });
+    expect(
+      validateLineChange(
+        { ...lineChange, startsOn: "2026-11-06" },
+        { ...RULES, currentLineId: "ln_7" },
+      ),
+    ).toEqual({ startsOn: "dateOnWeekend" });
   });
 });

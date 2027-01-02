@@ -703,6 +703,7 @@
         "dateInFuture": "The date can't be in the future.",
         "dateBeforeTerm": "The date must be in this term.",
         "dateAfterTerm": "The date is after the end of the term.",
+        "dateOnWeekend": "Friday and Saturday are days off. Choose another day.",
         "endBeforeStart": "The end date must be after the start date.",
         "consentRequired": "Your guardian must agree before you send this.",
         "documentsRequired": "Attach the supporting document (medical report, certificate or transfer letter).",
@@ -719,6 +720,7 @@
         "REQUEST_ALREADY_OPEN": "You already have an open request of this kind. Wait for its answer or withdraw it first.",
         "SAME_LINE": "That's already your line.",
         "INVALID_DATES": "Check the dates: they must be within this term.",
+        "DATE_ON_WEEKEND": "Friday and Saturday are days off. Choose another day.",
         "REFUND_WINDOW_CLOSED": "Ordinary refunds are closed for this term. Only exceptional cases can be sent.",
         "DOCUMENTS_REQUIRED": "Attach the supporting document for this reason.",
         "NOT_WITHDRAWABLE": "The office has already started on this request.",
@@ -1551,8 +1553,7 @@
       "call": "Call {name}",
       "transport": "Transportation office",
       "ambulance": "Ambulance",
-      "hotline": "University hotline",
-      "police": "Police (Al Najda)"
+      "hotline": "University hotline"
     },
     "log": {
       "title": "What the office did",

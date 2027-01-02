@@ -1,12 +1,13 @@
 "use client";
 
-import { MessageCircleQuestion, Phone, SendHorizontal, Sparkles, X } from "lucide-react";
+import { Phone, SendHorizontal, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { IconButton } from "@/components/ui/icon-button";
 import { Spinner } from "@/components/ui/spinner";
 import { EMERGENCY_CONTACTS } from "@/features/sos/contacts";
 import { cn } from "@/lib/cn";
+import { RobotAvatar } from "./robot-avatar";
 import { formatPhone } from "@/lib/format";
 import { askAssistant } from "../api";
 import {
@@ -112,7 +113,7 @@ export function AssistantFab() {
           )}
         >
           <header className="flex items-center gap-3 bg-brand px-4 py-3 text-on-brand">
-            <Sparkles aria-hidden="true" className="size-5 shrink-0" />
+            <RobotAvatar className="size-7" />
             <div className="min-w-0 flex-1">
               <h2 className="text-body font-bold">{t("title")}</h2>
               <p className="text-caption opacity-90">{t("subtitle")}</p>
@@ -231,11 +232,7 @@ export function AssistantFab() {
           "bottom-[calc(var(--sut-nav-height)+env(safe-area-inset-bottom)+1rem)] desktop:end-6 desktop:bottom-6",
         )}
       >
-        {open ? (
-          <X aria-hidden="true" className="size-6" />
-        ) : (
-          <MessageCircleQuestion aria-hidden="true" className="size-6" />
-        )}
+        {open ? <X aria-hidden="true" className="size-6" /> : <RobotAvatar className="size-11" />}
       </button>
     </>
   );

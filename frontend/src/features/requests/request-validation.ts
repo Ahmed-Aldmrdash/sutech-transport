@@ -26,6 +26,7 @@ export type RequestFieldError =
   | "dateInFuture"
   | "dateBeforeTerm"
   | "dateAfterTerm"
+  | "dateOnWeekend"
   | "endBeforeStart"
   | "exitBeforeEntry"
   | "shortTextTooShort"
@@ -47,6 +48,23 @@ interface DateRules {
 }
 
 const MIN_NAME_LENGTH = 3;
+
+/** Friday and Saturday: the university and its buses are closed, so no request can name them. */
+export function isWeekend(date: string): boolean {
+  const day = new Date(`${date}T12:00:00Z`).getUTCDay();
+  return day === 5 || day === 6;
+}
+
+/** The last day up to `date` that is not a Friday or Saturday. */
+export function lastWorkingDay(date: string): string {
+  let day = date;
+  while (isWeekend(day)) {
+    const d = new Date(`${day}T12:00:00Z`);
+    d.setUTCDate(d.getUTCDate() - 1);
+    day = d.toISOString().slice(0, 10);
+  }
+  return day;
+}
 
 /** Typed phone → "01xxxxxxxxx": Arabic digits, spaces, dashes and +20 are accepted. */
 export function normalizePhone(phone: string): string {
@@ -119,12 +137,14 @@ export function validateLineChange(
   if (!values.startsOn) startsOn = "required";
   else if (values.startsOn < rules.today) startsOn = "dateInPast";
   else if (values.startsOn > rules.termEndsOn) startsOn = "dateAfterTerm";
+  else if (isWeekend(values.startsOn)) startsOn = "dateOnWeekend";
 
   let endsOn: RequestFieldError | undefined;
   if (isTemporary) {
     if (!values.endsOn) endsOn = "required";
     else if (values.startsOn && values.endsOn < values.startsOn) endsOn = "endBeforeStart";
     else if (values.endsOn > rules.termEndsOn) endsOn = "dateAfterTerm";
+    else if (isWeekend(values.endsOn)) endsOn = "dateOnWeekend";
   }
 
   let toLineId: RequestFieldError | undefined;
@@ -195,6 +215,7 @@ export function validateComplaint(
   if (!values.happenedOn) happenedOn = "required";
   else if (values.happenedOn > rules.today) happenedOn = "dateInFuture";
   else if (values.happenedOn < rules.termStartsOn) happenedOn = "dateBeforeTerm";
+  else if (isWeekend(values.happenedOn)) happenedOn = "dateOnWeekend";
 
   return compact<ComplaintField>({
     category: values.category ? undefined : "required",
@@ -229,11 +250,13 @@ export function validateModelPermit(
   if (!values.entryDate) entryDate = "required";
   else if (values.entryDate < rules.today) entryDate = "dateInPast";
   else if (values.entryDate > rules.termEndsOn) entryDate = "dateAfterTerm";
+  else if (isWeekend(values.entryDate)) entryDate = "dateOnWeekend";
 
   let exitDate: RequestFieldError | undefined;
   if (!values.exitDate) exitDate = "required";
   else if (values.entryDate && values.exitDate < values.entryDate) exitDate = "exitBeforeEntry";
   else if (values.exitDate > rules.termEndsOn) exitDate = "dateAfterTerm";
+  else if (isWeekend(values.exitDate)) exitDate = "dateOnWeekend";
 
   // Same day: the exit time must come after the entry time.
   let exitTime: RequestFieldError | undefined;

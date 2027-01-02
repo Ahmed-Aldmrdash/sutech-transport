@@ -1623,6 +1623,11 @@ async def refund_policy(session: AsyncSession, student_id: uuid.UUID) -> dict:
     }
 
 
+def _is_weekend(d: Optional[date]) -> bool:
+    """Friday and Saturday: the university and its buses are closed, so no student request names them."""
+    return d is not None and d.weekday() in (4, 5)
+
+
 async def create_line_change(session: AsyncSession, user: CurrentUser, body: LineChangeIn, lang: str) -> dict:
     sub = await active_subscription(session, user.id)
     if not sub:
@@ -1646,6 +1651,8 @@ async def create_line_change(session: AsyncSession, user: CurrentUser, body: Lin
         )
     ):
         raise err(422, "INVALID_DATES")
+    if _is_weekend(body.starts_on) or (body.duration == LineChangeDuration.temporary and _is_weekend(body.ends_on)):
+        raise err(422, "DATE_ON_WEEKEND")
 
     guardian_user = await guardian_user_for(session, user.id)
     first_status = RequestStatus.awaiting_guardian if guardian_user else RequestStatus.submitted
@@ -1736,6 +1743,8 @@ async def create_complaint(session: AsyncSession, user: CurrentUser, body: Compl
 
     if body.happened_on > cairo_today():
         raise err(422, "INVALID_DATES")
+    if _is_weekend(body.happened_on):
+        raise err(422, "DATE_ON_WEEKEND")
     if body.line_id and not await route_info(session, body.line_id):
         raise err(404, "LINE_NOT_FOUND")
     # The contract lets a student file several complaints at once (only line change, refund and permit are one at a time).
@@ -1764,6 +1773,8 @@ async def create_model_permit(session: AsyncSession, user: CurrentUser, body: Mo
         raise err(409, "NO_ACTIVE_SUBSCRIPTION")
     if body.entry_date < cairo_today() or body.exit_date < body.entry_date or (body.exit_date == body.entry_date and body.exit_time < body.entry_time):
         raise err(422, "INVALID_DATES")
+    if _is_weekend(body.entry_date) or _is_weekend(body.exit_date):
+        raise err(422, "DATE_ON_WEEKEND")
     await _assert_none_open(session, user.id, RequestKind.model_permit)
 
     r = Request(
