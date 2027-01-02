@@ -6,6 +6,11 @@ set -e
 if [ -z "$SUTECH_DATABASE_URL" ] && [ -n "$DATABASE_URL" ]; then
   export SUTECH_DATABASE_URL="postgresql+asyncpg://${DATABASE_URL#*://}"
 fi
+# Supabase pooler: find the right cluster host (aws-N) before anything connects.
+if [ -n "$SUTECH_DATABASE_URL" ]; then
+  SUTECH_DATABASE_URL="$(python /app/deploy/pick_db_url.py)"
+  export SUTECH_DATABASE_URL
+fi
 # One shared secret between the backend and the assistant.
 export SUTECH_AI_INTERNAL_API_KEY="${SUTECH_AI_INTERNAL_API_KEY:-$INTERNAL_API_KEY}"
 export INTERNAL_API_KEY="${INTERNAL_API_KEY:-$SUTECH_AI_INTERNAL_API_KEY}"

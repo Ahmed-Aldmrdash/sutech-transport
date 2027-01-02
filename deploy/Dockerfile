@@ -21,7 +21,7 @@ RUN pip install -r backend/requirements.txt -r assistant/requirements.txt
 
 COPY mohamed-ali/backend/ backend/
 COPY assistant/ assistant/
-COPY deploy/start.sh deploy/seed_if_empty.py /app/deploy/
+COPY deploy/start.sh deploy/seed_if_empty.py deploy/pick_db_url.py /app/deploy/
 RUN rm -f backend/.env assistant/.env assistant/data/index.npz && chmod +x /app/deploy/start.sh
 
 EXPOSE 8000
