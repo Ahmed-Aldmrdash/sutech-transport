@@ -95,3 +95,11 @@ def test_otp_email_off_without_brevo_settings(monkeypatch):
     monkeypatch.setenv("SUTECH_OTP_EMAIL_FROM", "team@example.com")
     monkeypatch.setenv("SUTECH_OTP_EMAILS", "not json")
     assert auth_service.otp_email_for("adm-1001") is None
+
+
+def test_otp_response_omits_null_demo_code():
+    """The front end's schema takes demo_code as a string or absent, never null."""
+    from app.modules.auth.router import router
+
+    route = next(r for r in router.routes if getattr(r, "path", "").endswith("/otp"))
+    assert route.response_model_exclude_none is True

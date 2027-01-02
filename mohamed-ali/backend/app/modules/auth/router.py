@@ -33,7 +33,7 @@ router = APIRouter(prefix="/auth", tags=["Authentication"])
 profile_router = APIRouter(tags=["Authentication"])
 
 
-@router.post("/otp", response_model=OTPChallenge, operation_id="auth.requestOtp")
+@router.post("/otp", response_model=OTPChallenge, response_model_exclude_none=True, operation_id="auth.requestOtp")
 async def request_otp(
     payload: OTPRequest,
     _origin_check: None = Depends(require_same_origin),
