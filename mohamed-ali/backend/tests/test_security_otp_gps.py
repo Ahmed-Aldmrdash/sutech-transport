@@ -117,3 +117,22 @@ def test_uploads_are_kept_in_the_database(tmp_path, monkeypatch):
     assert isinstance(stored, subs.StoredFile)
     assert (stored.storage_key, stored.content_type, stored.data) == (key, "image/png", b"\x89PNG-data")
     assert (tmp_path / key).read_bytes() == b"\x89PNG-data"
+
+
+def test_otp_goes_to_every_mapped_email_one_by_one(monkeypatch):
+    sent = []
+
+    async def fake_post(api_key, sender, to, code):
+        if to == "down@example.edu":
+            raise OSError("mailbox down")
+        sent.append(to)
+
+    monkeypatch.setenv("BREVO_API_KEY", "test-key")
+    monkeypatch.setenv("SUTECH_OTP_EMAIL_FROM", "team@example.com")
+    monkeypatch.setenv("SUTECH_OTP_EMAILS", '{"250102519": ["abanoub@example.edu", "down@example.edu", "ahmed@example.edu"], "FIN-1001": "ahmed@example.edu, omar@example.edu"}')
+    monkeypatch.setattr(auth_service, "_post_brevo_email", fake_post)
+    email = auth_service.otp_email_for("250102519")
+    assert auth_service.mask_email(email) == "ab\u2022\u2022\u2022@example.edu"
+    assert asyncio.run(auth_service.deliver_otp("01000000000", "1234", email)) is None
+    assert sent == ["abanoub@example.edu", "ahmed@example.edu"]
+    assert auth_service.otp_email_for(auth_service.normalize_identifier("FIN-1001")) == "ahmed@example.edu,omar@example.edu"
