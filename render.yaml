@@ -1,0 +1,47 @@
+# Render Blueprint for the shared TEST deployment (free plan, no card).
+# Backend + AI assistant in one Docker service, plus a free Postgres. See docs/DEPLOY-TEST.md.
+# Free Postgres on Render expires 30 days after it is created: fine for team testing only.
+services:
+  - type: web
+    name: suway-api
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./deploy/Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/v1/health
+    autoDeploy: true
+    envVars:
+      - key: SUTECH_ENVIRONMENT
+        value: production
+      - key: SUTECH_DEMO_LOGIN
+        value: "true"
+      - key: SUTECH_CORS_ORIGINS
+        value: '["https://suway-live.vercel.app"]'
+      - key: DATABASE_URL
+        fromDatabase:
+          name: suway-db
+          property: connectionString
+      - key: SUTECH_AI_SERVICE_URL
+        value: http://127.0.0.1:8001
+      - key: SUTECH_OTP_SECRET
+        generateValue: true
+      - key: SUTECH_QR_SIGNING_SECRET
+        generateValue: true
+      - key: CARD_ED25519_PRIVATE_KEY
+        generateValue: true
+      - key: INTERNAL_API_KEY
+        generateValue: true
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: SUTECH_VERSION
+        value: test
+      - key: REPORTS_POLICY_JSON
+        value: '{"rode_states":["boarded","checked_out"],"suspended_handling":"count_in_subscribers_only","seat_capacity":"current_assignments_for_history","finance_staff_roles":["super_admin","transport_admin","finance","secretary_general"],"finance_not_paid_basis":"reserved_without_approved_payment","finance_refund_timestamp":"requested_at"}'
+
+databases:
+  - name: suway-db
+    plan: free
+    region: frankfurt
+    databaseName: sutech_transport
+    user: sutech
