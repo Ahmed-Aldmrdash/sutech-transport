@@ -16,11 +16,18 @@ export SUTECH_AI_INTERNAL_API_KEY="${SUTECH_AI_INTERNAL_API_KEY:-$INTERNAL_API_K
 export INTERNAL_API_KEY="${INTERNAL_API_KEY:-$SUTECH_AI_INTERNAL_API_KEY}"
 
 # 1) AI assistant on 127.0.0.1:8001 (only the backend talks to it). Its search index is built
-#    from the knowledge files with the Gemini key, so it is rebuilt at each start.
+#    from the knowledge files with the Gemini key, then kept in the database: a restart reuses it,
+#    so deploys don't spend the key's daily embedding quota (free tier: 1000 requests a day).
 (
   cd /app/assistant
   if [ -n "$GEMINI_API_KEY" ]; then
-    python build_index.py || echo "[start] AI index build failed: the assistant will answer 503"
+    if ! python /app/deploy/ai_index_cache.py load; then
+      if python build_index.py; then
+        python /app/deploy/ai_index_cache.py save || true
+      else
+        echo "[start] AI index build failed: the assistant will answer 503"
+      fi
+    fi
   else
     echo "[start] GEMINI_API_KEY is not set: the assistant will answer 503"
   fi
