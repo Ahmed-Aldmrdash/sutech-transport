@@ -136,3 +136,14 @@ def test_otp_goes_to_every_mapped_email_one_by_one(monkeypatch):
     assert asyncio.run(auth_service.deliver_otp("01000000000", "1234", email)) is None
     assert sent == ["abanoub@example.edu", "ahmed@example.edu"]
     assert auth_service.otp_email_for(auth_service.normalize_identifier("FIN-1001")) == "ahmed@example.edu,omar@example.edu"
+
+
+def test_audit_actions_use_the_names_the_activity_page_knows():
+    from app.modules.reports.service import frontend_audit_action
+
+    assert frontend_audit_action("user_created") == "user_added"
+    assert frontend_audit_action("discipline_created", "ban") == "student_banned"
+    assert frontend_audit_action("user_updated", "role=finance; active=False") == "user_stopped"
+    assert frontend_audit_action("announcement_published") == "announcement_posted"
+    assert frontend_audit_action("export_report_pdf") is None
+    assert frontend_audit_action("payment_approved") == "payment_approved"

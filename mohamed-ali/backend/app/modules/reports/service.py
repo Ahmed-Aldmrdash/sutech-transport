@@ -33,6 +33,38 @@ from app.modules.reports.schemas import (
 )
 
 
+
+# The activity log page only knows these action names (frontend/src/features/admin-system/schema.ts).
+# Older write sites used other names; map them, and hide rows the page cannot show (report exports).
+_AUDIT_ACTION_ALIASES = {
+    "event_created": "event_requested",
+    "user_created": "user_added",
+    "announcement_published": "announcement_posted",
+}
+_DISCIPLINE_ACTIONS = {"warning": "student_warned", "suspension": "student_suspended", "ban": "student_banned"}
+FRONTEND_AUDIT_ACTIONS = {
+    "payment_approved", "payment_rejected", "office_payment", "request_opened", "request_approved",
+    "request_rejected", "request_resolved", "complaint_forwarded", "forward_replied", "violation_opened",
+    "violation_closed", "announcement_posted", "sos_action", "replacement_sent", "event_requested",
+    "event_cancelled", "event_confirmed", "event_declined", "event_registration_opened",
+    "event_registration_closed", "user_added", "user_stopped", "user_activated", "user_role_changed",
+    "return_time_changed", "booking_opened", "booking_extended", "booking_closed", "student_warned",
+    "student_suspended", "student_banned", "discipline_lifted", "line_created", "line_deleted",
+    "lines_merged", "driver_updated", "driver_added", "bus_driver_changed",
+}
+AUDIT_ACTION_AREA = {"user_added": "users", "user_stopped": "users", "user_activated": "users",
+                     "user_role_changed": "users", "event_requested": "events", "announcement_posted": "announcements",
+                     "student_warned": "discipline", "student_suspended": "discipline", "student_banned": "discipline"}
+
+
+def frontend_audit_action(action: str, detail: object = None) -> str | None:
+    if action == "discipline_created":
+        action = _DISCIPLINE_ACTIONS.get(str(detail), "student_warned")
+    elif action == "user_updated":
+        action = "user_stopped" if "active=False" in str(detail or "") else "user_role_changed"
+    action = _AUDIT_ACTION_ALIASES.get(action, action)
+    return action if action in FRONTEND_AUDIT_ACTIONS else None
+
 class ReportsDomainError(Exception):
     """خطأ قياسي لموديول التقارير يطابق عقد {"code": "UPPER_SNAKE_CASE", "message": "..."}."""
 
@@ -402,6 +434,9 @@ class ReportsService:
         items: list[AuditLogItemResponse] = []
         for row in raw_items:
             changes = row.get("changes") or {}
+            action = frontend_audit_action(row["action"], changes.get("detail"))
+            if action is None:
+                continue
             # target نص مطلوب في العقد، فالسطر الذي لا هدف له يرسل نصاً فارغاً بدل null.
             target = (
                 changes.get("filename")
@@ -414,7 +449,7 @@ class ReportsService:
             area_val: AuditArea = (
                 row["area"]
                 if row.get("area") in AuditArea.__args__  # type: ignore[attr-defined]
-                else "reports"
+                else AUDIT_ACTION_AREA.get(action, "requests")
             )
 
             items.append(
@@ -426,7 +461,7 @@ class ReportsService:
                         identifier=row.get("actor_identifier"),
                         role=row.get("actor_role"),
                     ),
-                    action=row["action"],
+                    action=action,
                     area=area_val,
                     target=target,
                     detail=detail,
