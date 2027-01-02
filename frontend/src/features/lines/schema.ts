@@ -62,7 +62,8 @@ export const lineSchema = lineSummarySchema.extend({
   name_en: z.string(),
   /** Price of one term on this line, in piasters (1,500,000 = 15,000 EGP). */
   price_piasters: z.number().int().nonnegative(),
-  bus_type: busTypeSchema,
+  /** null on a line whose buses are still picked from the bookings. */
+  bus_type: busTypeSchema.nullable(),
   seats_total: z.number().int().nonnegative(),
   seats_available: z.number().int().nonnegative(),
   stop_count: z.number().int().nonnegative(),
@@ -104,7 +105,13 @@ export const busSchema = z.object({
 export type Bus = z.infer<typeof busSchema>;
 
 export const lineDetailSchema = lineSchema.extend({
-  bus: busSchema,
+  /**
+   * The student's own bus once the university shows buses (`bus_details_from`). null before
+   * that day, or while the office is still picking buses from the bookings (`bus_pending`).
+   */
+  bus: busSchema.nullable(),
+  bus_details_from: z.iso.date().nullable().optional(),
+  bus_pending: z.boolean().optional(),
   stops: z.array(stopSchema),
 });
 export type LineDetail = z.infer<typeof lineDetailSchema>;

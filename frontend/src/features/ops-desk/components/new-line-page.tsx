@@ -10,11 +10,9 @@ import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { IconButton } from "@/components/ui/icon-button";
 import { TextField } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
-import { SelectField } from "@/components/ui/select-field";
 import { useToast } from "@/components/ui/toast";
 import { Tone } from "@/components/ui/tone";
 import { useCanManageLines } from "@/features/emergencies/components/use-office-role";
-import { BusType } from "@/features/lines/schema";
 import { useRouter } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
 import { focusFirstError } from "@/lib/forms/focus-first-error";
@@ -33,11 +31,12 @@ import {
 import { MIN_LINE_STOPS, OpsErrorCode } from "../schema";
 
 const ERRORS = Object.values(OpsErrorCode);
-const BUS_TYPES = [BusType.LargeBus, BusType.Midibus, BusType.Coaster, BusType.Minibus] as const;
+type TextName = Exclude<keyof LineFormValues, "stops">;
 
-type TextName = Exclude<keyof LineFormValues, "stops" | "busType">;
-
-/** Add a line: its code and name, its bus and driver, and its stops in order. */
+/**
+ * Add a line: its code and name, the seats opened for booking, its morning and return times,
+ * and its stops in order. Buses come later, from the bookings (the planning page).
+ */
 export function NewLinePage() {
   const t = useTranslations("desk.ops.lineForm");
   const tAll = useTranslations();
@@ -53,7 +52,6 @@ export function NewLinePage() {
 
 function NewLineForm() {
   const t = useTranslations("desk.ops.lineForm");
-  const tAll = useTranslations();
   const tErrors = useTranslations("desk.ops.lineAdmin.errors");
   const locale = useLocale() as Locale;
   const router = useRouter();
@@ -145,24 +143,16 @@ function NewLineForm() {
             {...field("code", true)}
             error={codeTaken ? tErrors(OpsErrorCode.LineCodeTaken) : errorOf("code")}
           />
-          <SelectField
-            label={t("busType")}
-            required
-            value={values.busType}
-            options={BUS_TYPES.map((type) => ({
-              value: type,
-              label: tAll(`student.busType.${type}`),
-            }))}
-            onChange={(event) =>
-              setValues((current) => ({ ...current, busType: event.target.value as BusType }))
-            }
-          />
           <TextField {...field("nameAr")} lang="ar" />
           <TextField {...field("nameEn", true)} lang="en" />
-          <TextField {...field("plate")} />
-          <TextField {...field("phone", true)} type="tel" inputMode="tel" />
-          <TextField {...field("driverAr")} lang="ar" />
-          <TextField {...field("driverEn", true)} lang="en" />
+          <TextField {...field("seats", true)} inputMode="numeric" hint={t("seatsHint")} />
+          <TextField
+            {...field("morningTime")}
+            type="time"
+            required={false}
+            hint={t("morningTimeHint")}
+          />
+          <TextField {...field("returnTime")} type="time" hint={t("returnTimeHint")} />
         </CardBody>
       </Card>
       <Card>

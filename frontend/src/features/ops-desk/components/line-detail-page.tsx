@@ -1,17 +1,15 @@
 "use client";
 
-import { Armchair, Bus, Users } from "lucide-react";
+import { Armchair, Bus } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { useState } from "react";
 import { BackLink } from "@/components/ui/back-link";
 import { ButtonLink } from "@/components/ui/button";
-import { Card, CardBody, CardHeader } from "@/components/ui/card";
-import { TextField } from "@/components/ui/input";
+import { Card, CardBody } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { DataTable } from "@/components/ui/table";
+import { LineBusesSection } from "@/features/bus-planning/components/line-buses-section";
 import { DeskListState } from "@/features/desk-kit/components/desk-list-state";
 import { CallLink, Fact } from "@/features/emergencies/components/sos-facts";
-import { Link } from "@/i18n/navigation";
 import type { Locale } from "@/i18n/routing";
 import { formatClockTime, formatNumber, todayInCairo } from "@/lib/format";
 import { useAsync } from "@/lib/hooks/use-async";
@@ -20,7 +18,7 @@ import type { OpsLineDetail } from "../schema";
 import { ChangeCrewButton } from "./change-crew-button";
 import { DeleteLineButton } from "./delete-line-button";
 
-/** One line: its bus and driver, stops, and every subscriber by stop. */
+/** One line: its seats, stops, buses with the stops each serves, and every booked student. */
 export function LineDetailPage({ lineId }: { lineId: string }) {
   const t = useTranslations("desk.ops.lines");
   const state = useAsync((signal) => getOpsLine(lineId, { signal }), [lineId]);
@@ -36,10 +34,10 @@ export function LineDetailPage({ lineId }: { lineId: string }) {
 
 function LineDetail({ line, onChanged }: { line: OpsLineDetail; onChanged: () => void }) {
   const t = useTranslations("desk.ops.lines");
-  const tAll = useTranslations();
   const locale = useLocale() as Locale;
   const number = (value: number) => formatNumber(value, locale);
   const time = (value: string | null) => (value ? formatClockTime(value, locale) : "—");
+  const seats = line.seats ?? line.bus?.seats ?? 0;
   return (
     <>
       <PageHeader
@@ -62,22 +60,31 @@ function LineDetail({ line, onChanged }: { line: OpsLineDetail; onChanged: () =>
       <Card elevation="raised">
         <CardBody>
           <dl className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <Fact label={t("bus")} icon={<Bus />}>
-              <bdi>{line.bus.plate}</bdi> ·{" "}
-              {tAll("desk.events.typeSeats", {
-                type: tAll(`student.busType.${line.bus.bus_type}`),
-                seats: number(line.bus.seats),
-              })}
-            </Fact>
-            <Fact label={t("driver")}>
-              <CallLink name={line.bus.driver_name} phone={line.bus.driver_phone} />
-            </Fact>
-            <Fact label={t("riders")} icon={<Armchair />}>
+            <Fact label={t("seatsOpened")} icon={<Armchair />}>
               {t("ridersValue", {
                 subscribers: number(line.subscribers),
-                seats: number(line.bus.seats),
+                seats: number(seats),
                 free: number(line.seats_free),
               })}
+            </Fact>
+            <Fact label={t("buses")} icon={<Bus />}>
+              {line.bus ? (
+                <>
+                  <bdi>{line.bus.plate}</bdi>
+                  {(line.buses_count ?? 1) > 1
+                    ? ` ${t("moreBuses", { count: number((line.buses_count ?? 1) - 1) })}`
+                    : ""}
+                </>
+              ) : (
+                t("noBusYet")
+              )}
+            </Fact>
+            <Fact label={t("driver")}>
+              {line.bus?.driver_name ? (
+                <CallLink name={line.bus.driver_name} phone={line.bus.driver_phone} />
+              ) : (
+                "—"
+              )}
             </Fact>
           </dl>
         </CardBody>
@@ -98,74 +105,7 @@ function LineDetail({ line, onChanged }: { line: OpsLineDetail; onChanged: () =>
           },
         ]}
       />
-      <Students line={line} />
+      <LineBusesSection lineId={line.line.line_id} onChanged={onChanged} />
     </>
-  );
-}
-
-function Students({ line }: { line: OpsLineDetail }) {
-  const t = useTranslations("desk.ops.lines");
-  const locale = useLocale() as Locale;
-  const [search, setSearch] = useState("");
-  const needle = search.trim().toLowerCase();
-  const shown = line.students.filter(
-    (student) =>
-      !needle ||
-      student.identifier.toLowerCase().includes(needle) ||
-      student.name.toLowerCase().includes(needle),
-  );
-  return (
-    <Card>
-      <CardHeader
-        title={t("studentsTitle", { count: formatNumber(line.students.length, locale) })}
-        headingLevel={2}
-        actions={<Users aria-hidden="true" className="size-5 text-teal" />}
-      />
-      <CardBody className="flex flex-col gap-4">
-        <TextField
-          type="search"
-          label={t("searchStudent")}
-          value={search}
-          containerClassName="w-full max-w-sm"
-          onChange={(event) => setSearch(event.target.value)}
-        />
-        <DataTable
-          caption={t("studentsCaption")}
-          rows={shown}
-          getRowKey={(student) => student.student_id}
-          empty={t("noStudentMatch")}
-          columns={[
-            {
-              key: "name",
-              header: t("student"),
-              cell: (student) => (
-                <Link
-                  href={`/admin/students/${student.student_id}`}
-                  className="font-bold text-brand underline-offset-4 focus-ring hover:underline"
-                >
-                  {student.name}
-                </Link>
-              ),
-            },
-            {
-              key: "id",
-              header: t("universityId"),
-              cell: (student) => <bdi className="tabular-nums">{student.identifier}</bdi>,
-            },
-            {
-              key: "stop",
-              header: t("stop"),
-              cell: (student) =>
-                student.pickup_time
-                  ? t("stopValue", {
-                      stop: student.stop_name,
-                      time: formatClockTime(student.pickup_time, locale),
-                    })
-                  : student.stop_name,
-            },
-          ]}
-        />
-      </CardBody>
-    </Card>
   );
 }

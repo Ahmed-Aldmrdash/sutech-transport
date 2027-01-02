@@ -98,7 +98,7 @@ describe("Transportation office operations (mock server)", () => {
     expect(line.students).toHaveLength(line.subscribers);
     expect(line.stops_list.reduce((sum, stop) => sum + stop.subscribers, 0)).toBe(line.subscribers);
     expect(line.students.some((student) => student.identifier === "240100102")).toBe(true);
-    expect(line.subscribers + line.seats_free + line.reserved).toBe(line.bus.seats);
+    expect(line.subscribers + line.seats_free + line.reserved).toBe(line.seats ?? line.bus?.seats);
     expect((await errorOf(getOpsLine("ln_nope"))).code).toBe(OpsErrorCode.LineNotFound);
   });
 
@@ -167,10 +167,10 @@ describe("adding, deleting and merging lines (mock server)", () => {
     await signIn("TRN-1001");
     const added = await createLine(NEW_LINE);
     expect(added.subscribers).toBe(0);
-    expect(added.seats_free).toBe(added.bus.seats);
+    expect(added.seats_free).toBe(added.seats ?? added.bus?.seats);
     await signIn("240100101");
     const seen = (await listLines()).find((line) => line.code === "99");
-    expect(seen?.seats_available).toBe(added.bus.seats);
+    expect(seen?.seats_available).toBe(added.seats ?? added.bus?.seats);
     const booked = await createSubscription(added.line.line_id, `${added.line.line_id}_s2`);
     expect(booked.line.code).toBe("99");
     // A held seat is enough to keep the line from being deleted.

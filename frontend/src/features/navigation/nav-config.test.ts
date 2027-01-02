@@ -58,7 +58,7 @@ describe("role navigation", () => {
     expect(itemKeys(Role.Finance)).toEqual(["payments", "refunds", "complaints", "reports"]);
     expect(itemKeys(Role.StudentAffairs)).toEqual(["students", "violations"]);
     expect(itemKeys(Role.Clinic)).toEqual(["emergencies", "clinic"]);
-    expect(itemKeys(Role.BusCompany)).toEqual(["busCompany"]);
+    expect(itemKeys(Role.BusCompany)).toEqual(["busCompany", "fleetRequests"]);
     expect(itemKeys(Role.SecretaryGeneral)).toEqual(["secretaryGeneral", "reports"]);
     expect(itemKeys(Role.Hse)).toEqual(["modelPermits", "forwardedComplaints"]);
     expect(itemKeys(Role.Registration)).toEqual(["forwardedComplaints"]);

@@ -3,10 +3,12 @@ import {
   BadgeAlert,
   Bell,
   Building2,
+  Calculator,
   Bus,
   CalendarCheck,
   CalendarClock,
   CalendarDays,
+  ClipboardCheck,
   ClipboardList,
   CreditCard,
   FileBarChart,
@@ -79,7 +81,9 @@ export type NavItemKey =
   | "users"
   | "bookingWindow"
   | "modelPermits"
-  | "forwardedComplaints";
+  | "forwardedComplaints"
+  | "busPlanning"
+  | "fleetRequests";
 
 /** Keys under `nav.groups`. */
 type NavGroupKey =
@@ -289,6 +293,8 @@ const READY_OFFICE_PAGES: ReadonlySet<NavItemKey> = new Set([
   "bookingWindow",
   "modelPermits",
   "forwardedComplaints",
+  "busPlanning",
+  "fleetRequests",
 ]);
 
 /** Offices whose own page isn't the first in their menu: they land on it after sign-in. */
@@ -360,6 +366,7 @@ const OFFICE_GROUPS: readonly OfficeNavGroup[] = [
     key: "fleet",
     items: [
       { key: "lineDirectory", icon: Route, segment: "lines", roles: [Transport] },
+      { key: "busPlanning", icon: Calculator, segment: "planning", roles: [Transport] },
       { key: "busesDrivers", icon: Bus, segment: "buses", roles: [Transport] },
       { key: "returnTimes", icon: Clock, segment: "return-times", roles: [Transport] },
       { key: "events", icon: CalendarDays, segment: "events", roles: [Transport] },
@@ -388,6 +395,13 @@ const OFFICE_GROUPS: readonly OfficeNavGroup[] = [
         icon: Building2,
         segment: "bus-company",
         roles: [BusCompany],
+        primary: true,
+      },
+      {
+        key: "fleetRequests",
+        icon: ClipboardCheck,
+        segment: "fleet-requests",
+        roles: [Transport, BusCompany],
         primary: true,
       },
       {

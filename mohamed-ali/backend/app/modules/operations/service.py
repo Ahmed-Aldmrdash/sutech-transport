@@ -324,9 +324,25 @@ async def line_detail(session: AsyncSession, user: Account, line_id: uuid.UUID, 
     line = await _get_line(session, line_id)
     used = (await seats_used_by_line(session, [line.id])).get(line.id, 0)
     out = line_to_out(line, lang, used)
-    a = await session.scalar(
-        select(LineAssignment).where(LineAssignment.line_id == line.id, LineAssignment.is_active.is_(True)).limit(1)
-    )
+    from app.modules.operations.planning import bus_details_visible, placement_of_student
+
+    visible, reveal = await bus_details_visible(session)
+    is_office_or_crew = user.role in OFFICE_ROLES + CREW_ROLES
+    subscribed = not is_office_or_crew and await session.scalar(text(
+        "SELECT 1 FROM subscriptions WHERE student_id = :u AND line_id = :l "
+        "AND status IN ('reserved','payment_review','active') LIMIT 1"
+    ), {"u": as_uuid(user.id), "l": line.id})
+    # Students see only the line and its stops; their own bus shows from the day the university set.
+    if is_office_or_crew:
+        a = await session.scalar(
+            select(LineAssignment).where(LineAssignment.line_id == line.id, LineAssignment.is_active.is_(True)).limit(1)
+        )
+    elif subscribed and visible:
+        a = await placement_of_student(session, line.id, as_uuid(user.id))
+    else:
+        a = None
+    out["bus_details_from"] = reveal
+    out["bus_pending"] = bool(subscribed and not visible)
     bus_out = None
     if a:
         b = await session.get(Bus, a.bus_id)
@@ -345,28 +361,10 @@ async def line_detail(session: AsyncSession, user: Account, line_id: uuid.UUID, 
 
 # ---- Trips & Crew ----
 async def _build_roster(session: AsyncSession, trip: Trip) -> None:
-    dep_utc = at_cairo(trip.service_date, trip.departure_time)
-    stops = {s.id for s in (await session.scalars(select(Stop).where(Stop.line_id == trip.line_id))).all()}
-    absences = (
-        await session.scalars(
-            select(Absence).where(Absence.service_date == trip.service_date, Absence.status == AbsenceStatus.active)
-        )
-    ).all()
-    away = {a.student_id: a for a in absences}
-    for r in await active_subscribers(session, trip.line_id):
-        if r.activated_at and r.activated_at >= dep_utc:
-            continue
-        sid = as_uuid(r.student_id)
-        ab = away.get(sid)
-        session.add(
-            TripRider(
-                trip_id=trip.id,
-                student_id=sid,
-                stop_id=as_uuid(r.stop_id) if r.stop_id and as_uuid(r.stop_id) in stops else None,
-                state=RiderState.not_going if ab else RiderState.waiting,
-                going_not_reason=ab.reason if ab else None,
-            )
-        )
+    """The trip's riders: the line's active subscribers that this bus carries (see planning)."""
+    from app.modules.operations.planning import sync_roster
+
+    await sync_roster(session, trip)
 
 
 async def ensure_trips_for_date(session: AsyncSession, service_date: date) -> None:
@@ -386,7 +384,7 @@ async def ensure_trips_for_date(session: AsyncSession, service_date: date) -> No
         if not line or not line.is_active:
             continue
         for direction, dep in (
-            (TripDirection.outbound, first_pickup_time(line) or FALLBACK_FIRST_PICKUP),
+            (TripDirection.outbound, line.morning_departure_time or first_pickup_time(line) or FALLBACK_FIRST_PICKUP),
             (TripDirection.return_trip, line.return_departure_time or DEFAULT_RETURN_TIME),
         ):
             exists = await session.scalar(
@@ -404,6 +402,8 @@ async def ensure_trips_for_date(session: AsyncSession, service_date: date) -> No
                 bus_id=a.bus_id,
                 driver_id=a.driver_id,
                 supervisor_user_id=a.supervisor_user_id,
+                supervisor_user_ids=[str(x) for x in (a.supervisor_user_ids or [])]
+                or ([str(a.supervisor_user_id)] if a.supervisor_user_id else []),
                 direction=direction,
                 service_date=service_date,
                 departure_time=dep,
@@ -426,7 +426,7 @@ async def _assert_crew_of_trip(session: AsyncSession, user: Account, trip: Trip)
     me_driver = await session.scalar(select(Driver.id).where(Driver.user_id == uid))
     if user.role == "driver" and me_driver and me_driver == trip.driver_id:
         return
-    if user.role == "supervisor" and trip.supervisor_user_id == uid:
+    if user.role == "supervisor" and (trip.supervisor_user_id == uid or str(uid) in [str(x) for x in (trip.supervisor_user_ids or [])]):
         return
     if user.role == "driver" and me_driver:
         relieved = await session.scalar(
@@ -547,7 +547,9 @@ async def crew_today(session: AsyncSession, user: Account, lang: str) -> dict[st
     await ensure_trips_for_date(session, today)
     uid = as_uuid(user.id)
     me_driver = await session.scalar(select(Driver.id).where(Driver.user_id == uid))
-    cond = (Trip.driver_id == me_driver) if (user.role == "driver" and me_driver) else (Trip.supervisor_user_id == uid)
+    cond = (Trip.driver_id == me_driver) if (user.role == "driver" and me_driver) else or_(
+        Trip.supervisor_user_id == uid, Trip.supervisor_user_ids.contains([str(uid)])
+    )
     trips = (
         await session.scalars(select(Trip).where(Trip.service_date == today, cond).order_by(Trip.direction.desc()))
     ).all()
@@ -583,7 +585,7 @@ async def crew_today(session: AsyncSession, user: Account, lang: str) -> dict[st
         home = await session.scalar(select(LineAssignment).where(
             LineAssignment.is_active.is_(True),
             (LineAssignment.driver_id == me_driver) if (user.role == "driver" and me_driver)
-            else (LineAssignment.supervisor_user_id == uid),
+            else or_(LineAssignment.supervisor_user_id == uid, LineAssignment.supervisor_user_ids.contains([str(uid)])),
         ).order_by(LineAssignment.created_at.desc()).limit(1))
         if not home:
             raise err(404, "NO_ASSIGNMENT", "No line assigned to you today")
@@ -607,7 +609,9 @@ async def crew_today(session: AsyncSession, user: Account, lang: str) -> dict[st
         }
     line = await _get_line(session, trips[0].line_id)
     bus = await session.get(Bus, trips[0].bus_id)
-    assignment_filter = (LineAssignment.driver_id == me_driver) if user.role == "driver" else (LineAssignment.supervisor_user_id == uid)
+    assignment_filter = (LineAssignment.driver_id == me_driver) if user.role == "driver" else or_(
+        LineAssignment.supervisor_user_id == uid, LineAssignment.supervisor_user_ids.contains([str(uid)])
+    )
     assignment = await session.scalar(select(LineAssignment).where(
         LineAssignment.line_id == line.id, LineAssignment.is_active.is_(True), assignment_filter,
     ).order_by(LineAssignment.created_at.desc()).limit(1))
@@ -1276,6 +1280,9 @@ async def admin_lines(session: AsyncSession) -> dict[str, Any]:
                     "driver_phone": drv.phone_number if drv else ""} if bus else None,
             "stops": len(l.stops), "first_pickup": hhmm(first_pickup_time(l)),
             "subscribers": subscribers, "reserved": reserved, "seats_free": free,
+            "seats": l.total_seats,
+            "buses_count": int(await session.scalar(select(func.count()).select_from(LineAssignment).where(
+                LineAssignment.line_id == l.id, LineAssignment.is_active.is_(True))) or 0),
         })
     return {
         "items": items,
@@ -1384,7 +1391,7 @@ async def admin_line_detail(session: AsyncSession, line_id: uuid.UUID) -> dict[s
         "bus":{"plate":bus.plate_number,"bus_type":bus.bus_type.value,"seats":bus.capacity,
             "driver_name":driver.full_name if driver else "","driver_phone":driver.phone_number if driver else ""} if bus else None,
         "stops":len(line.stops),"first_pickup":hhmm(first_pickup_time(line)),"subscribers":active_subscribers,
-        "reserved":reserved,"seats_free":max(line.total_seats-used,0),
+        "reserved":reserved,"seats_free":max(line.total_seats-used,0),"seats":line.total_seats,
         "stops_list":[{"order":s.stop_order,"name":s.ar_name,"pickup_time":hhmm(s.pickup_time),
             "subscribers":stop_counts.get(s.id,0)} for s in line.stops],
         "students":students,"today_trip_id":str(trip.id) if trip else None,
@@ -1562,17 +1569,30 @@ async def admin_attendance(session: AsyncSession, line_id: uuid.UUID, d: Optiona
         return {**base, "is_service_day": True, "trip_status": "not_started", "counts": counts, "riders": riders}
     if d == cairo_today():
         await ensure_trips_for_date(session, d)
-    trip = await session.scalar(
-        select(Trip).where(Trip.line_id == line_id, Trip.service_date == d, Trip.direction == TripDirection.outbound).limit(1)
-    )
-    if not trip:
+    trips = (await session.scalars(
+        select(Trip).where(Trip.line_id == line_id, Trip.service_date == d, Trip.direction == TripDirection.outbound)
+        .order_by(Trip.created_at)
+    )).all()
+    if not trips:
         return {**base, "is_service_day": True, "trip_status": None, "counts": dict(EMPTY_COUNTS), "riders": []}
+    # A line with several buses: one list for the whole line, every bus's riders together.
+    counts = dict(EMPTY_COUNTS)
+    riders: list[dict[str, Any]] = []
+    for trip in trips:
+        for key, value in (await _counts(session, trip.id)).items():
+            counts[key] = counts.get(key, 0) + value
+        riders.extend(await riders_of_trip(session, trip))
+    states = {t.status for t in trips}
+    status = (TripStatus.in_progress if TripStatus.in_progress in states
+              else TripStatus.ended if states == {TripStatus.ended}
+              else TripStatus.in_progress if TripStatus.ended in states
+              else TripStatus.not_started)
     return {
         **base,
         "is_service_day": True,
-        "trip_status": trip.status.value,
-        "counts": await _counts(session, trip.id),
-        "riders": await riders_of_trip(session, trip),
+        "trip_status": status.value,
+        "counts": counts,
+        "riders": riders,
     }
 
 
@@ -1597,54 +1617,70 @@ async def _replace_stops(session: AsyncSession, line: Line, stops: list[StopIn])
         )
 
 
+def _hm(value: Optional[str]) -> Optional[time]:
+    return time(*map(int, value.split(":"))) if value else None
+
+
 async def create_line(session: AsyncSession, user: Account, body: LineCreate) -> dict[str, Any]:
+    """A line is its name, stops, times and the seats the office opens. Buses come later, once
+    bookings show how many are needed; the old form may still send one bus with its driver."""
     if await session.scalar(select(Line.id).where(Line.code == body.code)):
         raise err(409, "CONFLICT", "line code already exists")
-    if await session.scalar(select(Bus.id).where(Bus.plate_number == body.plate)):
+    if body.plate and await session.scalar(select(Bus.id).where(Bus.plate_number == body.plate)):
         raise err(409, "CONFLICT", "bus plate already exists")
-    driver = Driver(
-        full_name=body.driver.name_ar,
-        name_ar=body.driver.name_ar,
-        name_en=body.driver.name_en,
-        phone_number=body.driver.phone,
-        # The line form does not collect license details. Keep the driver pending
-        # until the company supplies them; never invent legal-document values.
-        license_number=None,
-        license_expires_on=None,
-    )
-    session.add(driver)
-    await session.flush()
-    capacity = SEATS_BY_BUS_TYPE[body.bus_type.value]
-    bus = Bus(
-        plate_number=body.plate,
-        bus_code=f"LINE-{body.code}",
-        bus_type=body.bus_type,
-        capacity=capacity,
-        owner=BusOwner.abu_el_hol,
-        default_driver_id=driver.id,
-    )
-    session.add(bus)
+    from app.modules.subscriptions.router import Term
+
+    term = await session.scalar(select(Term).where(Term.is_current.is_(True)).limit(1))
+    price = (term.fee_piasters if term and term.fee_piasters is not None else None) or (
+        await session.scalar(select(Line.price_piasters).where(Line.is_active.is_(True)).limit(1))
+    ) or 1_500_000
     stops = [
         Stop(
             ar_name=stop.ar_name,
             en_name=stop.en_name,
             stop_order=index,
-            pickup_time=time(*map(int, stop.pickup_time.split(":"))),
+            pickup_time=_hm(stop.pickup_time),
         )
         for index, stop in enumerate(body.stops, start=1)
     ]
+    bus = driver = None
+    if body.bus_type and body.plate and body.driver:
+        driver = Driver(
+            full_name=body.driver.name_ar,
+            name_ar=body.driver.name_ar,
+            name_en=body.driver.name_en,
+            phone_number=body.driver.phone,
+            # The line form does not collect license details. Keep the driver pending
+            # until the company supplies them; never invent legal-document values.
+            license_number=None,
+            license_expires_on=None,
+        )
+        session.add(driver)
+        await session.flush()
+        bus = Bus(
+            plate_number=body.plate,
+            bus_code=f"LINE-{body.code}",
+            bus_type=body.bus_type,
+            capacity=SEATS_BY_BUS_TYPE[body.bus_type.value],
+            owner=BusOwner.abu_el_hol,
+            default_driver_id=driver.id,
+        )
+        session.add(bus)
     line = Line(
         code=body.code,
         ar_name=body.ar_name,
         en_name=body.en_name,
-        price_piasters=1_500_000,
+        price_piasters=int(price),
         bus_type=body.bus_type,
-        total_seats=capacity,
+        total_seats=body.total_seats if body.total_seats is not None else (bus.capacity if bus else 0),
+        morning_departure_time=_hm(body.morning_departure_time),
+        return_departure_time=_hm(body.return_departure_time),
         stops=stops,
     )
     session.add(line)
     await session.flush()
-    session.add(LineAssignment(line_id=line.id, bus_id=bus.id, driver_id=driver.id, starts_on=cairo_today()))
+    if bus:
+        session.add(LineAssignment(line_id=line.id, bus_id=bus.id, driver_id=driver.id, starts_on=cairo_today()))
     record_audit(as_uuid(user.id), "line_created", "operations", body.code)
     await session.commit()
     return await admin_line_detail(session, line.id)
@@ -1654,10 +1690,28 @@ async def update_line(session: AsyncSession, user: Account, line_id: uuid.UUID, 
     line = await _get_line(session, line_id)
     data = body.model_dump(exclude_unset=True)
     stops = data.pop("stops", None)
+    stop_times = data.pop("stop_times", None)
+    if "total_seats" in data and data["total_seats"] is not None:
+        booked = (await seats_used_by_line(session, [line.id])).get(line.id, 0)
+        if data["total_seats"] < booked:
+            raise HTTPException(status_code=422, detail={
+                "code": "SEATS_BELOW_BOOKED", "booked": booked,
+                "message": f"{booked} seats are already booked on this line",
+            })
+    for key in ("morning_departure_time", "return_departure_time"):
+        if key in data:
+            data[key] = _hm(data[key])
     for k, v in data.items():
         setattr(line, k, v)
     if stops is not None:
         await _replace_stops(session, line, body.stops or [])
+    if stop_times:
+        by_id = {s.id: s for s in line.stops}
+        for item in stop_times:
+            stop = by_id.get(as_uuid(item["stop_id"]))
+            if not stop:
+                raise err(422, "STOP_NOT_ON_LINE")
+            stop.pickup_time = _hm(item["pickup_time"])
     record_audit(as_uuid(user.id), "line_updated", "operations", line.code)
     await session.commit()
     return await line_detail(session, user, line.id, "ar")

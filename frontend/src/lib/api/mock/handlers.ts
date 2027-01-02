@@ -12,6 +12,7 @@ const LOADERS: Record<MockFeatureName, () => Promise<unknown>> = {
   [MockFeature.AdminSystem]: () => import("@/features/admin-system/mock"),
   [MockFeature.Assistant]: () => import("@/features/assistant/mock"),
   [MockFeature.BookingWindow]: () => import("@/features/booking-window/mock"),
+  [MockFeature.BusPlanning]: () => import("@/features/bus-planning/mock"),
   [MockFeature.Discipline]: () => import("@/features/discipline/mock"),
   [MockFeature.Announcements]: () => import("@/features/announcements/mock"),
   [MockFeature.Attendance]: () => import("@/features/attendance/mock"),

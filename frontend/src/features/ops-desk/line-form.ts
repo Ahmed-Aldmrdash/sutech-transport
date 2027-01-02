@@ -1,5 +1,3 @@
-import { PHONE_PATTERN } from "@/features/admin-system/schema";
-import { BusType } from "@/features/lines/schema";
 import { toLatinDigits } from "@/lib/format";
 import { CAMPUS_ARRIVAL_TIME, type CreateLineBody } from "./schema";
 
@@ -16,11 +14,10 @@ export interface LineFormValues {
   code: string;
   nameAr: string;
   nameEn: string;
-  busType: BusType;
-  plate: string;
-  driverAr: string;
-  driverEn: string;
-  phone: string;
+  /** Seats opened for booking on the whole line. */
+  seats: string;
+  morningTime: string;
+  returnTime: string;
   stops: LineStopValues[];
 }
 
@@ -35,23 +32,25 @@ export const EMPTY_LINE_FORM: LineFormValues = {
   code: "",
   nameAr: "",
   nameEn: "",
-  busType: BusType.Coaster,
-  plate: "",
-  driverAr: "",
-  driverEn: "",
-  phone: "",
+  seats: "",
+  morningTime: "",
+  returnTime: "16:30",
   stops: [emptyStop("stop-1"), emptyStop("stop-2")],
 };
 
 /** Message keys under `desk.ops.lineForm`. */
-export type LineFormError = "required" | "phoneInvalid" | "timeOrder" | "timeLate";
+export type LineFormError =
+  "required" | "seatsInvalid" | "timeOrder" | "timeLate" | "morningLate" | "returnRange";
 
 /** A field's error, by its name ("code") or its stop row and name ("stop-2.time"). */
 export type LineFormErrors = Record<string, LineFormError | undefined>;
 
-const phoneOf = (text: string) => toLatinDigits(text).replace(/\s+/g, "");
+const REQUIRED = ["code", "nameAr", "nameEn"] as const;
+const MAX_SEATS = 5000;
+const RETURN_EARLIEST = "12:00";
+const RETURN_LATEST = "20:00";
 
-const REQUIRED = ["code", "nameAr", "nameEn", "plate", "driverAr", "driverEn"] as const;
+const seatsOf = (text: string) => Number(toLatinDigits(text.trim()));
 
 /** The same checks the server makes, so most mistakes are caught before sending. */
 export function validateLineForm(values: LineFormValues): LineFormErrors {
@@ -59,7 +58,16 @@ export function validateLineForm(values: LineFormValues): LineFormErrors {
   for (const field of REQUIRED) {
     if (!values[field].trim()) errors[field] = "required";
   }
-  if (!PHONE_PATTERN.test(phoneOf(values.phone))) errors.phone = "phoneInvalid";
+  const seats = seatsOf(values.seats);
+  if (!values.seats.trim()) errors.seats = "required";
+  else if (!Number.isInteger(seats) || seats < 1 || seats > MAX_SEATS)
+    errors.seats = "seatsInvalid";
+  const first = values.stops[0]?.time ?? "";
+  if (values.morningTime && first && values.morningTime > first) errors.morningTime = "morningLate";
+  if (!values.returnTime) errors.returnTime = "required";
+  else if (values.returnTime < RETURN_EARLIEST || values.returnTime > RETURN_LATEST) {
+    errors.returnTime = "returnRange";
+  }
   let before = "";
   for (const stop of values.stops) {
     if (!stop.nameAr.trim()) errors[`${stop.key}.nameAr`] = "required";
@@ -77,13 +85,9 @@ export function toCreateLineBody(values: LineFormValues): CreateLineBody {
     code: toLatinDigits(values.code.trim()),
     name_ar: values.nameAr.trim(),
     name_en: values.nameEn.trim(),
-    bus_type: values.busType,
-    plate: values.plate.trim(),
-    driver: {
-      name_ar: values.driverAr.trim(),
-      name_en: values.driverEn.trim(),
-      phone: phoneOf(values.phone),
-    },
+    total_seats: seatsOf(values.seats),
+    ...(values.morningTime ? { morning_departure_time: values.morningTime } : {}),
+    return_departure_time: values.returnTime,
     stops: values.stops.map((stop) => ({
       pickup_time: stop.time,
       name_ar: stop.nameAr.trim(),

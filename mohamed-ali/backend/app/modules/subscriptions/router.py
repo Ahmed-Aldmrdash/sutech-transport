@@ -318,6 +318,9 @@ class Term(Base):
     starts_on: Mapped[date] = mapped_column(Date, nullable=False)
     ends_on: Mapped[date] = mapped_column(Date, nullable=False)
     is_current: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false", index=True)
+    # The university sets the term's fee (same for every line) and the day students first see their bus.
+    fee_piasters: Mapped[Optional[int]] = mapped_column(BigInteger, nullable=True)
+    bus_details_from: Mapped[Optional[date]] = mapped_column(Date, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
 
 
@@ -378,6 +381,8 @@ class Subscription(Base):
         index=True,
     )
     price_piasters: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    # The office's own choice of bus for this student; null means the system places them by stop.
+    bus_assignment_id: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True), nullable=True)
     reserved_until: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True, index=True)
     start_date: Mapped[Optional[date]] = mapped_column(Date, nullable=True)
     end_date: Mapped[Optional[date]] = mapped_column(Date, nullable=True, index=True)
@@ -894,7 +899,8 @@ async def update_booking_window(session: AsyncSession, user: CurrentUser, body: 
     elif body.action == "extend":
         if not win.closes_at:
             raise err(409, "NEVER_OPENED")
-        if not body.closes_at or body.closes_at <= win.closes_at:
+        # The office may move the closing time later or earlier, as long as it is still ahead.
+        if not body.closes_at or body.closes_at <= now or (win.opens_at and body.closes_at <= win.opens_at):
             raise err(422, "EXTEND_MUST_BE_LATER")
         win.closes_at = body.closes_at
         audit_action = "booking_extended"
@@ -977,7 +983,9 @@ async def create_subscription(session: AsyncSession, user_id: uuid.UUID, body: S
     await expire_stale_holds(session)
     term = await current_term(session)
     win = await session.scalar(select(BookingWindow).where(BookingWindow.term_id == term.id))
-    if win and _compute_window_status(win) != "open":
+    # Students and employees book only while the transport office keeps the window open,
+    # never during the term.
+    if _compute_window_status(win) != "open":
         raise err(409, "BOOKING_CLOSED", "Booking window is currently closed")
 
     route = await route_info(session, body.line_id, lock=True)
@@ -2520,6 +2528,14 @@ async def can_read_file(session: AsyncSession, user: CurrentUser, storage_key: s
             return True
         # _office_visible assumes an office role, so check the role first.
         return user.role in {"finance", "transport_admin", "super_admin", "hse"} and _office_visible(user.role, request)
+
+    fleet_paper = await session.scalar(text(
+        "SELECT 1 FROM fleet_units WHERE :k IN (bus_license_photo_key, bus_photo_key, driver_photo_key, "
+        "driver_license_photo_key) LIMIT 1"
+    ), {"k": storage_key})
+    if fleet_paper:
+        # Driver IDs and photos: the transport office, the super admin and Abu El Hol who sent them.
+        return user.role in {"transport_admin", "super_admin", "bus_company"}
 
     violation = await session.scalar(
         select(Violation).where(Violation.photo_storage_key == storage_key).limit(1)

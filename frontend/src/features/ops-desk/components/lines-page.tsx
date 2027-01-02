@@ -115,22 +115,29 @@ function LinesTable({ items }: { items: OpsLine[] }) {
         {
           key: "bus",
           header: t("bus"),
-          cell: (item) => (
-            <span className="flex flex-col">
-              <bdi className="font-bold text-ink-strong">{item.bus.plate}</bdi>
-              <span className="text-caption text-ink-muted">
-                {tAll("desk.events.typeSeats", {
-                  type: tAll(`student.busType.${item.bus.bus_type}`),
-                  seats: number(item.bus.seats),
-                })}
+          cell: (item) =>
+            item.bus ? (
+              <span className="flex flex-col">
+                <bdi className="font-bold text-ink-strong">{item.bus.plate}</bdi>
+                <span className="text-caption text-ink-muted">
+                  {tAll("desk.events.typeSeats", {
+                    type: tAll(`student.busType.${item.bus.bus_type}`),
+                    seats: number(item.bus.seats),
+                  })}
+                  {(item.buses_count ?? 1) > 1
+                    ? ` · ${t("moreBuses", { count: number((item.buses_count ?? 1) - 1) })}`
+                    : ""}
+                </span>
               </span>
-            </span>
-          ),
+            ) : (
+              <span className="text-ink-muted">{t("noBusYet")}</span>
+            ),
         },
         {
           key: "driver",
           header: t("driver"),
-          cell: (item) => <CallLink name={item.bus.driver_name} phone={item.bus.driver_phone} />,
+          cell: (item) =>
+            item.bus ? <CallLink name={item.bus.driver_name} phone={item.bus.driver_phone} /> : "—",
         },
         {
           key: "stops",
@@ -148,7 +155,7 @@ function LinesTable({ items }: { items: OpsLine[] }) {
           cell: (item) => (
             <span className="flex flex-col items-end">
               <span className="font-bold text-ink-strong tabular-nums">
-                {number(item.subscribers)}/{number(item.bus.seats)}
+                {number(item.subscribers)}/{number(item.seats ?? item.bus?.seats ?? 0)}
               </span>
               <span className="text-caption text-ink-muted">
                 {item.seats_free || item.reserved

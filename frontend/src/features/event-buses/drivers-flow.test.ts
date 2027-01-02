@@ -81,7 +81,7 @@ describe("Abu El Hol edits its drivers (mock server)", () => {
 
     // Seif rides line 7, so he gets the driver's mobile.
     await signIn("240100102");
-    expect((await getLine("ln_07")).bus.driver?.phone).toBe("01000009077");
+    expect((await getLine("ln_07")).bus?.driver?.phone).toBe("01000009077");
 
     await signIn("ADM-1001");
     const log = await listAudit();
