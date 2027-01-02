@@ -103,3 +103,17 @@ def test_otp_response_omits_null_demo_code():
 
     route = next(r for r in router.routes if getattr(r, "path", "").endswith("/otp"))
     assert route.response_model_exclude_none is True
+
+
+def test_uploads_are_kept_in_the_database(tmp_path, monkeypatch):
+    """Railway wipes the disk on redeploy: the file endpoint must fall back to the database copy."""
+    from unittest.mock import MagicMock
+    from app.modules.subscriptions import router as subs
+
+    monkeypatch.setattr(subs, "UPLOAD_DIR", str(tmp_path))
+    session = MagicMock()
+    key = subs.store_file(session, b"\x89PNG-data", "image/png")
+    stored = session.add.call_args.args[0]
+    assert isinstance(stored, subs.StoredFile)
+    assert (stored.storage_key, stored.content_type, stored.data) == (key, "image/png", b"\x89PNG-data")
+    assert (tmp_path / key).read_bytes() == b"\x89PNG-data"

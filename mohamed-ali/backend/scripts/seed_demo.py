@@ -208,6 +208,10 @@ async def main() -> None:
                     "reviewed_by": accounts["FIN-1001"].id, "reviewed_at": now - timedelta(hours=12),
                 })
             else:
+                from app.modules.subscriptions.router import StoredFile
+
+                await upsert(session, StoredFile, {"storage_key": DEMO_RECEIPT_KEY},
+                             {"content_type": "image/png", "data": DEMO_RECEIPT_PNG})
                 await upsert(session, Payment, {"reference_number": "DEMO-PAY-PENDING-02"}, {
                     "subscription_id": sub.id, "user_id": student.id, "method": PaymentMethod.bank_deposit,
                     "amount_piasters": line.price_piasters, "paid_on": TODAY,

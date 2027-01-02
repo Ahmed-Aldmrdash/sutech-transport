@@ -28,7 +28,7 @@ from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from fastapi import APIRouter, Depends, Header, HTTPException, Query
 from fastapi.encoders import jsonable_encoder
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import (
     BigInteger,
@@ -39,6 +39,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    LargeBinary,
     Sequence,
     String,
     Text,
@@ -236,6 +237,17 @@ class ViolationOutcome(str, enum.Enum):
     warning = "warning"
     investigation = "investigation"
     dismissed = "dismissed"
+
+
+class StoredFile(Base):
+    """A copy of every upload in the database, so files outlive a host's temporary disk."""
+
+    __tablename__ = "stored_files"
+
+    storage_key: Mapped[str] = mapped_column(String(80), primary_key=True)
+    content_type: Mapped[str] = mapped_column(String(100), nullable=False)
+    data: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
 
 
 class Term(Base):
@@ -713,12 +725,17 @@ def decode_file(f: ReceiptFileIn, allowed: set[str]) -> bytes:
     return data
 
 
-def store_file(data: bytes, content_type: str = "application/octet-stream") -> str:
+def store_file(session: AsyncSession, data: bytes, content_type: str = "application/octet-stream") -> str:
+    """Save to the upload folder and, in the same transaction, to the database."""
     ext = mimetypes.guess_extension(content_type) or ""
     key = f"{uuid.uuid4().hex}{ext}"
-    os.makedirs(UPLOAD_DIR, exist_ok=True)
-    with open(os.path.join(UPLOAD_DIR, key), "wb") as fh:
-        fh.write(data)
+    session.add(StoredFile(storage_key=key, content_type=content_type, data=data))
+    try:
+        os.makedirs(UPLOAD_DIR, exist_ok=True)
+        with open(os.path.join(UPLOAD_DIR, key), "wb") as fh:
+            fh.write(data)
+    except OSError:
+        log.warning("Could not write upload %s to disk; the database copy is kept", key)
     return key
 
 
@@ -1076,7 +1093,7 @@ async def submit_receipt(session: AsyncSession, user_id: uuid.UUID, body: Receip
         file_name=body.receipt.file_name,
         file_content_type=body.receipt.content_type,
         file_size_bytes=len(data),
-        file_storage_key=store_file(data, body.receipt.content_type),
+        file_storage_key=store_file(session, data, body.receipt.content_type),
     )
     session.add(p)
     sub.status = SubscriptionStatus.payment_review
@@ -1553,7 +1570,7 @@ async def _assert_none_open(session: AsyncSession, student_id: uuid.UUID, kind: 
         raise err(409, "REQUEST_ALREADY_OPEN")
 
 
-def _save_attachments(r: Request, files: list[ReceiptFileIn], allowed: set[str]) -> None:
+def _save_attachments(session: AsyncSession, r: Request, files: list[ReceiptFileIn], allowed: set[str]) -> None:
     if len(files) > MAX_ATTACHMENTS:
         raise err(422, "VALIDATION_ERROR", f"At most {MAX_ATTACHMENTS} files allowed")
     for f in files:
@@ -1563,7 +1580,7 @@ def _save_attachments(r: Request, files: list[ReceiptFileIn], allowed: set[str])
                 file_name=f.file_name,
                 content_type=f.content_type,
                 size_bytes=len(data),
-                storage_key=store_file(data, f.content_type),
+                storage_key=store_file(session, data, f.content_type),
             )
         )
 
@@ -1699,7 +1716,7 @@ async def create_refund(session: AsyncSession, user: CurrentUser, body: RefundIn
         guardian_user_id=guardian_user,
         status=first_status,
     )
-    _save_attachments(r, body.documents, ALLOWED_RECEIPT_TYPES)
+    _save_attachments(session, r, body.documents, ALLOWED_RECEIPT_TYPES)
     _add_event(r, first_status, RequestActor.student, user.id)
     return await _commit_new_request(session, r, lang)
 
@@ -1735,7 +1752,7 @@ async def create_complaint(session: AsyncSession, user: CurrentUser, body: Compl
         happened_on=body.happened_on,
         status=RequestStatus.submitted,
     )
-    _save_attachments(r, body.attachments, ALLOWED_PHOTO_TYPES | ALLOWED_RECEIPT_TYPES)
+    _save_attachments(session, r, body.attachments, ALLOWED_PHOTO_TYPES | ALLOWED_RECEIPT_TYPES)
     _add_event(r, RequestStatus.submitted, RequestActor.student, user.id)
     return await _commit_new_request(session, r, lang)
 
@@ -2241,7 +2258,7 @@ async def create_violation(session: AsyncSession, user: CurrentUser, body: Viola
     storage_key = None
     if body.photo:
         data = decode_file(body.photo, ALLOWED_PHOTO_TYPES)
-        storage_key = store_file(data, body.photo.content_type)
+        storage_key = store_file(session, data, body.photo.content_type)
 
     v = Violation(
         trip_id=body.trip_id,
@@ -2393,10 +2410,13 @@ async def api_get_uploaded_file(
     if not await can_read_file(session, user, storage_key):
         raise err(404, "FILE_NOT_FOUND", "Requested file not found")
     file_path = os.path.join(UPLOAD_DIR, storage_key)
-    if not os.path.isfile(file_path):
+    if os.path.isfile(file_path):
+        media_type, _ = mimetypes.guess_type(file_path)
+        return FileResponse(file_path, media_type=media_type or "application/octet-stream")
+    stored = await session.get(StoredFile, storage_key)
+    if stored is None:
         raise err(404, "FILE_NOT_FOUND", "Requested file not found")
-    media_type, _ = mimetypes.guess_type(file_path)
-    return FileResponse(file_path, media_type=media_type or "application/octet-stream")
+    return Response(content=stored.data, media_type=stored.content_type)
 
 
 # ---- Booking Window & Subscriptions -------------------------------------------------------------
