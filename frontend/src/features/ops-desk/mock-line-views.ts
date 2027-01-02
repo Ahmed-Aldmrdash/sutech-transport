@@ -64,6 +64,9 @@ export function opsLines(language: string): OpsLines {
   };
 }
 
+/** Stop pins the office set in this mock session, by "<line id>:<stop order>". */
+export const mockStopLocations = new Map<string, { lat: number; lng: number }>();
+
 export function opsLineDetail(line: MockLineSource, language: string, now: number): OpsLineDetail {
   const riders = mockRidersOf(line);
   const stopOf = (order: number) => line.stops[order - 1];
@@ -74,6 +77,8 @@ export function opsLineDetail(line: MockLineSource, language: string, now: numbe
       name: localized(language, nameAr, nameEn),
       pickup_time: time,
       subscribers: riders.filter((rider) => rider.stopOrder === index + 1).length,
+      stop_id: `${line.lineId}:${index + 1}`,
+      location: mockStopLocations.get(`${line.lineId}:${index + 1}`) ?? null,
     })),
     students: riders.map((rider) => ({
       student_id: rider.studentId,

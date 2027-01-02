@@ -116,6 +116,9 @@ test.describe("requests and violations", () => {
     await page.getByRole("dialog").getByRole("button", { name: "Forward" }).click();
     await expect(page.getByText("No reply yet.")).toBeVisible();
     await switchTo(page, "REG-1001");
+    // Registration lands on its students upload; the forwarded complaints are one tap away.
+    await page.waitForURL(/\/en\/admin\/student-import$/);
+    await page.getByRole("link", { name: "Forwarded complaints" }).first().click();
     await page.waitForURL(/\/en\/admin\/forwarded-complaints$/);
     await page.getByRole("link", { name: /Seif/ }).first().click();
     await expect(page.getByText("The driver shouted at a student on the bus.")).toBeVisible();

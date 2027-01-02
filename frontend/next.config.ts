@@ -40,6 +40,8 @@ function contentSecurityPolicy(): string {
   const api = isLive ? originOf(process.env.NEXT_PUBLIC_API_BASE_URL) : null;
   const files = isLive ? originsOf(process.env.NEXT_PUBLIC_FILE_ORIGINS) : [];
   const tiles = originOf(process.env.NEXT_PUBLIC_MAP_TILE_URL || DEV_TILE_URL);
+  // Live updates: the API's WebSocket, straight to the API host (a proxy can't carry it).
+  const socket = isLive ? originOf(process.env.NEXT_PUBLIC_WS_URL) : null;
   const directives: Record<string, string[]> = {
     "default-src": ["'self'"],
     "script-src": ["'self'", "'unsafe-inline'", ...(isDev ? ["'unsafe-eval'"] : [])],
@@ -58,6 +60,7 @@ function contentSecurityPolicy(): string {
       "'self'",
       ...(api ? [api] : []),
       ...(tiles ? [tiles] : []),
+      ...(socket ? [socket] : []),
       ...(isDev ? ["ws:"] : []),
     ],
     "media-src": ["'self'", "blob:"],

@@ -70,6 +70,57 @@ export const termSettingsBodySchema = z.object({
 });
 export type TermSettingsBody = z.infer<typeof termSettingsBodySchema>;
 
+// ---- Terms: the list, and starting the next one ----
+export const TermSeason = { Fall: "fall", Spring: "spring", Summer: "summer" } as const;
+export type TermSeason = (typeof TermSeason)[keyof typeof TermSeason];
+
+export const TermErrorCode = {
+  DatesInvalid: "TERM_DATES_INVALID",
+  Exists: "TERM_EXISTS",
+} as const;
+export type TermErrorCode = (typeof TermErrorCode)[keyof typeof TermErrorCode];
+
+export const termItemSchema = z.object({
+  term_id: id,
+  name: z.string(),
+  /** In the page language: "فصل ربيع 2027". */
+  label: z.string(),
+  starts_on: z.iso.date(),
+  ends_on: z.iso.date(),
+  is_current: z.boolean(),
+  fee_piasters: count.nullable(),
+  /** Bookings the term had (active and finished). */
+  riders: count,
+  active_riders: count,
+  booking_opened_at: isoDateTime().nullable(),
+  booking_closes_at: isoDateTime().nullable(),
+});
+export type TermItem = z.infer<typeof termItemSchema>;
+export const termsSchema = z.object({ items: z.array(termItemSchema) });
+export type Terms = z.infer<typeof termsSchema>;
+
+export const startTermBodySchema = z.object({
+  season: z.enum(TermSeason),
+  year: z.number().int().min(2024).max(2100),
+  starts_on: z.iso.date(),
+  ends_on: z.iso.date(),
+  /** Left out: the current term's fee carries over. */
+  fee_piasters: count.optional(),
+  bus_details_from: z.iso.date().optional(),
+});
+export type StartTermBody = z.infer<typeof startTermBodySchema>;
+
+export const startedTermSchema = z.object({
+  term_id: id,
+  name: z.string(),
+  label: z.string(),
+  /** The last term's bookings that were closed. */
+  closed_bookings: count,
+  /** Students told they can renew. */
+  riders_notified: count,
+});
+export type StartedTerm = z.infer<typeof startedTermSchema>;
+
 // ---- A line's buses ----
 const personSchema = z.object({
   user_id: id,

@@ -28,7 +28,7 @@ import { errorMessageKey } from "@/lib/api/errors";
 import { formatClockTime, formatMoney } from "@/lib/format";
 import { LineErrorCode, type LineDetail } from "../schema";
 
-const BOOKING_ERROR_CODES = [
+export const BOOKING_ERROR_CODES = [
   BookingWindowErrorCode.BookingClosed,
   DisciplineErrorCode.StudentBanned,
   SubscriptionErrorCode.SeatUnavailable,

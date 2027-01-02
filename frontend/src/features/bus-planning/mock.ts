@@ -18,12 +18,14 @@ import {
   getPlanningEndpoint,
   getTermSettingsEndpoint,
   listFleetRequestsEndpoint,
+  listTermsEndpoint,
   listSupervisorsEndpoint,
   removeAssignmentEndpoint,
   replyFleetRequestEndpoint,
   reviewFleetUnitEndpoint,
   setBusPlanEndpoint,
   setStudentBusEndpoint,
+  startTermEndpoint,
   submitFleetUnitEndpoint,
   updateAssignmentEndpoint,
   updateLineSettingsEndpoint,
@@ -35,6 +37,7 @@ import {
   FleetRequestStatus,
   FleetUnitStatus,
   PlanningErrorCode,
+  TermErrorCode,
   type BusCount,
   type FleetRequest,
   type FleetStep,
@@ -42,6 +45,7 @@ import {
   type LineBuses,
   type PlanningLine,
   type Supervisors,
+  type TermItem,
   type TermSettings,
 } from "./schema";
 
@@ -313,6 +317,70 @@ function releaseDriver(driverId: string, keep: string): string | null {
   }
   return left;
 }
+
+const SEASON_NAME = { fall: "Fall", spring: "Spring", summer: "Summer" } as const;
+const SEASON_AR = { Fall: "خريف", Spring: "ربيع", Summer: "صيفي" } as const;
+const pastTerms: TermItem[] = [];
+
+function termLabel(name: string, language: string): string {
+  const [season = "", year = ""] = name.split(" ");
+  const ar = SEASON_AR[season as keyof typeof SEASON_AR];
+  return language === "ar" && ar ? `فصل ${ar} ${year}` : `${name} term`;
+}
+
+function currentTermItem(language: string): TermItem {
+  return {
+    term_id: term.term_id,
+    name: term.name,
+    label: termLabel(term.name, language),
+    starts_on: term.starts_on,
+    ends_on: term.ends_on,
+    is_current: true,
+    fee_piasters: term.fee_piasters,
+    riders: 12,
+    active_riders: 12,
+    booking_opened_at: null,
+    booking_closes_at: null,
+  };
+}
+
+registerMock(listTermsEndpoint, (_input, { token, language }) => {
+  requireMockOffice(token, OFFICE);
+  return {
+    items: [
+      currentTermItem(language),
+      ...pastTerms.map((item) => ({ ...item, label: termLabel(item.name, language) })),
+    ],
+  };
+});
+
+registerMock(startTermEndpoint, ({ body }, { token, language }) => {
+  requireMockActor(token, TRANSPORT_ONLY);
+  const name = `${SEASON_NAME[body.season]} ${body.year}`;
+  if (body.ends_on <= body.starts_on || body.starts_on <= term.starts_on) {
+    refuse(HTTP.Unprocessable, TermErrorCode.DatesInvalid);
+  }
+  if (name === term.name || pastTerms.some((item) => item.name === name)) {
+    refuse(HTTP.Conflict, TermErrorCode.Exists);
+  }
+  const closed = currentTermItem(language).active_riders;
+  pastTerms.unshift({ ...currentTermItem(language), is_current: false, active_riders: 0 });
+  Object.assign(term, {
+    term_id: newMockId("term"),
+    name,
+    starts_on: body.starts_on,
+    ends_on: body.ends_on,
+    fee_piasters: body.fee_piasters ?? term.fee_piasters,
+    bus_details_from: body.bus_details_from ?? null,
+  });
+  return {
+    term_id: term.term_id,
+    name,
+    label: termLabel(name, language),
+    closed_bookings: closed,
+    riders_notified: closed,
+  };
+});
 
 registerMock(getTermSettingsEndpoint, (_input, { token }) => {
   requireMockOffice(token, OFFICE);

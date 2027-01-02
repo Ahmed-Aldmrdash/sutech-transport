@@ -22,6 +22,20 @@ from app.modules.reports import policy as reports_policy
 from app.modules.reports.policy import ReportsPolicy
 from app.modules.auth.service import SESSION_COOKIE, get_session_account
 from app.realtime.broker import websocket_stream
+from app.modules.platform import live
+
+
+if os.getenv("SENTRY_DSN"):
+    # Error tracking: every unhandled server error reaches Sentry with its request, no personal data.
+    import sentry_sdk
+
+    sentry_sdk.init(
+        dsn=os.environ["SENTRY_DSN"],
+        environment=os.getenv("SENTRY_ENVIRONMENT", settings.environment),
+        release=os.getenv("SUTECH_VERSION") or os.getenv("RAILWAY_GIT_COMMIT_SHA"),
+        traces_sample_rate=float(os.getenv("SENTRY_TRACES_SAMPLE_RATE", "0.05")),
+        send_default_pii=False,
+    )
 
 
 if settings.environment in {"development", "test"} and not os.getenv("REPORTS_POLICY_JSON"):
@@ -89,13 +103,19 @@ async def authenticated_live_events(websocket: WebSocket) -> None:
         await websocket.close(code=4403, reason="Origin not allowed")
         return
     token = websocket.cookies.get(SESSION_COOKIE)
+    # A page served from another host (Vercel) has no cookie here: it brings a one-time ticket.
+    ticket_account = live.redeem_ticket(websocket.query_params.get("ticket"))
+    if ticket_account is not None:
+        account_id = ticket_account
+    else:
+        try:
+            async with SessionFactory() as session:
+                account, _ = await get_session_account(session, token)
+            account_id = account.id
+        except Exception:
+            await websocket.close(code=4401, reason="Sign in required")
+            return
     try:
-        async with SessionFactory() as session:
-            account, _ = await get_session_account(session, token)
-    except Exception:
-        await websocket.close(code=4401, reason="Sign in required")
-        return
-    try:
-        await websocket_stream(websocket, account.id)
+        await websocket_stream(websocket, account_id)
     except WebSocketDisconnect:
         return

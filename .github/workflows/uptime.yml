@@ -1,0 +1,36 @@
+name: Uptime check
+
+# Every 30 minutes: is the live site up, and does the API answer through it?
+# A failed run makes GitHub e-mail the repository owner, so a down site is noticed.
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Site and API health
+        env:
+          SITE: ${{ vars.SUWAY_SITE_URL || 'https://suway-live.vercel.app' }}
+        run: |
+          set -u
+          fail=0
+          check() {
+            local name="$1" url="$2"
+            for attempt in 1 2 3; do
+              code=$(curl -s -o /tmp/body -w '%{http_code}' --max-time 30 "$url" || echo 000)
+              if [ "$code" = "200" ]; then echo "OK   $name ($url)"; return 0; fi
+              sleep 20
+            done
+            echo "::error::$name is down: HTTP $code from $url"
+            head -c 300 /tmp/body || true
+            fail=1
+          }
+          check "Site" "$SITE/ar/login"
+          check "API and database (through the site)" "$SITE/api/v1/health/ready"
+          exit $fail

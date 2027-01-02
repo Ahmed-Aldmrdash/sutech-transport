@@ -75,7 +75,24 @@ export const subscriptionSchema = z.object({
 });
 export type Subscription = z.infer<typeof subscriptionSchema>;
 
-export const mySubscriptionSchema = z.object({ subscription: subscriptionSchema.nullable() });
+/**
+ * Last term's line and stop, when the student rode then and has no booking this term: the
+ * booking page offers to book the same seat again in one step.
+ */
+export const renewalSchema = z.object({
+  line_id: z.string(),
+  line_code: z.string(),
+  line_name: z.string(),
+  stop_id: z.string(),
+  stop_name: z.string(),
+  previous_term: z.string(),
+});
+export type Renewal = z.infer<typeof renewalSchema>;
+
+export const mySubscriptionSchema = z.object({
+  subscription: subscriptionSchema.nullable(),
+  renewal: renewalSchema.nullable().optional(),
+});
 export type MySubscription = z.infer<typeof mySubscriptionSchema>;
 
 export const createSubscriptionBodySchema = z.object({

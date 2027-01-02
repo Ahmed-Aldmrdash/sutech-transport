@@ -24,6 +24,7 @@ import { createFleetRequest, getPlanning, setBusPlan } from "../api";
 import { PLAN_TYPES, mixSeats } from "../mix";
 import { PlanningErrorCode, type BusCount, type Planning, type PlanningLine } from "../schema";
 import { TermSettingsCard } from "./term-settings-card";
+import { TermsCard } from "./terms-card";
 import { useMixText, useViewerRole } from "./shared";
 
 const ERRORS = Object.values(PlanningErrorCode);
@@ -35,10 +36,17 @@ const ERRORS = Object.values(PlanningErrorCode);
 export function PlanningPage() {
   const t = useTranslations("desk.planning");
   const state = useAsync((signal) => getPlanning({ signal }), []);
+  const [termRound, setTermRound] = useState(0);
   return (
     <div className="flex flex-col gap-6">
       <PageHeader title={t("title")} description={t("lead")} />
-      <TermSettingsCard />
+      <TermSettingsCard key={termRound} />
+      <TermsCard
+        onStarted={() => {
+          setTermRound((round) => round + 1);
+          state.refresh();
+        }}
+      />
       <DeskListState state={state}>
         {(planning: Planning) => <PlanningBody planning={planning} onChanged={state.refresh} />}
       </DeskListState>

@@ -23,8 +23,14 @@ import {
   subscriptionParamsSchema,
   supervisorBodySchema,
   supervisorsSchema,
+  startTermBodySchema,
+  startedTermSchema,
   termSettingsBodySchema,
   termSettingsSchema,
+  termsSchema,
+  type StartTermBody,
+  type StartedTerm,
+  type Terms,
   updateAssignmentBodySchema,
   type AddLineBusBody,
   type BusPlanBody,
@@ -280,6 +286,12 @@ export const reviewFleetUnitEndpoint = defineEndpoint({
   response: fleetRequestSchema,
 });
 
+export function listTerms(options?: RequestOptions): Promise<Terms> {
+  return callEndpoint(listTermsEndpoint, {}, options);
+}
+export function startTerm(body: StartTermBody): Promise<StartedTerm> {
+  return callEndpoint(startTermEndpoint, { body });
+}
 export function getTermSettings(options?: RequestOptions): Promise<TermSettings> {
   return callEndpoint(getTermSettingsEndpoint, {}, options);
 }
@@ -402,7 +414,39 @@ export function reviewFleetUnit(
   return callEndpoint(reviewFleetUnitEndpoint, { params: { unit_id: unitId }, body }, options);
 }
 
+export const listTermsEndpoint = defineEndpoint({
+  id: "planning.terms",
+  method: HttpMethod.Get,
+  path: "/admin/terms",
+  summary:
+    "Every term, newest first: dates, whether it is the current one, its fee, how many " +
+    "bookings it had and how many are still active, and its booking window. `label` is the " +
+    "name in the page language.",
+  tag: TAG,
+  access: OFFICE,
+  response: termsSchema,
+});
+
+export const startTermEndpoint = defineEndpoint({
+  id: "planning.startTerm",
+  method: HttpMethod.Post,
+  path: "/admin/terms",
+  summary:
+    "Starts the next term (the Transportation office): it must start after the current one. " +
+    "The current term's live bookings end (expired) and its booking window closes; the new " +
+    "term becomes the current one and its fee (or the old fee) applies to every active line. " +
+    "Students who rode last term get a notification that they can renew on the same line and " +
+    "stop, and so do their guardians. Students then renew from their booking page once the " +
+    "new booking window opens. Errors: TERM_DATES_INVALID (422), TERM_EXISTS (409).",
+  tag: TAG,
+  access: TRANSPORT_ONLY,
+  body: startTermBodySchema,
+  response: startedTermSchema,
+});
+
 export const busPlanningEndpoints = [
+  listTermsEndpoint,
+  startTermEndpoint,
   getTermSettingsEndpoint,
   updateTermSettingsEndpoint,
   updateLineSettingsEndpoint,

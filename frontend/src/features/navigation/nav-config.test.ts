@@ -61,9 +61,9 @@ describe("role navigation", () => {
     expect(itemKeys(Role.BusCompany)).toEqual(["busCompany", "fleetRequests"]);
     expect(itemKeys(Role.SecretaryGeneral)).toEqual(["secretaryGeneral", "reports"]);
     expect(itemKeys(Role.Hse)).toEqual(["modelPermits", "forwardedComplaints"]);
-    expect(itemKeys(Role.Registration)).toEqual(["forwardedComplaints"]);
+    expect(itemKeys(Role.Registration)).toEqual(["studentImport", "forwardedComplaints"]);
     expect(roleHomeHref(navigationFor(Role.Hse))).toBe("/admin/model-permits");
-    expect(roleHomeHref(navigationFor(Role.Registration))).toBe("/admin/forwarded-complaints");
+    expect(roleHomeHref(navigationFor(Role.Registration))).toBe("/admin/student-import");
     expect(itemKeys(Role.Transport)).toContain("events");
     expect(itemKeys(Role.Finance)).not.toContain("events");
     expect(itemKeys(Role.Finance)).not.toContain("liveTracking");

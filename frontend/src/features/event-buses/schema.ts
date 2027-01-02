@@ -233,7 +233,13 @@ export type FleetBusState = (typeof FleetBusState)[keyof typeof FleetBusState];
 // ---------------------------------------------------------------------------------------------
 // Drivers (Abu El Hol edits them: meeting of 2026-11-22)
 
-export const LicenseState = { Ok: "ok", Expiring: "expiring", Expired: "expired" } as const;
+export const LicenseState = {
+  Ok: "ok",
+  Expiring: "expiring",
+  Expired: "expired",
+  /** No licence recorded for the driver yet. */
+  Missing: "missing",
+} as const;
 export type LicenseState = (typeof LicenseState)[keyof typeof LicenseState];
 /** A licence ending within this many days shows "expires soon". */
 export const LICENSE_WARNING_DAYS = 30;
@@ -248,7 +254,12 @@ export const fleetDriverSchema = z.object({
   /** null for a driver added without his licence yet (the office fills it in). */
   license_number: z.string().nullable(),
   license_expires_on: z.iso.date().nullable(),
-  license_state: z.enum([LicenseState.Ok, LicenseState.Expiring, LicenseState.Expired]),
+  license_state: z.enum([
+    LicenseState.Ok,
+    LicenseState.Expiring,
+    LicenseState.Expired,
+    LicenseState.Missing,
+  ]),
   /** When Abu El Hol last changed this driver's details; null if never. */
   updated_by_company_at: isoDateTime().nullable(),
 });

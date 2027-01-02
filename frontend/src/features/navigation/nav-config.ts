@@ -13,6 +13,7 @@ import {
   CreditCard,
   FileBarChart,
   FileClock,
+  FileSpreadsheet,
   Forward,
   HeartPulse,
   House,
@@ -26,6 +27,7 @@ import {
   MessageSquareWarning,
   Receipt,
   Route,
+  Satellite,
   ScanLine,
   Settings,
   ShieldAlert,
@@ -82,6 +84,8 @@ export type NavItemKey =
   | "bookingWindow"
   | "modelPermits"
   | "forwardedComplaints"
+  | "studentImport"
+  | "gpsDevices"
   | "busPlanning"
   | "fleetRequests";
 
@@ -293,6 +297,8 @@ const READY_OFFICE_PAGES: ReadonlySet<NavItemKey> = new Set([
   "bookingWindow",
   "modelPermits",
   "forwardedComplaints",
+  "studentImport",
+  "gpsDevices",
   "busPlanning",
   "fleetRequests",
 ]);
@@ -302,7 +308,7 @@ const OFFICE_LANDING: Partial<Record<Role, NavItemKey>> = {
   [SecretaryGeneral]: "secretaryGeneral",
   [Finance]: "payments",
   [Hse]: "modelPermits",
-  [Registration]: "forwardedComplaints",
+  [Registration]: "studentImport",
 };
 
 /** For an office with no built page yet: its home, which lists what is coming. */
@@ -345,6 +351,13 @@ const OFFICE_GROUPS: readonly OfficeNavGroup[] = [
         segment: "students",
         roles: [Transport, StudentAffairs],
       },
+      {
+        key: "studentImport",
+        icon: FileSpreadsheet,
+        segment: "student-import",
+        roles: [Registration],
+        primary: true,
+      },
       { key: "bookingWindow", icon: CalendarClock, segment: "booking", roles: [Transport] },
       { key: "requests", icon: ClipboardList, segment: "requests", roles: [Transport] },
       {
@@ -368,6 +381,7 @@ const OFFICE_GROUPS: readonly OfficeNavGroup[] = [
       { key: "lineDirectory", icon: Route, segment: "lines", roles: [Transport] },
       { key: "busPlanning", icon: Calculator, segment: "planning", roles: [Transport] },
       { key: "busesDrivers", icon: Bus, segment: "buses", roles: [Transport] },
+      { key: "gpsDevices", icon: Satellite, segment: "gps-devices", roles: [Transport] },
       { key: "returnTimes", icon: Clock, segment: "return-times", roles: [Transport] },
       { key: "events", icon: CalendarDays, segment: "events", roles: [Transport] },
     ],
