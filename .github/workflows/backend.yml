@@ -1,0 +1,35 @@
+name: Back end
+
+on:
+  pull_request:
+    paths: ["mohamed-ali/backend/**", ".github/workflows/backend.yml"]
+  push:
+    branches: [main]
+    paths: ["mohamed-ali/backend/**", ".github/workflows/backend.yml"]
+
+concurrency:
+  group: backend-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: mohamed-ali/backend
+
+jobs:
+  test:
+    name: Back end tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: |
+            mohamed-ali/backend/requirements.txt
+            mohamed-ali/backend/requirements-dev.txt
+            mohamed-ali/backend/requirements-postgres-test.txt
+      - run: pip install -r requirements-dev.txt -r requirements-postgres-test.txt
+      # The *_pg tests start their own throwaway PostgreSQL (embedded-postgres).
+      - run: python -m pytest -q -p no:cacheprovider

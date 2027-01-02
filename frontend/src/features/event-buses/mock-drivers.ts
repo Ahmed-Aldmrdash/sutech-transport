@@ -129,8 +129,8 @@ function changesOf(before: FleetDriver, body: DriverBody): { ar: string; en: str
   add("الاسم", "name", before.name_en, body.name_en);
   add("الاسم بالعربية", "Arabic name", before.name_ar, body.name_ar);
   add("الهاتف", "mobile", before.phone, body.phone);
-  add("رقم الرخصة", "licence number", before.license_number, body.license_number);
-  add("انتهاء الرخصة", "licence expiry", before.license_expires_on, body.license_expires_on);
+  add("رقم الرخصة", "licence number", before.license_number ?? "", body.license_number);
+  add("انتهاء الرخصة", "licence expiry", before.license_expires_on ?? "", body.license_expires_on);
   if (parts.length === 0) return null;
   return {
     ar: parts.map((part) => part.ar).join("، "),
@@ -223,8 +223,8 @@ registerMock(changeBusDriverEndpoint, ({ params, body }, { token, language }) =>
     nameAr: driver.name_ar,
     nameEn: driver.name_en,
     phone: driver.phone,
-    licenseNumber: driver.license_number,
-    licenseExpiresOn: driver.license_expires_on,
+    licenseNumber: driver.license_number ?? "",
+    licenseExpiresOn: driver.license_expires_on ?? "",
     editedAt: now,
     ...(added ? { added: true } : {}),
   });

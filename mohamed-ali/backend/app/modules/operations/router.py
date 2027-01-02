@@ -1,6 +1,7 @@
 """FastAPI routes for operations (lines, trips, attendance, absences, admin, bus company)."""
 
 import uuid
+from app.common.i18n import person_name
 from datetime import date
 from typing import Optional
 
@@ -384,7 +385,7 @@ async def get_admin_drivers(
         "items": [
             {
                 "id": str(d.id),
-                "name": d.full_name,
+                "name": person_name(d.full_name, getattr(d, "name_ar", None)),
                 "phone": d.phone_number,
                 "license_number": d.license_number,
                 "is_active": d.is_active,
@@ -446,6 +447,7 @@ async def post_admin_assignment(
         bus_id=body.bus_id,
         driver_id=body.driver_id,
         supervisor_user_id=body.supervisor_user_id,
+        supervisor_user_ids=[str(body.supervisor_user_id)] if body.supervisor_user_id else [],
         starts_on=body.starts_on or cairo_today(),
     )
     session.add(a)
@@ -549,7 +551,7 @@ def _license_state(expires_on: date) -> str:
 def _bus_company_driver_out(driver: Driver) -> dict:
     return {
         "driver_id": str(driver.id),
-        "name": driver.name_en or driver.full_name,
+        "name": person_name(driver.name_en or driver.full_name, getattr(driver, "name_ar", None)),
         "name_ar": driver.name_ar or driver.full_name,
         "name_en": driver.name_en or driver.full_name,
         "phone": driver.phone_number,

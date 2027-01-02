@@ -2491,7 +2491,9 @@
           "network": "No connection. Try again.",
           "invalid": "Some details aren't right. Check them and try again.",
           "generic": "Something went wrong. Try again."
-        }
+        },
+        "licenseUnknown": "not recorded",
+        "licenseMissing": "No licence recorded"
       }
     },
     "sg": {

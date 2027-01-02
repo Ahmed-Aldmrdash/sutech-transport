@@ -33,7 +33,13 @@ const EMPTY: DriverBody = {
 function valuesOf(driver: FleetDriver | null): DriverBody {
   if (!driver) return EMPTY;
   const { name_ar, name_en, phone, license_number, license_expires_on } = driver;
-  return { name_ar, name_en, phone, license_number, license_expires_on };
+  return {
+    name_ar,
+    name_en,
+    phone,
+    license_number: license_number ?? "",
+    license_expires_on: license_expires_on ?? "",
+  };
 }
 
 /**

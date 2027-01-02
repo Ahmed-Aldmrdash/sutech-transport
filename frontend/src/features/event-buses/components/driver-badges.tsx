@@ -11,7 +11,9 @@ import { LicenseState, type FleetDriver } from "../schema";
 export function DriverBadges({ driver }: { driver: FleetDriver }) {
   const t = useTranslations("desk.company.drivers");
   const locale = useLocale() as Locale;
-  const expires = formatCalendarDate(driver.license_expires_on, locale);
+  const expires = driver.license_expires_on
+    ? formatCalendarDate(driver.license_expires_on, locale)
+    : t("licenseUnknown");
   return (
     <span className="flex flex-wrap gap-1">
       {driver.license_state === LicenseState.Expired ? (

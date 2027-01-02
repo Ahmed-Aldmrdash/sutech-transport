@@ -3,6 +3,7 @@
 import json
 import os
 import uuid
+from app.common.i18n import person_name
 from typing import Any, Optional
 
 from sqlalchemy import select
@@ -159,7 +160,7 @@ async def tracking_for_student(session: AsyncSession, student_id: uuid.UUID, lan
             "bus": {
                 "plate": bus.plate_number,
                 "bus_type": bus.bus_type.value,
-                "driver": {"name": drv.full_name, "phone": drv.phone_number} if drv else None,
+                "driver": {"name": person_name(drv.full_name, getattr(drv, "name_ar", None)), "phone": drv.phone_number} if drv else None,
             },
             "position": (
                 {
@@ -202,7 +203,7 @@ class OperationsSOSGateway:
         uid = ops_service.as_uuid(actor.id)
         me_driver = await session.scalar(select(Driver.id).where(Driver.user_id == uid))
         is_crew = (actor.role == "driver" and me_driver == trip.driver_id) or (
-            actor.role == "supervisor" and trip.supervisor_user_id == uid
+            actor.role == "supervisor" and ops_service.is_trip_supervisor(trip, uid)
         )
         if not is_crew:
             return None
@@ -237,16 +238,16 @@ class OperationsSOSGateway:
             if rep_bus and rep_driver:
                 replacements.append({"replacement_id":str(rep.id),"bus":{"bus_id":str(rep_bus.id),
                     "bus_type":rep_bus.bus_type.value,"plate":rep_bus.plate_number,"seats":rep_bus.capacity},
-                    "driver":{"driver_id":str(rep_driver.id),"name":rep_driver.full_name,"phone":rep_driver.phone_number},
+                    "driver":{"driver_id":str(rep_driver.id),"name": person_name(rep_driver.full_name, getattr(rep_driver, "name_ar", None)),"phone":rep_driver.phone_number},
                     "reason":rep.reason.value,"note":rep.note,"sos_id":str(rep.sos_id) if rep.sos_id else None,
-                    "by_name":by.name if by else None,"at":rep.created_at})
+                    "by_name":person_name(by.name, getattr(by, "name_ar", None)) if by else None,"at":rep.created_at})
         return {
             "line": {"line_id": str(line.id), "code": line.code, "name": line.ar_name} if line else None,
             "direction": trip.direction.value,
             "bus": {"bus_id": str(bus.id), "bus_type": bus.bus_type.value, "plate": bus.plate_number, "seats": bus.capacity}
             if bus
             else None,
-            "driver": {"driver_id": str(drv.id), "name": drv.full_name, "phone": drv.phone_number} if drv else None,
+            "driver": {"driver_id": str(drv.id), "name": person_name(drv.full_name, getattr(drv, "name_ar", None)), "phone": drv.phone_number} if drv else None,
             "raised_by_phone":report.raised_by_phone,
             "replacements":replacements,
             "campus_location":{"lat":30.23319,"lng":31.70602},

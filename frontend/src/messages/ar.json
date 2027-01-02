@@ -63,7 +63,7 @@
     "secretary_general": "الأمين العام",
     "bus_company": "شركة أبو الهول",
     "hse": "السلامة والصحة المهنية (HSE)",
-    "registration": "إدارة التسجيل (Registration)",
+    "registration": "إدارة التسجيل",
     "driver": "سائق",
     "supervisor": "مشرف الحافلة",
     "student": "طالب",
@@ -2070,7 +2070,7 @@
           "targetLabel": "إحالة إلى",
           "targets": {
             "registration": {
-              "label": "إدارة التسجيل (Registration)",
+              "label": "إدارة التسجيل",
               "hint": "تطّلع على الشكوى كاملة وترد عليك."
             },
             "hse": {
@@ -2491,7 +2491,9 @@
           "network": "لا يوجد اتصال. أعد المحاولة.",
           "invalid": "بعض البيانات غير صحيحة. راجعها وأعد المحاولة.",
           "generic": "حدثت مشكلة. أعد المحاولة."
-        }
+        },
+        "licenseUnknown": "غير مسجَّل",
+        "licenseMissing": "لم تُسجَّل الرخصة"
       }
     },
     "sg": {

@@ -114,7 +114,7 @@ async def _event_out(session: AsyncSession, event: BusEventRequest) -> dict:
             if bus:
                 driver = await session.get(Driver, bus.default_driver_id) if bus.default_driver_id else None
                 reply_buses.append({"bus_id":str(bus.id),"plate":bus.plate_number,"bus_type":bus.bus_type.value,
-                    "seats":bus.capacity,"driver_name":driver.full_name if driver else "","driver_phone":driver.phone_number if driver else ""})
+                    "seats":bus.capacity,"driver_name":person_name(driver.full_name, getattr(driver, "name_ar", None)) if driver else "","driver_phone":driver.phone_number if driver else ""})
     is_past = event.event_date < cairo_today()
     allowed = ["cancel"] if not is_past and event.status != EventRequestStatus.cancelled else []
     return {"event_id":str(event.id),"reference":event.reference,"kind":event.kind,"title":event.title,
@@ -122,10 +122,10 @@ async def _event_out(session: AsyncSession, event: BusEventRequest) -> dict:
         "returns_at":event.returns_at.strftime("%H:%M") if event.returns_at else None,"pickup":event.pickup,
         "destination":event.destination,"students_count":event.students_count,"bus_type":event.bus_type.value,
         "buses_requested":event.buses_requested,"seats_requested":event.seats_requested,"note":event.note,
-        "status":event.status.value,"is_past":is_past,"requested_by_name":owner.name if owner else "",
+        "status":event.status.value,"is_past":is_past,"requested_by_name":person_name(owner.name, getattr(owner, "name_ar", None)) if owner else "",
         "created_at":event.created_at,"company_reply":{"buses":reply_buses,"note":event.company_reply_note,
-            "by_name":reply_author.name if reply_author else "","at":event.company_reply_at} if event.company_reply_at else None,
-        "cancellation":{"reason":event.cancellation_reason or "","by_name":cancel_author.name if cancel_author else "","at":event.cancelled_at}
+            "by_name":person_name(reply_author.name, getattr(reply_author, "name_ar", None)) if reply_author else "","at":event.company_reply_at} if event.company_reply_at else None,
+        "cancellation":{"reason":event.cancellation_reason or "","by_name":person_name(cancel_author.name, getattr(cancel_author, "name_ar", None)) if cancel_author else "","at":event.cancelled_at}
             if event.cancelled_at else None,"allowed_actions":allowed}
 
 
@@ -222,7 +222,7 @@ async def _discipline(session: AsyncSession, student_id: UUID) -> dict:
             "record_id": str(r.id), "action": r.action, "reason": r.reason, "starts_on": r.starts_on,
             "ends_on": r.ends_on, "in_force": r in in_force, "by_name": person_name(*(lambda a: (a.name, a.name_ar))(await _account(session, r.created_by))),
             "created_at": r.created_at, "lifted_at": r.lifted_at,
-            "lifted_by_name": (await _account(session, r.lifted_by)).name if r.lifted_by else None,
+            "lifted_by_name": (lambda a: person_name(a.name, getattr(a, "name_ar", None)))(await _account(session, r.lifted_by)) if r.lifted_by else None,
             "lift_note": r.lift_note,
         } for r in rows]}
 
@@ -602,8 +602,8 @@ async def _forward_out(session:AsyncSession,row:ComplaintForward,lang:str):
     replier=await session.get(Account,row.replied_by) if row.replied_by else None
     return {"forward_id":str(row.id),"to":row.target_role,"request":await request_out(session,req,lang),
         "student":{"name":stu["name"],"identifier":stu["identifier"],"phone":stu["phone"] or "","faculty":stu["faculty"],"level":stu["level"]},
-        "office_note":row.note,"forwarded_by":by.name if by else "","forwarded_at":row.created_at,
-        "reply":{"note":row.reply,"by_name":replier.name if replier else "","at":row.replied_at} if row.replied_at else None}
+        "office_note":row.note,"forwarded_by":person_name(by.name, getattr(by, "name_ar", None)) if by else "","forwarded_at":row.created_at,
+        "reply":{"note":row.reply,"by_name":person_name(replier.name, getattr(replier, "name_ar", None)) if replier else "","at":row.replied_at} if row.replied_at else None}
 
 @router.get("/admin/forwarded-complaints",operation_id="requestDesk.listForwarded")
 async def forwarded_list(session:AsyncSession=Depends(get_db_session),actor:Account=Depends(require_operation("requestDesk.listForwarded")),

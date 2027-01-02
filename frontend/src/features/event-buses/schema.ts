@@ -245,8 +245,9 @@ export const fleetDriverSchema = z.object({
   name_ar: z.string(),
   name_en: z.string(),
   phone: z.string(),
-  license_number: z.string(),
-  license_expires_on: z.iso.date(),
+  /** null for a driver added without his licence yet (the office fills it in). */
+  license_number: z.string().nullable(),
+  license_expires_on: z.iso.date().nullable(),
   license_state: z.enum([LicenseState.Ok, LicenseState.Expiring, LicenseState.Expired]),
   /** When Abu El Hol last changed this driver's details; null if never. */
   updated_by_company_at: isoDateTime().nullable(),

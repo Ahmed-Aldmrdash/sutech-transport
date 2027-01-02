@@ -156,6 +156,7 @@ async def main() -> None:
             await upsert(session, LineAssignment, {"line_id": row.id, "bus_id": bus_row.id}, {
                 "driver_id": driver_row.id, "is_active": True, "starts_on": TODAY - timedelta(days=30),
                 "supervisor_user_id": accounts["SUP-1001"].id if is_main else None,
+                "supervisor_user_ids": [str(accounts["SUP-1001"].id)] if is_main else [],
             })
             lines[route["code"]], line_stops[route["code"]] = row, stops
             line_buses[route["code"]], line_drivers[route["code"]] = bus_row, driver_row
@@ -222,7 +223,7 @@ async def main() -> None:
 
         trip = await upsert(session, Trip, {
             "line_id": line.id, "bus_id": bus.id, "direction": TripDirection.outbound, "service_date": TODAY,
-        }, {"driver_id": driver.id, "supervisor_user_id": accounts["SUP-1001"].id, "status": TripStatus.in_progress, "departure_time": time(7, 30), "started_at": now - timedelta(minutes=35)})
+        }, {"driver_id": driver.id, "supervisor_user_id": accounts["SUP-1001"].id, "supervisor_user_ids": [str(accounts["SUP-1001"].id)], "status": TripStatus.in_progress, "departure_time": time(7, 30), "started_at": now - timedelta(minutes=35)})
         await upsert(session, TripRider, {"trip_id": trip.id, "student_id": students[0].id}, {
             "stop_id": stop1.id, "state": RiderState.boarded, "boarded_at": now - timedelta(minutes=30),
         })
