@@ -1,0 +1,5 @@
+# HTTPS (Let's Encrypt, renewed automatically) in front of the backend.
+{$API_DOMAIN} {
+	encode gzip
+	reverse_proxy app:8000
+}

@@ -92,8 +92,8 @@ async def upsert(session, model, lookup: dict, values: dict):
     return row
 
 async def main() -> None:
-    if settings.environment not in {"development", "test"}:
-        raise SystemExit("Demo seed is locked to development/test environments")
+    if settings.environment not in {"development", "test"} and not settings.demo_login:
+        raise SystemExit("Demo seed is locked to development/test environments (or SUTECH_DEMO_LOGIN=true)")
     if not settings.database_url.startswith("postgresql+"):
         raise SystemExit("Use the shared PostgreSQL database; SQLite is not supported for this backend")
 

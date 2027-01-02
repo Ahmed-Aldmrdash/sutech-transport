@@ -6,7 +6,7 @@ import type { Ref } from "react";
 import { Button } from "@/components/ui/button";
 import { Field, controlStyles } from "@/components/ui/field";
 import { cn } from "@/lib/cn";
-import { isMockMode } from "@/lib/config";
+import { showsDemoCode } from "@/lib/config";
 import { formatCountdown } from "../use-countdown";
 import type { OtpChallenge } from "../schema";
 
@@ -33,7 +33,7 @@ export function CodeHeading({ challenge }: { challenge: OtpChallenge }) {
         </p>
       </div>
 
-      {isMockMode && challenge.demo_code ? (
+      {showsDemoCode && challenge.demo_code ? (
         <p className="self-start rounded-pill bg-teal-soft px-3 py-1 text-body-sm font-bold text-teal-text">
           {t("demoCode", { code: challenge.demo_code })}
         </p>
