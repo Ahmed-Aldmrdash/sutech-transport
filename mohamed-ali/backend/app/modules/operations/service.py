@@ -258,7 +258,7 @@ async def student_by_identifier(session: AsyncSession, identifier: str) -> Optio
 
 async def student_display(session: AsyncSession, student_id: uuid.UUID) -> tuple[str, str]:
     acc = await session.scalar(select(Account).where(Account.id == str(student_id)).limit(1))
-    return (person_name(acc.name, acc.name_ar), acc.identifier) if acc else ("", "")
+    return (person_name(acc.name, getattr(acc, "name_ar", None)), acc.identifier) if acc else ("", "")
 
 
 async def has_open_sos(session: AsyncSession, trip_id: uuid.UUID) -> bool:
@@ -353,7 +353,7 @@ async def line_detail(session: AsyncSession, user: Account, line_id: uuid.UUID, 
         bus_out = {
             "bus_type": b.bus_type.value if b else None,
             "plate": b.plate_number if b else None,
-            "driver": {"name": d.full_name, "phone": d.phone_number if show_phone else None} if d else None,
+            "driver": {"name": person_name(d.full_name, getattr(d, "name_ar", None)), "phone": d.phone_number if show_phone else None} if d else None,
         }
     out["bus"] = bus_out
     return out
@@ -517,7 +517,7 @@ async def _trip_out(session: AsyncSession, trip: Trip) -> dict[str, Any]:
         replacement_driver = await session.get(Driver, replacement.new_driver_id) if replacement.new_driver_id else None
         if replacement_bus:
             replacement_out = {"bus_type":replacement_bus.bus_type.value,"plate":replacement_bus.plate_number,
-                "driver_name":replacement_driver.full_name if replacement_driver else "",
+                "driver_name":person_name(replacement_driver.full_name, getattr(replacement_driver, "name_ar", None)) if replacement_driver else "",
                 "driver_phone":replacement_driver.phone_number if replacement_driver else "","at":replacement.created_at}
     from app.modules.sos.models import SOSReport
     sos_row = await session.scalar(select(SOSReport).where(SOSReport.trip_id == str(trip.id)).order_by(SOSReport.created_at.desc()).limit(1))
@@ -579,7 +579,7 @@ async def crew_today(session: AsyncSession, user: Account, lang: str) -> dict[st
                     "stops": [],
                     "campus_arrival": {"from": hhmm(DEFAULT_ARRIVAL[0]), "to": hhmm(DEFAULT_ARRIVAL[1])},
                     "relieved": {
-                        "driver_name": nd.full_name if nd else None,
+                        "driver_name": person_name(nd.full_name, getattr(nd, "name_ar", None)) if nd else None,
                         "driver_phone": nd.phone_number if nd else None,
                         "at": rep.created_at,
                     },
@@ -1035,6 +1035,9 @@ async def my_attendance(
     }
     if outcome:
         inv = {v: k for k, v in _OUTCOME.items()}
+        if outcome == "suspended":
+            # A suspended day has no rider row of its own: the filter is valid, the list is empty.
+            return {"items": [], "total": 0, "summary": summary}
         if outcome not in inv:
             raise err(422, "VALIDATION_ERROR", "unknown outcome")
         base = base.where(TripRider.state == inv[outcome])
@@ -1092,7 +1095,7 @@ async def next_trip_for_student(session: AsyncSession, student_id: uuid.UUID, la
             "bus": {
                 "bus_type": bus.bus_type.value,
                 "plate": bus.plate_number,
-                "driver": {"name": drv.full_name, "phone": drv.phone_number} if drv else None,
+                "driver": {"name": person_name(drv.full_name, getattr(drv, "name_ar", None)), "phone": drv.phone_number} if drv else None,
             },
             "eta_minutes": None,
             "near_stop": None,
@@ -1178,7 +1181,7 @@ async def parent_child_day(session: AsyncSession, parent: Account, student_id: u
         "bus": {
             "bus_type": bus.bus_type.value if bus else (line.bus_type.value if line.bus_type else "coaster"),
             "plate": bus.plate_number if bus else "",
-            "driver": {"name": drv.full_name, "phone": drv.phone_number} if drv else None,
+            "driver": {"name": person_name(drv.full_name, getattr(drv, "name_ar", None)), "phone": drv.phone_number} if drv else None,
         },
     }
     if not is_service_day(today):
@@ -1240,7 +1243,7 @@ async def live_overview(session: AsyncSession) -> dict[str, Any]:
                 "bus": {
                     "plate": bus.plate_number,
                     "bus_type": bus.bus_type.value,
-                    "driver_name": drv.full_name if drv else "",
+                    "driver_name": person_name(drv.full_name, getattr(drv, "name_ar", None)) if drv else "",
                     "driver_phone": drv.phone_number if drv else "",
                 },
                 "replaced": replaced,
@@ -1295,7 +1298,7 @@ async def admin_lines(session: AsyncSession) -> dict[str, Any]:
         items.append({
             "line": {"line_id": str(l.id), "code": l.code, "name": l.ar_name},
             "bus": {"plate": bus.plate_number, "bus_type": bus.bus_type.value,
-                    "seats": bus.capacity, "driver_name": drv.full_name if drv else "",
+                    "seats": bus.capacity, "driver_name": person_name(drv.full_name, getattr(drv, "name_ar", None)) if drv else "",
                     "driver_phone": drv.phone_number if drv else ""} if bus else None,
             "stops": len(l.stops), "first_pickup": hhmm(first_pickup_time(l)),
             "subscribers": subscribers, "reserved": reserved, "seats_free": free,
@@ -1350,7 +1353,7 @@ async def admin_buses(session: AsyncSession) -> dict[str, Any]:
             line = None
         spare += status == "spare"
         on_line += status == "on_line"
-        driver_out = ({"driver_id": str(driver.id), "name": driver.name_en or driver.full_name,
+        driver_out = ({"driver_id": str(driver.id), "name": person_name(driver.name_en or driver.full_name, getattr(driver, "name_ar", None)),
             "name_ar": driver.name_ar or driver.full_name, "name_en": driver.name_en or driver.full_name,
             "phone": driver.phone_number, "license_number": driver.license_number,
             "license_expires_on": driver.license_expires_on,
@@ -1358,7 +1361,7 @@ async def admin_buses(session: AsyncSession) -> dict[str, Any]:
                 "expiring" if (driver.license_expires_on - today).days <= 30 else "ok",
             "updated_by_company_at": driver.updated_by_company_at} if driver else None)
         items.append({"bus_id":str(bus.id),"plate":bus.plate_number,"bus_type":bus.bus_type.value,"seats":bus.capacity,
-            "driver_name":driver.full_name if driver else "","driver_phone":driver.phone_number if driver else "",
+            "driver_name":person_name(driver.full_name, getattr(driver, "name_ar", None)) if driver else "","driver_phone":driver.phone_number if driver else "",
             "driver":driver_out,"line":{"line_id":str(line.id),"code":line.code,"name":line.ar_name} if line else None,
             "today":status,"covering_line":{"line_id":str(covering.id),"code":covering.code,"name":covering.ar_name} if covering else None,
             "event_today":event})
@@ -1366,7 +1369,7 @@ async def admin_buses(session: AsyncSession) -> dict[str, Any]:
             trips_out.append({"line_id":str(trip.line_id),"trip_id":str(trip.id)})
     def spare_out(driver: Driver) -> dict[str, Any]:
         state = "expired" if not driver.license_expires_on or driver.license_expires_on < today else "expiring" if (driver.license_expires_on-today).days <= 30 else "ok"
-        return {"driver_id":str(driver.id),"name":driver.name_en or driver.full_name,"name_ar":driver.name_ar or driver.full_name,
+        return {"driver_id":str(driver.id),"name": person_name(driver.name_en or driver.full_name, getattr(driver, "name_ar", None)),"name_ar":driver.name_ar or driver.full_name,
             "name_en":driver.name_en or driver.full_name,"phone":driver.phone_number,"license_number":driver.license_number,
             "license_expires_on":driver.license_expires_on,"license_state":state,"updated_by_company_at":driver.updated_by_company_at}
     return {"items":items,"spare_drivers":[spare_out(d) for d in spare_drivers],
@@ -1408,7 +1411,7 @@ async def admin_line_detail(session: AsyncSession, line_id: uuid.UUID) -> dict[s
     return {
         "line":{"line_id":str(line.id),"code":line.code,"name":line.ar_name},
         "bus":{"plate":bus.plate_number,"bus_type":bus.bus_type.value,"seats":bus.capacity,
-            "driver_name":driver.full_name if driver else "","driver_phone":driver.phone_number if driver else ""} if bus else None,
+            "driver_name":person_name(driver.full_name, getattr(driver, "name_ar", None)) if driver else "","driver_phone":driver.phone_number if driver else ""} if bus else None,
         "stops":len(line.stops),"first_pickup":hhmm(first_pickup_time(line)),"subscribers":active_subscribers,
         "reserved":reserved,"seats_free":max(line.total_seats-used,0),"seats":line.total_seats,
         "stops_list":[{"order":s.stop_order,"name":s.ar_name,"pickup_time":hhmm(s.pickup_time),
@@ -1790,7 +1793,7 @@ async def timetable(session: AsyncSession, lang: str = "ar") -> dict[str, Any]:
 def fleet_driver_out(driver: Driver, today: date) -> dict[str, Any]:
     expiry = driver.license_expires_on
     state = "expired" if not expiry or expiry < today else "expiring" if (expiry - today).days <= 30 else "ok"
-    return {"driver_id": str(driver.id), "name": driver.name_en or driver.full_name,
+    return {"driver_id": str(driver.id), "name": person_name(driver.name_en or driver.full_name, getattr(driver, "name_ar", None)),
         "name_ar": driver.name_ar or driver.full_name, "name_en": driver.name_en or driver.full_name,
         "phone": driver.phone_number, "license_number": driver.license_number or "",
         "license_expires_on": expiry or today, "license_state": state,
@@ -1909,11 +1912,11 @@ async def replace_on_trip(session: AsyncSession, user: Account, trip_id: uuid.UU
     return {
         "replacement_id": str(rep.id),
         "bus": {"bus_id": str(bus.id), "plate": bus.plate_number, "bus_type": bus.bus_type.value},
-        "driver": {"driver_id": str(drv.id), "name": drv.full_name, "phone": drv.phone_number} if drv else None,
+        "driver": {"driver_id": str(drv.id), "name": person_name(drv.full_name, getattr(drv, "name_ar", None)), "phone": drv.phone_number} if drv else None,
         "reason": rep.reason.value,
         "note": rep.note,
         "sos_id": str(rep.sos_id) if rep.sos_id else None,
-        "by_name": user.name,
+        "by_name": person_name(user.name, getattr(user, "name_ar", None)),
         "at": rep.created_at,
     }
 
@@ -1937,7 +1940,7 @@ async def bus_company_fleet(session: AsyncSession, company_account_id: uuid.UUID
     def driver_out(driver: Driver) -> dict[str, Any]:
         expiry = driver.license_expires_on
         state = "expired" if not expiry or expiry < today else "expiring" if (expiry - today).days <= 30 else "ok"
-        return {"driver_id":str(driver.id),"name":driver.name_en or driver.full_name,
+        return {"driver_id":str(driver.id),"name": person_name(driver.name_en or driver.full_name, getattr(driver, "name_ar", None)),
             "name_ar":driver.name_ar or driver.full_name,"name_en":driver.name_en or driver.full_name,
             "phone":driver.phone_number,"license_number":driver.license_number,"license_expires_on":expiry,
             "license_state":state,"updated_by_company_at":driver.updated_by_company_at}
@@ -1965,7 +1968,7 @@ async def _event_out(session: AsyncSession, e: BusEventRequest, viewer_role: str
             continue
         driver = await session.get(Driver, bus.default_driver_id) if bus.default_driver_id else None
         reply_buses.append({"bus_id":str(bus.id),"plate":bus.plate_number,"bus_type":bus.bus_type.value,
-            "seats":bus.capacity,"driver_name":driver.full_name if driver else "",
+            "seats":bus.capacity,"driver_name":person_name(driver.full_name, getattr(driver, "name_ar", None)) if driver else "",
             "driver_phone":driver.phone_number if driver else ""})
     return {
         "event_id": str(e.id),
@@ -1984,19 +1987,19 @@ async def _event_out(session: AsyncSession, e: BusEventRequest, viewer_role: str
         "note": e.note,
         "status": e.status.value,
         "is_past": e.event_date < cairo_today(),
-        "requested_by_name": requester.name if requester else "",
+        "requested_by_name": person_name(requester.name, getattr(requester, "name_ar", None)) if requester else "",
         "created_at": e.created_at,
         "company_reply": (
             {
                 "buses": reply_buses,
                 "note": e.company_reply_note,
-                "by_name": reply_author.name if reply_author else "",
+                "by_name": person_name(reply_author.name, getattr(reply_author, "name_ar", None)) if reply_author else "",
                 "at": e.company_reply_at,
             }
             if e.company_reply_at
             else None
         ),
-        "cancellation":{"reason":e.cancellation_reason or "","by_name":cancel_author.name if cancel_author else "",
+        "cancellation":{"reason":e.cancellation_reason or "","by_name":person_name(cancel_author.name, getattr(cancel_author, "name_ar", None)) if cancel_author else "",
             "at":e.cancelled_at} if e.cancelled_at else None,
         "allowed_actions": allowed,
     }

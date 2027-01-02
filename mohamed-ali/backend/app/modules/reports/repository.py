@@ -451,10 +451,15 @@ class ReportsRepository:
                 al.entity_id AS entity_id,
                 al.changes AS changes,
                 COALESCE(u.name, 'System') AS actor_name,
+                u.name_ar AS actor_name_ar,
                 u.identifier AS actor_identifier,
+                t.identifier AS target_identifier,
+                COALESCE(t.name, '') AS target_name,
+                t.name_ar AS target_name_ar,
                 u.role AS actor_role
             FROM audit_logs al
             LEFT JOIN auth_accounts u ON u.id = al.actor_id
+            LEFT JOIN auth_accounts t ON t.id = al.entity_id
             """ + where_sql + """
             ORDER BY al.created_at DESC
             LIMIT :limit OFFSET :offset

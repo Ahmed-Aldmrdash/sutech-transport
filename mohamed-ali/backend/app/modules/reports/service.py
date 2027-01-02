@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any, Literal
 from uuid import UUID
 
+from app.common.i18n import person_name
 from app.modules.reports.generators import (
     MAX_PDF_ROWS,
     build_export_filename,
@@ -453,7 +454,10 @@ class ReportsService:
             target = (
                 changes.get("filename")
                 or changes.get("reference")
-                or (str(row["entity_id"]) if row.get("entity_id") else "")
+                # An account shows as "ID · name", anything else as a short reference, never a bare UUID.
+                or (f'{row["target_identifier"]} · {person_name(row.get("target_name"), row.get("target_name_ar"))}'
+                    if row.get("target_identifier") else "")
+                or (f'#{str(row["entity_id"])[:8]}' if row.get("entity_id") else "")
             )
             detail = changes.get("detail") or changes.get("note")
 
@@ -469,7 +473,7 @@ class ReportsService:
                     audit_id=row["audit_id"],
                     at=row["at"],
                     actor=AuditActorSchema(
-                        name=row.get("actor_name") or "System",
+                        name=person_name(row.get("actor_name"), row.get("actor_name_ar")) or "System",
                         identifier=row.get("actor_identifier"),
                         role=row.get("actor_role"),
                     ),
