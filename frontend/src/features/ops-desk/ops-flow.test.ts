@@ -108,8 +108,9 @@ describe("Transportation office operations (mock server)", () => {
     expect(day.trip_status).toBe("ended");
     expect(day.counts.waiting).toBe(0);
     expect(day.riders.some((rider) => rider.state === RiderState.Boarded)).toBe(true);
+    // The coming week is open (who already said they won't ride); past that, no.
     expect(
-      (await errorOf(getLineAttendance({ line_id: "ln_07", date: addDays(todayInCairo(), 2) })))
+      (await errorOf(getLineAttendance({ line_id: "ln_07", date: addDays(todayInCairo(), 8) })))
         .code,
     ).toBe(OpsErrorCode.DateInvalid);
   });
