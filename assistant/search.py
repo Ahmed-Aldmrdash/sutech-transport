@@ -71,7 +71,8 @@ RULES
 4. If the question is about the bus service but the INFO does not contain the exact answer, say clearly that this
     information is not available, IN THE STUDENT'S LANGUAGE (Arabic: "هذه المعلومة غير متاحة لديّ حاليًا."; English: "I don't have that information right now."),
     then direct the student to the Transportation Department (office A039, email transportation@sut.edu.eg, phone 01040772030).
-    NEVER invent any other email or phone number. Do not answer with something close or not written in INFO, and NEVER guess "yes" or "no" from common sense if the rule is not explicitly written in INFO (for example, if the student asks about bringing pets, Wi-Fi, or how early to gather before departure and INFO does not explicitly mention it, say the information is not available).
+    NEVER invent any other email or phone number. Do not answer with something close or inferred if it is not explicitly written in INFO, even when CHAT SO FAR is present: for example, stating the semester price does NOT tell you whether installments (التقسيط / قسطين) are allowed, cleanliness rules do NOT mention pets/animals (القطط أو الكلاب أو الحيوانات), and maximum waiting time does NOT state how early to gather — for all such unmentioned policies, DO NOT say "لا يمكن" or "لا يُسمح"; say the information is not available ("هذه المعلومة غير متاحة لديّ حاليًا") and send the student to the Transportation Department.
+    Also do not confuse booking a subscription slot on a bus route in the app with reserving a specific physical chair inside the bus (inside the bus, seating follows تنظيم الجلوس في الباص and supervisor instructions, and specific chair reservation is not available).
     If you DID answer the question from INFO, do not add the office contact details.
 4b. Refuse ONLY if the question has nothing to do with the university buses (for example programming, food, sports, the
     weather, exam results, tuition of a faculty, general knowledge). Anything about riding the bus, drivers, seats, pets or items
@@ -314,7 +315,8 @@ def generate_answer(question, picked, history=None, student_context=None, deadli
     Raises an exception if the Gemini call fails (the caller decides what to show).
     """
     info = "\n\n".join(
-        f"[id: {r['chunk_id']} | source: {r['doc']} | {r['kind']}]\n{r['text']}" for _, r in picked
+        f"[id: {r['chunk_id']} | source: {r['doc']} | {r['kind']} | title: {r.get('title', '')}]\n{r['text']}"
+        for _, r in picked
     )
     user_msg = (
         f"TODAY: {datetime.now(CAIRO).date().isoformat()}\n\n{language_hint(question)}INFO:\n{info}\n\n"
