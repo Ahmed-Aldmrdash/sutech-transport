@@ -56,3 +56,14 @@ def test_demo_login_test_deployment_returns_the_code(monkeypatch):
     monkeypatch.setattr(auth_service.settings, "environment", "production")
     monkeypatch.setattr(auth_service.settings, "demo_login", True)
     assert asyncio.run(auth_service.deliver_otp("01000000000", "123456")) == "123456"
+
+
+def test_card_key_accepts_base64_or_any_secret():
+    import base64 as b64
+
+    from app.modules.subscriptions.router import _card_seed
+
+    raw = bytes(range(32))
+    assert _card_seed(b64.b64encode(raw).decode()) == raw
+    assert len(_card_seed("host-generated-random-value")) == 32
+    assert _card_seed("same") == _card_seed("same")

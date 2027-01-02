@@ -11,6 +11,7 @@ Modules Covered:
 ==============================================================================
 """
 import base64
+import hashlib
 import binascii
 import enum
 import json
@@ -1320,12 +1321,22 @@ async def admin_office_payment(session: AsyncSession, user: CurrentUser, body: O
 _card_key: Optional[Ed25519PrivateKey] = None
 
 
+def _card_seed(raw: str) -> bytes:
+    """32 private-key bytes from CARD_ED25519_PRIVATE_KEY: base64 of 32 bytes, or else any
+    secret string (such as a host-generated random value), hashed to 32 bytes."""
+    try:
+        seed = base64.b64decode(raw, validate=True)
+    except ValueError:
+        seed = b""
+    return seed if len(seed) == 32 else hashlib.sha256(raw.encode()).digest()
+
+
 def _signing_key() -> Ed25519PrivateKey:
     global _card_key
     if _card_key is None:
         raw = os.getenv("CARD_ED25519_PRIVATE_KEY")
         if raw:
-            _card_key = Ed25519PrivateKey.from_private_bytes(base64.b64decode(raw))
+            _card_key = Ed25519PrivateKey.from_private_bytes(_card_seed(raw))
         else:
             log.warning("CARD_ED25519_PRIVATE_KEY not set - using ephemeral dev key")
             _card_key = Ed25519PrivateKey.generate()
