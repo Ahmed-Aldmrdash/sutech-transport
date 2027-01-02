@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import logging
 import os
 from datetime import UTC, datetime, timedelta
 from urllib.parse import urlparse
@@ -85,8 +86,13 @@ async def _post_sms(url: str, token: str, phone: str, message: str) -> None:
     await asyncio.to_thread(send)
 
 
+log = logging.getLogger(__name__)
+
+
 def _otp_email_map() -> dict[str, str]:
-    """Test deployments: SUTECH_OTP_EMAILS maps an account identifier to a team member's email."""
+    """Test deployments: SUTECH_OTP_EMAILS maps an account identifier to one email, or to a
+    list of emails (or a comma-separated string), which each get the code. The first is the
+    one shown masked on the login screen."""
     raw = os.getenv("SUTECH_OTP_EMAILS", "").strip()
     if not raw:
         return {}
@@ -96,15 +102,17 @@ def _otp_email_map() -> dict[str, str]:
         return {}
     if not isinstance(data, dict):
         return {}
-    return {
-        normalize_identifier(str(key)): str(value).strip()
-        for key, value in data.items()
-        if isinstance(value, str) and "@" in value
-    }
+    result: dict[str, str] = {}
+    for key, value in data.items():
+        items = value if isinstance(value, list) else str(value).split(",")
+        emails = [str(item).strip() for item in items if "@" in str(item)]
+        if emails:
+            result[normalize_identifier(str(key))] = ",".join(dict.fromkeys(emails))
+    return result
 
 
 def mask_email(email: str) -> str:
-    local, _, domain = email.partition("@")
+    local, _, domain = email.split(",")[0].partition("@")
     return f"{local[:2]}\u2022\u2022\u2022@{domain}"
 
 
@@ -152,10 +160,16 @@ async def deliver_otp(phone: str, code: str, email: str | None = None) -> str | 
     """Email when configured for this account; else a demo code in dev/test or a demo-login
     test deployment; otherwise SMS."""
     if email:
-        try:
-            await _post_brevo_email(os.environ["BREVO_API_KEY"], os.environ["SUTECH_OTP_EMAIL_FROM"], email, code)
-        except Exception as exc:
-            raise HTTPException(status_code=502, detail={"code": "EMAIL_DELIVERY_FAILED", "message": "Could not email the verification code"}) from exc
+        # One email per recipient, so team members never see each other's addresses.
+        sent = 0
+        for address in email.split(","):
+            try:
+                await _post_brevo_email(os.environ["BREVO_API_KEY"], os.environ["SUTECH_OTP_EMAIL_FROM"], address, code)
+                sent += 1
+            except Exception:
+                log.warning("Could not email the sign-in code to one recipient")
+        if not sent:
+            raise HTTPException(status_code=502, detail={"code": "EMAIL_DELIVERY_FAILED", "message": "Could not email the verification code"})
         return None
     if settings.environment in {"development", "test"} or settings.demo_login:
         return code
