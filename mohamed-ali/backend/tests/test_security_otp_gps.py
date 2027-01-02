@@ -147,3 +147,60 @@ def test_audit_actions_use_the_names_the_activity_page_knows():
     assert frontend_audit_action("announcement_published") == "announcement_posted"
     assert frontend_audit_action("export_report_pdf") is None
     assert frontend_audit_action("payment_approved") == "payment_approved"
+
+
+def _resolve_complaint(monkeypatch, action_taken):
+    import asyncio
+    import types
+    import uuid
+
+    import app.modules.subscriptions.router as subs
+
+    student, guardian = uuid.uuid4(), uuid.uuid4()
+    r = types.SimpleNamespace(
+        id=uuid.uuid4(), kind=subs.RequestKind.complaint, status=subs.RequestStatus.in_review,
+        student_id=student, reference="R-1", action_taken=False, events=[],
+    )
+    added = []
+
+    class FakeSession:
+        def add(self, obj):
+            added.append(obj)
+
+        async def commit(self):
+            pass
+
+    async def fake_office_request(*a, **k):
+        return r
+
+    async def fake_guardian(_s, sid):
+        return guardian if sid == student else None
+
+    async def noop(*a, **k):
+        return None
+
+    monkeypatch.setattr(subs, "_office_request", fake_office_request)
+    monkeypatch.setattr(subs, "_allowed_actions", lambda _r: ["resolve"])
+    monkeypatch.setattr(subs, "guardian_user_for", fake_guardian)
+    monkeypatch.setattr(subs, "_add_event", lambda *a, **k: None)
+    monkeypatch.setattr(subs, "record_audit", noop)
+    monkeypatch.setattr(subs, "emit_event", noop)
+    monkeypatch.setattr(subs, "admin_get_request", noop)
+    user = types.SimpleNamespace(id=uuid.uuid4(), role="transport_admin")
+    body = subs.RequestActionIn(action="resolve", note="We spoke to the driver.", refund_piasters=None, action_taken=action_taken)
+    asyncio.run(subs.admin_act_on_request(FakeSession(), user, r.id, body, "ar"))
+    return r, guardian, added
+
+
+def test_complaint_can_be_closed_without_ticking_action_taken(monkeypatch):
+    r, _guardian, added = _resolve_complaint(monkeypatch, False)
+    assert r.action_taken is False
+    assert added == []
+
+
+def test_complaint_action_taken_tells_the_guardian(monkeypatch):
+    r, guardian, added = _resolve_complaint(monkeypatch, True)
+    assert r.action_taken is True
+    [note] = added
+    assert note.account_id == guardian and note.kind == "complaint_action"
+    assert note.body == "We spoke to the driver."
