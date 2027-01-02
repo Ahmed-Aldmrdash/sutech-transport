@@ -27,6 +27,7 @@ import {
   todayInCairo,
 } from "@/lib/format";
 import { AsyncStatus, useAsync } from "@/lib/hooks/use-async";
+import { nextWorkingDay } from "@/features/requests/request-validation";
 import { getLineAttendance, listOpsLines } from "../api";
 import type { LineAttendance } from "../schema";
 
@@ -49,7 +50,8 @@ export function AttendancePage() {
   const askedDate = params.get("date") ?? "";
   const [chosenLine, setLineId] = useState(params.get("line") ?? "");
   const [date, setDate] = useState(
-    DATE_PATTERN.test(askedDate) && askedDate <= lastDay ? askedDate : today,
+    // Friday and Saturday have no trips: open on the next working day instead.
+    DATE_PATTERN.test(askedDate) && askedDate <= lastDay ? askedDate : nextWorkingDay(today),
   );
   const lines = useAsync((signal) => listOpsLines({ signal }), []);
   // With no line in the address, show the first line the server lists (never a guessed id).

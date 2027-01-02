@@ -54,6 +54,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapped, mapped_column, relationship, selectinload
 
+from app.common.i18n import faculty_label, person_name, request_lang, term_label
 from app.db.base import Base
 from app.db.session import get_db_session
 from app.modules.operations.service import hhmm
@@ -128,6 +129,65 @@ def err(status: int, code: str, message: str = "") -> HTTPException:
 
 def pg_enum(py_enum: type[enum.Enum], name: str) -> Enum:
     return Enum(py_enum, name=name, values_callable=lambda e: [m.value for m in e])
+
+
+COMPLAINT_CATEGORY_AR = {
+    "driver_behaviour": "سلوك السائق",
+    "delay": "تأخير",
+    "bus_condition": "حالة الحافلة",
+    "crowding": "زحام",
+    "safety": "السلامة",
+    "payment": "الدفع",
+    "other": "أخرى",
+}
+
+
+def notify(
+    session: AsyncSession,
+    account_id: Optional[uuid.UUID],
+    kind: str,
+    title: str,
+    body: str,
+    target: Optional[str] = None,
+    target_id: Optional[str] = None,
+) -> None:
+    """Queue an in-app notification; it is saved with the caller's commit."""
+    if not account_id:
+        return
+    from app.modules.community.models import Notification
+
+    session.add(Notification(
+        account_id=account_id, kind=kind, title=title[:200], body=body[:1000],
+        link_target=target, link_id=target_id,
+    ))
+
+
+def _request_link(r: "Request") -> tuple[str, str]:
+    return ("complaint" if r.kind == RequestKind.complaint else "request", str(r.id))
+
+
+REQUEST_DECISION_TITLES_AR = {
+    "in_review": "بدأت مراجعة طلبك",
+    "approved": "تمت الموافقة على طلبك",
+    "rejected": "تم رفض طلبك",
+    "resolved": "تم الرد على شكواك",
+}
+
+
+def notify_student_of_decision(session: AsyncSession, r: "Request", status: "RequestStatus", note: Optional[str]) -> None:
+    """Tell the student the office moved their request (opened, approved, rejected, answered)."""
+    title = REQUEST_DECISION_TITLES_AR.get(status.value)
+    if not title:
+        return
+    body = f"{REQUEST_TITLES[r.kind.value][0]} رقم {r.reference}."
+    if note and status.value != "in_review":
+        body = f"{body} {note}"
+    target, target_id = _request_link(r)
+    notify(session, r.student_id, "request_update", title, body, target, target_id)
+
+
+# A receipt can predate the booking by a little (paid at the bank, booked in the app later).
+PAID_BEFORE_BOOKING_GRACE = timedelta(days=7)
 
 
 async def emit_event(session: AsyncSession, event_type: str, payload: dict) -> None:
@@ -690,10 +750,10 @@ async def seats_taken(session: AsyncSession, line_id: uuid.UUID) -> int:
 
 
 async def user_basic(session: AsyncSession, user_id: uuid.UUID) -> dict:
-    res = await session.execute(text("SELECT name, identifier, phone, faculty, level FROM auth_accounts WHERE id = :i"), {"i": user_id})
+    res = await session.execute(text("SELECT name, name_ar, identifier, phone, faculty, faculty_ar, level FROM auth_accounts WHERE id = :i"), {"i": user_id})
     row = res.first()
     return (
-        {"name": row.name, "identifier": row.identifier, "phone": row.phone, "faculty": row.faculty, "level": row.level}
+        {"name": person_name(row.name, row.name_ar), "identifier": row.identifier, "phone": row.phone, "faculty": (row.faculty_ar if request_lang() == "ar" and row.faculty_ar else faculty_label(row.faculty)), "level": row.level}
         if row
         else {"name": "", "identifier": "", "phone": None, "faculty": None, "level": None}
     )
@@ -806,11 +866,14 @@ async def get_booking_window(session: AsyncSession, is_admin: bool = False) -> d
     win = await session.scalar(select(BookingWindow).where(BookingWindow.term_id == term.id))
     status = _compute_window_status(win)
     return {
-        "term_name": term.name,
+        "term_name": term_label(term.name),
         "status": status,
         "opens_at": win.opens_at if win else None,
         "closes_at": win.closes_at if win else None,
-        "history": (win.history if (win and is_admin) else []),
+        "history": (
+            [{**h, "by_name": person_name(h.get("by_name") or "", h.get("by_name_ar"))} for h in (win.history or [])]
+            if (win and is_admin) else []
+        ),
     }
 
 
@@ -846,6 +909,7 @@ async def update_booking_window(session: AsyncSession, user: CurrentUser, body: 
         "opens_at": win.opens_at.isoformat() if win.opens_at else None,
         "closes_at": win.closes_at.isoformat() if win.closes_at else None,
         "by_name": user.name,
+        "by_name_ar": user.name_ar,
         "note": body.note,
         "at": now.isoformat(),
     }
@@ -879,7 +943,7 @@ async def subscription_out(session: AsyncSession, s: Subscription) -> dict:
     return {
         "subscription_id": str(s.id),
         "status": s.status.value,
-        "term": ({"term_id": str(s.term.id), "name": s.term.name,
+        "term": ({"term_id": str(s.term.id), "name": term_label(s.term.name),
                   "starts_on": s.term.starts_on, "ends_on": s.term.ends_on} if s.term else None),
         "line": ({"line_id": str(s.line_id), "code": route.code if route else "",
                   "name": route.name if route else ""}),
@@ -1071,6 +1135,8 @@ async def submit_receipt(session: AsyncSession, user_id: uuid.UUID, body: Receip
         raise err(409, "NOT_AWAITING_PAYMENT")
     if body.amount_piasters < sub.price_piasters:
         raise err(422, "AMOUNT_MISMATCH")
+    if body.paid_on > cairo_today() or body.paid_on < sub.created_at.astimezone(CAIRO).date() - PAID_BEFORE_BOOKING_GRACE:
+        raise err(422, "VALIDATION_ERROR", "paid_on must be between the booking day and today")
 
     dup = await session.scalar(
         select(Payment.id).where(
@@ -1237,6 +1303,10 @@ async def admin_decide_payment(
             sub.reserved_until = now + HOLD_DURATION
         action, event = "payment_rejected", "payment_rejected"
 
+    if body.decision == "approve":
+        notify(session, p.user_id, "payment_approved", "تم قبول الدفع", f"تم قبول إيصال الدفع رقم {p.reference_number} وأصبح اشتراكك ساريًا.", "card")
+    else:
+        notify(session, p.user_id, "payment_rejected", "تم رفض إيصال الدفع", f"تم رفض الإيصال رقم {p.reference_number}: {p.rejection_reason}. ارفع إيصالًا صحيحًا قبل انتهاء الحجز.", "payment")
     await record_audit(session, user.id, action, "payments", str(p.id), p.reference_number)
     await session.commit()
     await emit_event(session, "notification.new", {"user_id": str(p.user_id), "kind": event})
@@ -1295,6 +1365,8 @@ async def admin_office_payment(session: AsyncSession, user: CurrentUser, body: O
         raise err(409, "NOT_AWAITING_PAYMENT")
     if body.amount_piasters < sub.price_piasters:
         raise err(422, "AMOUNT_MISMATCH")
+    if body.paid_on > cairo_today() or body.paid_on < sub.created_at.astimezone(CAIRO).date() - PAID_BEFORE_BOOKING_GRACE:
+        raise err(422, "VALIDATION_ERROR", "paid_on must be between the booking day and today")
 
     dup = await session.scalar(
         select(Payment.id).where(
@@ -1322,6 +1394,7 @@ async def admin_office_payment(session: AsyncSession, user: CurrentUser, body: O
     sub.status = SubscriptionStatus.active
     sub.activated_at = now
     sub.reserved_until = None
+    notify(session, sub.user_id, "payment_approved", "تم تسجيل الدفع", f"سجّل مكتب المالية دفعتك رقم {body.reference_number} وأصبح اشتراكك ساريًا.", "card")
     await record_audit(session, user.id, "office_payment", "payments", str(sub.id), body.reference_number)
     try:
         await session.commit()
@@ -1440,7 +1513,7 @@ async def my_card(session: AsyncSession, user_id: uuid.UUID) -> dict:
         },
         "line": {"line_id": str(line_id), "code": route.code if route else "", "name": route.name if route else ""},
         "stop": {"name": stop.name if stop else "", "pickup_time": hhmm(stop.pickup_time) if stop else None},
-        "term_name": sub.term.name if sub.term else "الترم الحالي",
+        "term_name": term_label(sub.term.name) if sub.term else "الترم الحالي",
         "valid_until": sub.end_date,
         "qr": {"token": token, "expires_at": exp},
     }
@@ -1452,6 +1525,22 @@ async def my_card(session: AsyncSession, user_id: uuid.UUID) -> dict:
 def _title(kind: RequestKind, lang: str) -> str:
     ar, en = REQUEST_TITLES[kind.value]
     return en if lang == "en" else ar
+
+
+COMPLAINT_CATEGORY_EN = {
+    "driver_behaviour": "Driver behaviour", "delay": "Delay", "bus_condition": "Bus condition",
+    "crowding": "Crowding", "safety": "Safety", "payment": "Payment", "other": "Other",
+}
+
+
+def _row_title(r: Request, lang: str) -> str:
+    """A complaint's row says what it is about: 'Complaint · Delay'."""
+    base = _title(r.kind, lang)
+    if r.kind != RequestKind.complaint or not getattr(r, "category", None):
+        return base
+    cat = r.category.value if hasattr(r.category, "value") else str(r.category)
+    label = (COMPLAINT_CATEGORY_EN if lang == "en" else COMPLAINT_CATEGORY_AR).get(cat)
+    return f"{base} · {label}" if label else base
 
 
 def deduction_for(d: date) -> int:
@@ -1484,6 +1573,10 @@ async def request_out(session: AsyncSession, r: Request, lang: str = "ar") -> di
         {"status": e.status.value, "at": e.at, "by": _timeline_actor(e.by), "note": e.note}
         for e in (r.events or [])
     ]
+    # Resolving straight from "submitted" logs the opening step with the reply's note too: show the note once, on the reply.
+    for i, step in enumerate(timeline):
+        if step["note"] and any(later["note"] == step["note"] for later in timeline[i + 1:]):
+            step["note"] = None
     if not timeline:
         # Rows created outside the request endpoints (seed, imports) have no events: the contract needs at least "submitted".
         opened = r.status if r.status in {RequestStatus.submitted, RequestStatus.awaiting_guardian} else RequestStatus.submitted
@@ -1596,6 +1689,10 @@ async def _reload_request(session: AsyncSession, req_id: uuid.UUID) -> Request:
 
 async def _commit_new_request(session: AsyncSession, r: Request, lang: str) -> dict:
     session.add(r)
+    if r.status == RequestStatus.awaiting_guardian and r.guardian_user_id:
+        who = (await user_basic(session, r.student_id))["name"]
+        what = REQUEST_TITLES[r.kind.value][0]
+        notify(session, r.guardian_user_id, "approval_needed", "طلب ينتظر موافقتك", f"أرسل {who} {what} رقم {r.reference}، ولا يُراجَع قبل موافقتك.", "approvals")
     await session.commit()
     await emit_event(
         session,
@@ -1611,7 +1708,7 @@ async def refund_policy(session: AsyncSession, student_id: uuid.UUID) -> dict:
     sub = await active_subscription(session, student_id)
     paid = await paid_piasters(session, sub) if sub else None
     ded = deduction_for(today)
-    term_name = sub.term.name if sub and sub.term else "الترم الحالي"
+    term_name = term_label(sub.term.name) if sub and sub.term else "الترم الحالي"
     return {
         "term_name": term_name,
         "windows": [{"from": s["from"], "to": s["to"], "deduction_percent": s["deduction_percent"]} for s in REFUND_SCHEDULE],
@@ -1741,7 +1838,8 @@ async def create_complaint(session: AsyncSession, user: CurrentUser, body: Compl
         if not sub:
             raise err(409, "NO_ACTIVE_SUBSCRIPTION")
 
-    if body.happened_on > cairo_today():
+    term = await current_term(session)
+    if body.happened_on > cairo_today() or body.happened_on < term.starts_on:
         raise err(422, "INVALID_DATES")
     if _is_weekend(body.happened_on):
         raise err(422, "DATE_ON_WEEKEND")
@@ -1918,6 +2016,14 @@ async def parent_decide(
         guardian.id,
         body.note,
     )
+    what = REQUEST_TITLES[r.kind.value][0]
+    target, target_id = _request_link(r)
+    notify(
+        session, r.student_id, "request_update",
+        "وافق ولي أمرك على طلبك" if approve else "رفض ولي أمرك طلبك",
+        f"{what} رقم {r.reference}: " + ("انتقل إلى المكتب للمراجعة." if approve else "أُغلق الطلب برفض ولي الأمر."),
+        target, target_id,
+    )
     await session.commit()
     await emit_event(
         session,
@@ -1998,7 +2104,7 @@ async def admin_request_row(session: AsyncSession, r: Request, lang: str) -> dic
         "kind": r.kind.value,
         "status": r.status.value,
         "stage": _stage(r),
-        "title": _title(r.kind, lang),
+        "title": _row_title(r, lang),
         "student": {"name": stu["name"], "identifier": stu["identifier"]},
         "received_at": r.created_at,
         "updated_at": r.updated_at,
@@ -2042,6 +2148,9 @@ async def admin_list_requests(
     )
     if role_filter is not None:
         counts_q = counts_q.where(role_filter)
+    if kinds:
+        # The tabs count what the page lists: the same kinds, not every request of the office.
+        counts_q = counts_q.where(Request.kind.in_([RequestKind(k) for k in kinds if k in RequestKind._value2member_map_]))
     counts_res = await session.execute(counts_q.group_by(Request.status))
     counts = dict(counts_res.all())
 
@@ -2162,7 +2271,7 @@ async def admin_act_on_request(
                 account_id=target_id,
                 kind="complaint_forwarded",
                 title="شكوى محولة",
-                body=f"{r.category.value if r.category else 'شكوى'}: {note}",
+                body=f"{COMPLAINT_CATEGORY_AR.get(r.category.value, 'شكوى') if r.category else 'شكوى'}: {note}",
                 link_target="complaint",
                 link_id=str(r.id),
             ))
@@ -2219,6 +2328,7 @@ async def admin_act_on_request(
 
     status_label = "opened" if new_status == RequestStatus.in_review else new_status.value
     audit_act = f"request_{status_label}"
+    notify_student_of_decision(session, r, new_status, note)
     await record_audit(session, user.id, audit_act, "requests", r.reference, note or "")
     await session.commit()
     await emit_event(

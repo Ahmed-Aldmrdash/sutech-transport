@@ -26,8 +26,15 @@ export function greetingNameOf(user: NamedUser & Pick<User, "role">, locale: Loc
   return DESK_ROLES.includes(user.role) ? name : firstNameOf(name);
 }
 
-/** First name for greetings ("Dr." is skipped). */
+/** Arabic first names that are two words ("عبد الرحمن", "أبو بكر"). */
+const COMPOUND_FIRST = /^(عبد|عبدال|أبو|ابو)$/;
+
+/** First name for greetings ("Dr." is skipped; "ولي أمر عمر" stays whole, it is a role, not a name). */
 export function firstNameOf(name: string): string {
-  const words = name.replace(/^(Dr\.|د\.)\s*/, "").split(" ");
+  const trimmed = name.trim().replace(/^(Dr\.|د\.)\s*/, "");
+  if (/^(ولي|ولية) (أمر|الأمر)/.test(trimmed) || /^(guardian|parent) of /i.test(trimmed))
+    return trimmed;
+  const words = trimmed.split(/\s+/);
+  if (words.length > 1 && COMPOUND_FIRST.test(words[0] ?? "")) return `${words[0]} ${words[1]}`;
   return words[0] ?? name;
 }

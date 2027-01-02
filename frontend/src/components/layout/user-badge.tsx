@@ -37,7 +37,12 @@ export function UserBadge({
         <span className="sr-only">{user.name}</span>
       ) : (
         <span className="flex min-w-0 flex-col">
-          <span className="truncate text-body-sm font-bold text-ink-strong">{user.name}</span>
+          <span
+            title={user.name}
+            className="line-clamp-2 text-body-sm font-bold break-words text-ink-strong"
+          >
+            {user.name}
+          </span>
           <span className="truncate text-caption text-ink-muted">{user.roleLabel}</span>
         </span>
       )}

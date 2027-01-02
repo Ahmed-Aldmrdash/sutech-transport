@@ -64,7 +64,11 @@ export function LineChangeForm({
       studentPhone:
         session.status === SessionStatus.SignedIn ? (session.session.user.phone ?? "") : "",
       guardianName,
-      guardianPhone: "",
+      // The linked guardian account's mobile, when the app knows it.
+      guardianPhone:
+        session.status === SessionStatus.SignedIn
+          ? (session.session.user.guardian_phone ?? "")
+          : "",
     },
   );
   const { submit, isSending, serverError } = useSubmit(REQUEST_SERVER_ERRORS);

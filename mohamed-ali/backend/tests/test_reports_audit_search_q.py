@@ -24,7 +24,8 @@ class AuditSearchQ(unittest.TestCase):
         asyncio.run(ReportsService(repo).list_audit_logs(
             actor_role="super_admin", params=AuditQueryParams(q="ADM-1", page=2)))
         self.assertEqual(repo.kw["q"], "ADM-1")
-        self.assertEqual(repo.kw["page"], 2)
+        # The service reads every matching row and pages after dropping internal actions.
+        self.assertEqual(repo.kw["page"], 1)
 
     def test_q_is_optional(self):
         repo = FakeRepo()

@@ -19,7 +19,9 @@ export function SosPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader title={t("title")} description={t("lead")} />
-      <CrewGate>{(today, refresh) => <SosView today={today} refresh={refresh} />}</CrewGate>
+      <CrewGate footer={<Contacts />}>
+        {(today, refresh) => <SosView today={today} refresh={refresh} />}
+      </CrewGate>
     </div>
   );
 }

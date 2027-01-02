@@ -56,9 +56,9 @@ def run(lang="ar", fmt="json"):
 class JsonRows(unittest.TestCase):
     def test_arabic_labels(self):
         rows = run("ar").rows
-        self.assertEqual(rows[0]["status"], "اتقبل")
+        self.assertEqual(rows[0]["status"], "مقبول")
         self.assertEqual(rows[0]["method"], "تحويل بنكي")
-        self.assertEqual(rows[1]["status"], "مستني المراجعة")
+        self.assertEqual(rows[1]["status"], "قيد المراجعة")
         self.assertEqual(rows[1]["method"], "فيزا في مكتب A045")
 
     def test_english_labels(self):
@@ -86,7 +86,7 @@ class ExportFile(unittest.TestCase):
         ws = openpyxl.load_workbook(io.BytesIO(data)).active
         row = [r for r in ws.iter_rows(values_only=True) if r[1] == "NBE-1"][0]
         self.assertEqual(row[5], "تحويل بنكي")
-        self.assertEqual(row[7], "اتقبل")
+        self.assertEqual(row[7], "مقبول")
 
 
 if __name__ == "__main__":

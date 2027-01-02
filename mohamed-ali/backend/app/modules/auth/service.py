@@ -10,7 +10,7 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 from uuid import UUID
 
 from fastapi import HTTPException
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
@@ -185,6 +185,20 @@ async def deliver_otp(phone: str, code: str, email: str | None = None) -> str | 
     return None
 
 
+async def with_guardian(session: AsyncSession, user: dict[str, object]) -> dict[str, object]:
+    """A student's linked guardian account fills the guardian fields the forms ask for."""
+    if user.get("role") not in ("student",):
+        return user
+    row = (await session.execute(text(
+        "SELECT g.name, g.name_ar, g.phone FROM guardian_student_links l "
+        "JOIN auth_accounts g ON g.id = l.guardian_account_id WHERE l.student_account_id = :s LIMIT 1"
+    ), {"s": str(user["id"])})).first()
+    if row:
+        user = {**user, "guardian_name": user.get("guardian_name") or row.name,
+                "guardian_name_ar": row.name_ar or user.get("guardian_name_ar"), "guardian_phone": row.phone}
+    return user
+
+
 def account_user(account: Account) -> dict[str, object]:
     return {
         "id": str(account.id),
@@ -306,7 +320,7 @@ async def login(session: AsyncSession, identifier: str, code: str) -> tuple[dict
         )
     )
     await session.commit()
-    return {"expires_at": expires_at.isoformat(), "user": account_user(account)}, token, expires_at
+    return {"expires_at": expires_at.isoformat(), "user": await with_guardian(session, account_user(account))}, token, expires_at
 
 
 async def get_session_account(session: AsyncSession, token: str | None) -> tuple[Account, AuthSession]:

@@ -333,3 +333,13 @@
   max-width: none;
   max-height: none;
 }
+
+/* The assistant's floating button sits over the page end: leave room so it never covers the last row. */
+body:has(#assistant-fab) #main {
+  padding-bottom: calc(var(--sut-nav-height) + env(safe-area-inset-bottom) + 6rem);
+}
+@media (min-width: 64rem) {
+  body:has(#assistant-fab) #main {
+    padding-bottom: 6rem;
+  }
+}

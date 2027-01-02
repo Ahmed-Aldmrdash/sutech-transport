@@ -25,3 +25,10 @@ export function refundAmount(paidPiasters: number, deductionPercent: number): nu
   const exact = (paidPiasters * (FULL_DEDUCTION - deductionPercent)) / FULL_DEDUCTION;
   return Math.floor(exact / PIASTERS_PER_POUND) * PIASTERS_PER_POUND;
 }
+
+/** The first day ordinary refunds are closed (the 100% row of the table), or null. */
+export function refundClosedFrom(
+  windows: readonly { from: string; deduction_percent: number }[],
+): string | null {
+  return windows.find((window) => window.deduction_percent >= 100)?.from ?? null;
+}

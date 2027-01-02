@@ -13,6 +13,7 @@ from app.common.errors import (
     unhandled_exception_handler,
     validation_exception_handler,
 )
+from app.common.i18n import RequestLanguageMiddleware
 from app.core.config import settings
 from app.db.session import SessionFactory, engine
 from app.modules.auth.dependencies import csrf_for_unsafe_methods
@@ -74,6 +75,8 @@ app.add_middleware(
         "X-Signature",
     ],
 )
+
+app.add_middleware(RequestLanguageMiddleware)
 
 app.include_router(api_router, prefix=settings.api_v1_prefix)
 

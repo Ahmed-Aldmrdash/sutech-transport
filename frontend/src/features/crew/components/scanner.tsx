@@ -29,6 +29,7 @@ export const SCAN_ERRORS = [
   CrewErrorCode.StudentNotFound,
   CrewErrorCode.NotOnThisTrip,
   CrewErrorCode.AlreadyBoarded,
+  CrewErrorCode.AlreadyCheckedOut,
   CrewErrorCode.NotOnBoard,
   CrewErrorCode.ReasonRequired,
   CrewErrorCode.TripNotStarted,

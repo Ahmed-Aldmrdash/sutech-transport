@@ -232,6 +232,12 @@
                             "null"
                           ]
                         },
+                        "guardian_phone": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
                         "masked_phone": {
                           "type": [
                             "string",
@@ -450,6 +456,12 @@
                       ]
                     },
                     "guardian_name_ar": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "guardian_phone": {
                       "type": [
                         "string",
                         "null"

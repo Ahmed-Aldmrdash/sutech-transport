@@ -195,12 +195,13 @@ def _resolve_complaint(monkeypatch, action_taken):
 def test_complaint_can_be_closed_without_ticking_action_taken(monkeypatch):
     r, _guardian, added = _resolve_complaint(monkeypatch, False)
     assert r.action_taken is False
-    assert added == []
+    # The student hears the answer; the guardian hears nothing without "we took action".
+    assert [n.kind for n in added] == ["request_update"]
 
 
 def test_complaint_action_taken_tells_the_guardian(monkeypatch):
     r, guardian, added = _resolve_complaint(monkeypatch, True)
     assert r.action_taken is True
-    [note] = added
+    [note] = [n for n in added if n.kind == "complaint_action"]
     assert note.account_id == guardian and note.kind == "complaint_action"
     assert note.body == "We spoke to the driver."

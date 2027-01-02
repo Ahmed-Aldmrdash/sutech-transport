@@ -39,6 +39,9 @@ export function NextTripCard() {
         {state.status === AsyncStatus.Success && state.data.trip ? (
           <TripDetails trip={state.data.trip} />
         ) : null}
+        {state.status === AsyncStatus.Success && !state.data.trip ? (
+          <p className="text-body-sm text-ink-muted">{t("none")}</p>
+        ) : null}
       </CardBody>
     </Card>
   );

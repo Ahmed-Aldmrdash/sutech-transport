@@ -56,6 +56,7 @@ class UserResponse(BaseModel):
     level: int | None = None
     guardian_name: str | None = None
     guardian_name_ar: str | None = None
+    guardian_phone: str | None = None
     masked_phone: str | None = None
     phone: str | None = None
 
